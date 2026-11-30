@@ -1,5 +1,6 @@
 import { transformPlayerState } from "./player-state";
 import { type WebContents, BrowserWindow, ipcMain } from "electron";
+import log from "electron-log";
 import Conf from "conf";
 import { type FastifyPluginAsync, type FastifyPluginOptions } from "fastify";
 import { isRecord } from "~shared/unknown";
@@ -346,16 +347,18 @@ const CompanionServerAPIv1: FastifyPluginAsync<CompanionServerAPIv1Options> = as
           promiseResolve(isAuthorized && options.getMemoryStore().get("companionServerAuthWindowEnabled") === true);
         };
 
-        const cancel = () => {
+        const endUnapproved = (reason: string) => {
           clearInterval(promiseInterval);
+          log.info(`Companion authorization ended without approval: ${reason}`);
           promiseResolve(false);
         };
+
+        const cancel = () => endUnapproved("authorization turned off");
 
         const closeListener = (event: Electron.IpcMainEvent | null) => {
           if (event && !senderIsView(authorizationWindow, event.sender)) return;
 
-          clearInterval(promiseInterval);
-          promiseResolve(false);
+          endUnapproved(event ? "prompt closed" : "window closed");
         };
 
         const startTime = Date.now();
@@ -363,13 +366,9 @@ const CompanionServerAPIv1: FastifyPluginAsync<CompanionServerAPIv1Options> = as
           promiseResolve = resolve;
           promiseInterval = setInterval(() => {
             if (request.socket.destroyed) {
-              clearInterval(promiseInterval);
-              resolve(false);
-            }
-
-            if (Date.now() - startTime > 30 * 1000) {
-              clearInterval(promiseInterval);
-              resolve(false);
+              endUnapproved("client disconnected");
+            } else if (Date.now() - startTime > 30 * 1000) {
+              endUnapproved("timed out");
             }
           }, 250);
 
