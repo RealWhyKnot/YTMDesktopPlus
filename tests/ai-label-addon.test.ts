@@ -208,6 +208,19 @@ describe("AI label addon skipping", () => {
     expect(bag.ctx.playback.next).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps a song you allow during the ad that held its skip", async () => {
+    const bag = harness({ settings: { mode: "skip" }, labels: { [second.id]: "ai" } });
+    await settle();
+    bag.player.adPlaying = true;
+    bag.play(1);
+    requireValue(bag.captured.actionCallbacks[ACTIONS.allowSong])();
+    expect(bag.settings.get("allowedSongs")).toMatchObject([{ videoId: second.id }]);
+    bag.player.adPlaying = false;
+    bag.emitPlayerEvent("adStateChanged", { adPlaying: false });
+    await settle();
+    expect(bag.ctx.playback.next).not.toHaveBeenCalled();
+  });
+
   it("starts a fresh run after skipping is turned off and on again", async () => {
     const bag = harness({ settings: { mode: "skip", markedArtists: [{ name: "Band", at: 1 }] } });
     await settle();

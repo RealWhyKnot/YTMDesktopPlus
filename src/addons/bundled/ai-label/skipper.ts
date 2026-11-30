@@ -23,14 +23,14 @@ export function createSkipper(deps: SkipperDeps) {
   let skippedFor: string | null = null;
   let consecutive = 0;
   let isHalted = false;
-  let waitingForAd: { track: Track; source: AiSource } | null = null;
+  let waitingForAd: Track | null = null;
 
   const consider = (track: Track, source: AiSource): SkipOutcome => {
     if (playAnyway.has(track.videoId)) return "allowed";
     if (deps.currentId() !== track.videoId) return "stale";
     if (skippedFor === track.videoId) return "already";
     if (deps.isAdPlaying()) {
-      waitingForAd = { track, source };
+      waitingForAd = track;
       return "ad";
     }
     if (isHalted) return "halted";
@@ -62,10 +62,10 @@ export function createSkipper(deps: SkipperDeps) {
       isHalted = false;
       skippedFor = null;
     },
-    adEnded() {
+    adEnded(): Track | null {
       const waiting = waitingForAd;
       waitingForAd = null;
-      return waiting ? consider(waiting.track, waiting.source) : null;
+      return waiting;
     },
     allowOnce(videoId: string) {
       playAnyway.delete(videoId);

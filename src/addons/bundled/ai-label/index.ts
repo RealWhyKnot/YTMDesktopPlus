@@ -314,7 +314,9 @@ const aiLabelAddon = {
         }, QUEUE_SETTLE_MS);
       }),
       ctx.player.on("adStateChanged", ({ adPlaying }) => {
-        if (!adPlaying && mode() === "skip") skipper.adEnded();
+        if (adPlaying) return;
+        const waiting = skipper.adEnded();
+        if (waiting) evaluateSkip(waiting);
       }),
     ];
 
