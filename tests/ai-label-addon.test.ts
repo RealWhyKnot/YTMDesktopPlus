@@ -208,6 +208,17 @@ describe("AI label addon skipping", () => {
     expect(bag.ctx.playback.next).toHaveBeenCalledTimes(1);
   });
 
+  it("starts a fresh run after skipping is turned off and on again", async () => {
+    const bag = harness({ settings: { mode: "skip", markedArtists: [{ name: "Band", at: 1 }] } });
+    await settle();
+    for (let index = 0; index <= SKIP_LIMIT; index++) bag.play(index);
+    expect(bag.ctx.playback.next).toHaveBeenCalledTimes(SKIP_LIMIT);
+    bag.changeSetting("mode", "off");
+    bag.changeSetting("mode", "skip");
+    bag.play(SKIP_LIMIT + 1);
+    expect(bag.ctx.playback.next).toHaveBeenCalledTimes(SKIP_LIMIT + 1);
+  });
+
   it("stops after a run of AI songs and starts again after a clean one", async () => {
     const bag = harness({ settings: { mode: "skip", markedArtists: [{ name: "Band", at: 1 }] } });
     await settle();
