@@ -121,7 +121,6 @@ export function createChecker(options: CheckerOptions) {
     const now = Date.now();
     if (backoffUntil > now) failOpenPinned();
     const wait = Math.max(backoffUntil, lastStartedAt + CHECK_TIMING.gapMs) - now;
-    if (queue.length === 0) return;
     if (wait > 0) {
       timer = setTimeout(() => {
         timer = null;
