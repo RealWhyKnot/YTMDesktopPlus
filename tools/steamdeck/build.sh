@@ -13,7 +13,6 @@ flatpak install --user --noninteractive flathub \
 
 mkdir -p "${BUILD_DIR}"
 rsync -a --delete --exclude node_modules --exclude out --exclude .vite \
-  --exclude tools/test-harness/runs \
   "${SOURCE}/" "${BUILD_DIR}/"
 
 cd "${BUILD_DIR}"

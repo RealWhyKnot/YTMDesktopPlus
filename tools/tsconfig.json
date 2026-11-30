@@ -3,6 +3,5 @@
   "compilerOptions": {
     "checkJs": true
   },
-  "include": ["."],
-  "exclude": ["test-harness/runs"]
+  "include": ["."]
 }

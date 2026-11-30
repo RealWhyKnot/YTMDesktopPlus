@@ -45,6 +45,7 @@ const stamp = new Date(startedAt).toISOString().replaceAll(/[:.]/g, "-").slice(0
 const runDir = path.join(RUNS_DIR, `${stamp}-${scenarioName}`);
 const profileDir = path.join(runDir, "profile");
 mkdirSync(profileDir, { recursive: true });
+writeFileSync(path.join(runDir, "package.json"), `${JSON.stringify({ type: "commonjs" })}\n`);
 const { emit, lastEvent } = createEmitter(path.join(runDir, "runner.jsonl"), startedAt);
 const forgeLog = path.join(runDir, "forge.log");
 const mainLog = path.join(profileDir, "logs", "main.log");

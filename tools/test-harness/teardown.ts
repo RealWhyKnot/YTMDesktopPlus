@@ -14,7 +14,7 @@ const ps = (script: string) => {
   }
 };
 
-export const RUNS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "runs") + path.sep;
+export const RUNS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "out", "test-harness", "runs") + path.sep;
 
 export function selectStrays<T extends ProcessRow>(rows: T[], runsDir: string) {
   const scope = runsDir.toLowerCase();

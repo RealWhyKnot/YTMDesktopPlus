@@ -5,6 +5,5 @@
     "allowImportingTsExtensions": true,
     "checkJs": true
   },
-  "include": ["tools"],
-  "exclude": ["tools/test-harness/runs"]
+  "include": ["tools"]
 }
