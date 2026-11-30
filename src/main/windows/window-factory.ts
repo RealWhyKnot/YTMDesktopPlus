@@ -2,6 +2,7 @@ import path from "node:path";
 import log from "electron-log";
 import { BrowserWindow, shell, type BrowserWindowConstructorOptions } from "electron";
 import { stallTasks } from "../stall-watch";
+import { keepsWindowsOffscreen } from "../test-seams";
 
 export const TITLE_BAR_OVERLAY = {
   color: "#000000",
@@ -44,11 +45,11 @@ type AppWindowOptions = BrowserWindowConstructorOptions & {
 
 export function createAppWindow(options: AppWindowOptions): BrowserWindow {
   const { openExternalUrls, webPreferences, ...rest } = options;
+  const isOffscreen = keepsWindowsOffscreen();
   const window = stallTasks.timeSync(
     "BrowserWindow create",
     () =>
       new BrowserWindow({
-        show: false,
         frame: false,
         titleBarStyle: "hidden",
         titleBarOverlay: titleBarOverlayProvider(),
@@ -58,8 +59,10 @@ export function createAppWindow(options: AppWindowOptions): BrowserWindow {
           ...webPreferences,
         },
         ...rest,
+        ...(isOffscreen ? { show: false } : {}),
       })
   );
+  if (isOffscreen && rest.show !== false) window.show();
 
   window.webContents.setWindowOpenHandler((details) => {
     if (openExternalUrls?.includes(details.url)) {

@@ -92,7 +92,7 @@ describe("keepOffscreen", () => {
   function fakeWindow() {
     let bounds = { x: 100, y: 100, width: 1280, height: 720 };
     const listeners = new Map<string, () => void>();
-    const calls = { showInactive: 0, skipTaskbar: false };
+    const calls = { showInactive: 0, skipTaskbar: false, isFocusable: true };
     const window = {
       getSize: () => [bounds.width, bounds.height],
       getBounds: () => ({ ...bounds }),
@@ -105,6 +105,9 @@ describe("keepOffscreen", () => {
       },
       setSkipTaskbar: (isSkip: boolean) => {
         calls.skipTaskbar = isSkip;
+      },
+      setFocusable: (isFocusable: boolean) => {
+        calls.isFocusable = isFocusable;
       },
       on: (event: string, listener: () => void) => {
         listeners.set(event, listener);
@@ -132,6 +135,7 @@ describe("keepOffscreen", () => {
 
     expect(calls.showInactive).toBe(1);
     expect(calls.skipTaskbar).toBe(true);
+    expect(calls.isFocusable).toBe(false);
     expect(bounds().width).toBe(1280);
     expect(clearOfEveryDisplay(bounds())).toBe(true);
   });

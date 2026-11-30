@@ -41,7 +41,7 @@ export function initializeTestSeams() {
       }
     }
 
-    if (process.env.YTMD_TEST && !process.env.YTMD_TEST_VISIBLE) {
+    if (keepsWindowsOffscreen()) {
       app.on("browser-window-created", (_event, window) => keepOffscreen(window));
       app.on("web-contents-created", (_event, contents) => {
         contents.openDevTools = () => undefined;
@@ -85,6 +85,7 @@ export function keepOffscreen(window: BrowserWindow, displays: () => DisplayBoun
   const nativeShowInactive = window.showInactive.bind(window);
 
   window.setSkipTaskbar(true);
+  window.setFocusable(false);
   window.setBounds = (bounds) => {
     nativeSetBounds({ ...window.getBounds(), ...bounds });
     park();
@@ -96,6 +97,7 @@ export function keepOffscreen(window: BrowserWindow, displays: () => DisplayBoun
   window.focus = () => undefined;
   window.moveTop = () => undefined;
   window.setAlwaysOnTop = () => undefined;
+  window.flashFrame = () => undefined;
   const show = () => {
     park();
     nativeShowInactive();
@@ -108,6 +110,10 @@ export function keepOffscreen(window: BrowserWindow, displays: () => DisplayBoun
     if (isOnScreen) park();
   });
   park();
+}
+
+export function keepsWindowsOffscreen(): boolean {
+  return !app.isPackaged && !!process.env.YTMD_TEST && !process.env.YTMD_TEST_VISIBLE;
 }
 
 export function isTestRun(): boolean {
