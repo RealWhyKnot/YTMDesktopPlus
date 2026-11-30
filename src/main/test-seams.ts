@@ -116,6 +116,20 @@ export function keepsWindowsOffscreen(): boolean {
   return !app.isPackaged && !!process.env.YTMD_TEST && !process.env.YTMD_TEST_VISIBLE;
 }
 
+export const HELD_NOTIFICATION_MARKER = "test-seams: held notification";
+export const HELD_NOTIFICATION_LIMIT = 20;
+type HeldNotification = { title: string; body?: string; onClick?: () => void };
+const heldNotifications: HeldNotification[] = [];
+
+export function holdNotificationInTestRun(notification: HeldNotification): boolean {
+  if (!keepsWindowsOffscreen()) return false;
+  heldNotifications.push(notification);
+  heldNotifications.splice(0, Math.max(0, heldNotifications.length - HELD_NOTIFICATION_LIMIT));
+  Reflect.set(globalThis, "__ytmdHeldNotifications", heldNotifications);
+  log.info(`${HELD_NOTIFICATION_MARKER} ${JSON.stringify(notification.title)}`);
+  return true;
+}
+
 export function isTestRun(): boolean {
   return !!process.env.YTMD_TEST;
 }

@@ -9,6 +9,7 @@ import { AddonManager } from "../addons/manager";
 import { playerStateStore, playerEvents } from "../player-state-store";
 
 import { senderIsView } from "../ipc/sender-guards";
+import { holdNotificationInTestRun } from "../test-seams";
 
 import { createAppWindow, loadWindowEntry } from "../windows/window-factory";
 
@@ -91,6 +92,7 @@ export function createAddonHost(context: MainContext): AddonManager {
       sender === context.ytmView?.webContents ||
       (context.isAddonManagerCreated && context.addonManager.ownsWebContents(sender)),
     notify: (options) => {
+      if (holdNotificationInTestRun(options)) return;
       const notification = new Notification({ title: options.title, body: options.body });
       if (options.onClick) notification.on("click", options.onClick);
       notification.show();
