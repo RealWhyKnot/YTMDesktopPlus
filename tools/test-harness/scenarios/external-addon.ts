@@ -28,7 +28,7 @@ async function externalAddon(ctx: HarnessContext) {
           const addon = (list ?? []).find(entry => entry.manifest.id === 'addon-template');
           return addon ? { state: addon.state, fields: addon.settingsSections.reduce((n, s) => n + s.fields.length, 0) } : null;
         })`,
-        (value) => !!value && record(value).state === "active" && record(value).fields === 3,
+        (value) => !!value && record(value).state === "active" && record(value).fields === 4,
         30000
       ),
     35000
