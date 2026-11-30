@@ -77,16 +77,16 @@ describe("label cache", () => {
 });
 
 describe("label store", () => {
-  let dir = "";
+  let folder = "";
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "ai-label-"));
+    folder = mkdtempSync(join(tmpdir(), "ai-label-"));
   });
   afterEach(() => {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(folder, { recursive: true, force: true });
   });
 
   it("saves labels to disk and reads them back", async () => {
-    const file = join(dir, "labels.json");
+    const file = join(folder, "labels.json");
     const cache = createLabelCache();
     cache.set("synthSong01", "ai", "Bot");
     await createLabelStore(file, cache, log).flush();
@@ -96,7 +96,7 @@ describe("label store", () => {
   });
 
   it("starts fresh when the saved file is corrupt", async () => {
-    const file = join(dir, "labels.json");
+    const file = join(folder, "labels.json");
     writeFileSync(file, "{not json");
     const cache = createLabelCache();
     await createLabelStore(file, cache, log).load();
@@ -296,7 +296,7 @@ describe("personal rules", () => {
   });
 
   it("reads stored lists defensively and caps their length", () => {
-    const many = Array.from({ length: RULE_LIMIT + 10 }, (_, index) => ({ name: `Artist ${index}`, at: index }));
+    const many = Array.from({ length: RULE_LIMIT + 10 }, (_slot, index) => ({ name: `Artist ${index}`, at: index }));
     const stored = new Map<string, unknown>([
       ["markedSongs", [song, { videoId: "../bad", title: "x", artist: "y", at: 1 }, "junk", { ...song, at: 1 }]],
       ["allowedSongs", "not a list"],

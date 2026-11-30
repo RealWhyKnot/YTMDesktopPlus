@@ -92,7 +92,7 @@ const ADDON_SETTINGS_SHOWN = `(() => {
 
 type PageState = Record<string, unknown>;
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const sleep = (delayMs: number) => new Promise((resolve) => setTimeout(resolve, delayMs));
 
 const countLines = (file: string, pattern: RegExp) =>
   readFileSync(file, "utf8")
@@ -111,11 +111,11 @@ const hasChip = (page: PageState, videoId: string, place: string) =>
   array(page.chips).some((chip) => record(chip).videoId === videoId && record(chip).place === place);
 
 async function command(ctx: HarnessContext, token: string | undefined, body: Record<string, unknown>) {
-  const res = await ctx.companion.request("/api/v1/command", { method: "POST", token, body });
-  if (res.status !== 204) throw new Error(`${String(body.command)} returned ${res.status}`);
+  const response = await ctx.companion.request("/api/v1/command", { method: "POST", token, body });
+  if (response.status !== 204) throw new Error(`${String(body.command)} returned ${response.status}`);
 }
 
-async function waitFor<T>(read: () => Promise<T>, isDone: (value: T) => boolean, timeoutMs: number, what: string): Promise<T> {
+async function waitFor<Value>(read: () => Promise<Value>, isDone: (value: Value) => boolean, timeoutMs: number, what: string): Promise<Value> {
   const deadline = Date.now() + timeoutMs;
   let last = await read();
   while (!isDone(last)) {

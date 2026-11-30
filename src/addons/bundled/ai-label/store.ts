@@ -15,9 +15,9 @@ export function createLabelStore(file: string | null, cache: LabelCache, log: St
   const write = async () => {
     if (!file || cache.version === savedVersion) return;
     const version = cache.version;
-    const temp = `${file}.tmp`;
-    await writeFile(temp, JSON.stringify(cache.toJSON()), "utf8");
-    await rename(temp, file);
+    const staging = `${file}.tmp`;
+    await writeFile(staging, JSON.stringify(cache.toJSON()), "utf8");
+    await rename(staging, file);
     savedVersion = version;
   };
 

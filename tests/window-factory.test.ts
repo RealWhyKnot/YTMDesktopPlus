@@ -7,7 +7,7 @@ const BrowserWindow = vi.hoisted(() =>
 );
 
 vi.mock("electron", () => ({ app: { isPackaged: false }, BrowserWindow, shell: { openExternal: vi.fn() } }));
-vi.mock("../src/main/stall-watch", () => ({ stallTasks: { timeSync: <T>(_label: string, run: () => T) => run() } }));
+vi.mock("../src/main/stall-watch", () => ({ stallTasks: { timeSync: <Result>(_label: string, run: () => Result) => run() } }));
 
 import { createAppWindow, isDevServerUrl } from "../src/main/windows/window-factory";
 
