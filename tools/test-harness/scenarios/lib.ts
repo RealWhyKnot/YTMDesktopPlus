@@ -66,7 +66,14 @@ export function roomIntegrationsFixture(overrides = {}) {
 }
 
 export function hooksReadyStep(ctx: HarnessContext) {
-  return ctx.step("hooks ready", () => ctx.waitYtm("!!window.__YTMD_HOOK__", (hooked) => hooked === true, 90000), 95000);
+  return ctx.step(
+    "hooks ready",
+    async () => {
+      await ctx.waitMainLog(/YTM view loaded/, 90000);
+      await ctx.waitYtm("!!window.__YTMD_HOOK__", (hooked) => hooked === true, 30000);
+    },
+    95000
+  );
 }
 
 const POPUP_OPEN_CHECK = `(() => {
