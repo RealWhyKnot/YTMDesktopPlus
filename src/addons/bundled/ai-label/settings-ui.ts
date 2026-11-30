@@ -48,7 +48,7 @@ export const STATUS_TEXT = {
   artist: "Another song by this artist is labeled as AI",
   allowed: "Always allowed by you",
   clear: "Not labeled as AI",
-  unknown: "Not checked yet",
+  unknown: "No label found",
 } as const;
 
 export function statusText(verdict: Verdict): string {

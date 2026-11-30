@@ -251,17 +251,50 @@ describe("AI label addon skipping", () => {
     expect(bag.ctx.playback.next).not.toHaveBeenCalled();
   });
 
-  it("plays a skipped song on request and leaves it alone afterwards", async () => {
-    const bag = harness({ settings: { mode: "skip", markedSongs: marked(second) } });
-    await settle();
-    bag.play(1);
+  const clickSkipNotice = (bag: ReturnType<typeof harness>) => {
     const notification: unknown = bag.captured.notificationsShown[0];
     const onClick = isRecord(notification) ? notification.onClick : undefined;
     if (typeof onClick !== "function") throw new Error("the skip notification has no click handler");
     Reflect.apply(onClick, undefined, []);
-    expect(bag.ctx.playback.playQueueIndex).toHaveBeenCalledWith(1);
+  };
+
+  it("plays a skipped song on request and leaves it alone afterwards", async () => {
+    const bag = harness({ settings: { mode: "skip", markedSongs: marked(second) } });
+    await settle();
     bag.play(1);
     expect(bag.ctx.playback.next).toHaveBeenCalledTimes(1);
+    bag.play(2);
+    clickSkipNotice(bag);
+    expect(bag.ctx.playback.playQueueIndex).toHaveBeenCalledWith(1);
+    bag.play(1);
+    await settle();
+    expect(bag.ctx.playback.next).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores a skip notice clicked after the addon is turned off", async () => {
+    const bag = harness({ settings: { mode: "skip", markedSongs: marked(second) } });
+    await settle();
+    bag.play(1);
+    await bag.instance.destroy();
+    clickSkipNotice(bag);
+    expect(bag.ctx.playback.playQueueIndex).not.toHaveBeenCalled();
+    expect(bag.ctx.playback.cueTrack).not.toHaveBeenCalled();
+  });
+
+  it("never skips the current song because of a late answer about the previous one", async () => {
+    const bag = harness({ settings: { mode: "skip" }, isHeld: true, current: null });
+    bag.player.queue = null;
+    await vi.advanceTimersByTimeAsync(0);
+    bag.player.queue = queueOf(SONGS, 0);
+    bag.play(0);
+    await vi.advanceTimersByTimeAsync(1000);
+    bag.play(1);
+    await bag.answer(first.id, "ai");
+    await vi.advanceTimersByTimeAsync(CHECK_TIMING.gapMs);
+    expect(bag.ctx.playback.next).not.toHaveBeenCalled();
+    expect(bag.lastChips()?.entries).toContainEqual([first.id, "youtube"]);
+    await bag.answer(second.id, "not-ai");
+    expect(bag.ctx.playback.next).not.toHaveBeenCalled();
   });
 
   it("cues a skipped song that left the queue", async () => {
@@ -328,6 +361,13 @@ describe("AI label addon settings", () => {
     expect(bag.captured.sections.flatMap((section) => section.fields).map((field) => field.key)).toContain(remove);
     requireValue(bag.captured.actionCallbacks[remove])();
     expect(bag.settings.get("markedSongs")).toEqual([]);
+  });
+
+  it("says no label was found while a song has no answer yet", async () => {
+    const bag = harness({ isHeld: true });
+    await vi.advanceTimersByTimeAsync(0);
+    const fields = bag.captured.sections.flatMap((section) => section.fields);
+    expect(fields.find((field) => field.key === ACTIONS.markSong)).toMatchObject({ description: "No label found" });
   });
 
   it("forgets saved labels on request", async () => {

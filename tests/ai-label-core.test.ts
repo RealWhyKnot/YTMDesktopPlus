@@ -6,6 +6,7 @@ import { LABEL_TTL_MS, createLabelCache } from "../src/addons/bundled/ai-label/c
 import { CHECK_TIMING, createChecker } from "../src/addons/bundled/ai-label/checker";
 import type { AiLabel } from "../src/addons/bundled/ai-label/label";
 import { RULE_LIMIT, decide, readRules, removeRule, toggleArtist, toggleSong, type Rules } from "../src/addons/bundled/ai-label/rules";
+import { PLAY_ANYWAY_LIMIT, createSkipper } from "../src/addons/bundled/ai-label/skipper";
 import { createLabelStore } from "../src/addons/bundled/ai-label/store";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -120,7 +121,7 @@ function checkerHarness() {
   const cache = createLabelCache();
   const onLabel = vi.fn();
   const check = vi.fn(
-    (videoId: string) =>
+    (videoId: string, _timeoutMs: number) =>
       new Promise<unknown>((resolve, reject) => {
         calls.push({ videoId, resolve, reject });
       })
@@ -146,6 +147,12 @@ describe("label checker", () => {
     expect(harness.check).toHaveBeenCalledTimes(2);
     expect(harness.calls.map((call) => call.videoId)).toEqual(["trackAAAAA1", "trackBBBBB1"]);
     expect(harness.onLabel).toHaveBeenCalledWith("trackAAAAA1", "not-ai");
+  });
+
+  it("gives the page request the same time limit the checker waits for", () => {
+    const harness = checkerHarness();
+    harness.checker.want([target("trackAAAAA1")]);
+    expect(harness.check).toHaveBeenCalledWith("trackAAAAA1", CHECK_TIMING.timeoutMs);
   });
 
   it("never asks twice for a song in flight, queued or cached", async () => {
@@ -301,5 +308,24 @@ describe("personal rules", () => {
     expect(rules.allowedSongs).toEqual([]);
     expect(rules.markedArtists).toHaveLength(RULE_LIMIT);
     expect(rules.allowedArtists).toEqual([]);
+  });
+});
+
+describe("skipper", () => {
+  it("remembers only the most recent songs you chose to play anyway", () => {
+    const skipper = createSkipper({
+      currentId: () => null,
+      isAdPlaying: () => false,
+      hasNext: () => true,
+      next: () => true,
+      onSkipped: vi.fn(),
+      onHalted: vi.fn(),
+      log,
+    });
+    skipper.allowOnce("song00000000");
+    for (let index = 1; index <= PLAY_ANYWAY_LIMIT; index++) skipper.allowOnce(`song${String(index).padStart(8, "0")}`);
+    expect(skipper.isAllowedOnce("song00000000")).toBe(false);
+    expect(skipper.isAllowedOnce("song00000001")).toBe(true);
+    expect(skipper.isAllowedOnce(`song${String(PLAY_ANYWAY_LIMIT).padStart(8, "0")}`)).toBe(true);
   });
 });

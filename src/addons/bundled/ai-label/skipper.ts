@@ -2,6 +2,7 @@ import type { AiSource, Track } from "./rules";
 
 export const SKIP_LIMIT = 5;
 export const RESOLVE_WINDOW_MS = 6000;
+export const PLAY_ANYWAY_LIMIT = 200;
 
 type SkipperDeps = {
   currentId: () => string | null;
@@ -67,7 +68,12 @@ export function createSkipper(deps: SkipperDeps) {
       return waiting ? consider(waiting.track, waiting.source) : null;
     },
     allowOnce(videoId: string) {
+      playAnyway.delete(videoId);
       playAnyway.add(videoId);
+      for (const oldest of playAnyway) {
+        if (playAnyway.size <= PLAY_ANYWAY_LIMIT) break;
+        playAnyway.delete(oldest);
+      }
       if (skippedFor === videoId) skippedFor = null;
     },
     isAllowedOnce(videoId: string) {

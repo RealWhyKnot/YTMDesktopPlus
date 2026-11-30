@@ -49,7 +49,7 @@ function hasHowThisWasMade(response: unknown): boolean {
 
 export function parseAiLabel(response: unknown): AiLabel {
   const info = primaryInfo(response);
-  if (!info) return "unknown";
+  if (!info || !isRecord(info.title) || (info.badges !== undefined && !Array.isArray(info.badges))) return "unknown";
   const infoBadges = list(info.badges).filter(isInfoBadge);
   if (infoBadges.length === 0) return "not-ai";
   if (infoBadges.some(hasAiText) || hasHowThisWasMade(response)) return "ai";

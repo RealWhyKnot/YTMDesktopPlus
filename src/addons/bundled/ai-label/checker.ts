@@ -17,7 +17,7 @@ export type CheckTarget = Pick<Track, "videoId" | "artist">;
 type Pending = { target: CheckTarget; isPinned: boolean; waiters: ((label: AiLabel) => void)[] };
 
 type CheckerOptions = {
-  check: (videoId: string) => Promise<unknown>;
+  check: (videoId: string, timeoutMs: number) => Promise<unknown>;
   cache: LabelCache;
   onLabel: (videoId: string, label: AiLabel) => void;
   log: { warn(...params: unknown[]): void; info(...params: unknown[]): void };
@@ -94,7 +94,7 @@ export function createChecker(options: CheckerOptions) {
     const { videoId, artist } = pending.target;
     let label: AiLabel = "unknown";
     try {
-      const outcome = readOutcome(await withTimeout(options.check(videoId)));
+      const outcome = readOutcome(await withTimeout(options.check(videoId, CHECK_TIMING.timeoutMs)));
       if (isDisposed) return;
       if (outcome.kind === "label") {
         failures = 0;

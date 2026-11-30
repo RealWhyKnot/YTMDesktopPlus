@@ -31,13 +31,6 @@ export function runScript(payload: unknown) {
   const existing: unknown = Reflect.get(window, GLOBAL);
   const current = isState(existing) ? existing : null;
 
-  if (isRecord(payload) && payload.disable === true) {
-    if (current) stop(current);
-    for (const chip of document.querySelectorAll(`.${CHIP}`)) chip.remove();
-    Reflect.deleteProperty(window, GLOBAL);
-    return true;
-  }
-
   const entries = new Map<string, Source>();
   const incoming = isRecord(payload) ? payload.entries : undefined;
   for (const entry of Array.isArray(incoming) ? incoming : []) {
@@ -45,6 +38,13 @@ export function runScript(payload: unknown) {
     const videoId: unknown = entry[0];
     const source: unknown = entry[1];
     if (typeof videoId === "string" && isSource(source)) entries.set(videoId, source);
+  }
+
+  if ((isRecord(payload) && payload.disable === true) || entries.size === 0) {
+    if (current) stop(current);
+    for (const chip of document.querySelectorAll(`.${CHIP}`)) chip.remove();
+    Reflect.deleteProperty(window, GLOBAL);
+    return true;
   }
 
   const playerVideoId = (bar: Element): string | null => {
@@ -82,7 +82,7 @@ export function runScript(payload: unknown) {
   const watch = (state: State, element: Element | null) => {
     if (!element || state.watches.some((item) => item.element === element)) return;
     const observer = new MutationObserver(state.schedule);
-    observer.observe(element, { subtree: true, childList: true, characterData: true });
+    observer.observe(element, { subtree: true, childList: true });
     state.watches.push({ element, observer });
   };
 

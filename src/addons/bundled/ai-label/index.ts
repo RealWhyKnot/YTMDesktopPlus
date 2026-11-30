@@ -147,7 +147,7 @@ const aiLabelAddon = {
     };
 
     const checker = createChecker({
-      check: (videoId) => ctx.ytmview.invokeScript("check", { videoId }),
+      check: (videoId, timeoutMs) => ctx.ytmview.invokeScript("check", { videoId, timeoutMs }),
       cache,
       onLabel: (videoId, label) => {
         ctx.log.info(`AI label ${videoId} ${label}`);
@@ -170,6 +170,7 @@ const aiLabelAddon = {
     };
 
     const playAnyway = (track: Track) => {
+      if (!isActive) return;
       skipper.allowOnce(track.videoId);
       const index = queueItems(ctx.player.getQueue()).findIndex((item) => item.videoId === track.videoId);
       if (index >= 0 && ctx.playback.playQueueIndex(index)) return;
