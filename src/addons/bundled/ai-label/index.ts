@@ -1,0 +1,347 @@
+import path from "node:path";
+import type { BundledAddonDefinition } from "../../../main/addons/managed-addon";
+import { RepeatMode, type AddonSettingsSection, type PlayerQueue, type Unsubscribe, type VideoDetails } from "../../../shared/addons/sdk";
+import { createLabelCache } from "./cache";
+import { createChecker } from "./checker";
+import { decide, hasArtist, isDecidedByRules, readRules, removeRule, toggleArtist, toggleSong, type AiSource, type Rules, type Track } from "./rules";
+import { ACTIONS, LIST_PAGE, buildSections, readMode, readRemoveKey, statusText } from "./settings-ui";
+import { RESOLVE_WINDOW_MS, createSkipper } from "./skipper";
+import { createLabelStore } from "./store";
+
+import chipsCss from "./chips.user.css?raw";
+import checkScript from "./scripts/check.script?raw";
+import chipsScript from "./scripts/chips.script?raw";
+
+export const PREFETCH_AHEAD = 3;
+export const QUEUE_SETTLE_MS = 1500;
+export const HELD_SKIP_RETRY_MS = 15_000;
+const NOTIFY_TEXT_LIMIT = 80;
+
+function trackOf(details: VideoDetails | null | undefined): Track | null {
+  if (!details || details.id === "") return null;
+  return { videoId: details.id, title: details.title, artist: details.author };
+}
+
+function queueItems(queue: PlayerQueue | null): Track[] {
+  return [...(queue?.items ?? []), ...(queue?.automixItems ?? [])].flatMap((item) =>
+    item ? [{ videoId: item.videoId, title: item.title, artist: item.author }] : []
+  );
+}
+
+export function upcomingTracks(queue: PlayerQueue | null, count: number): Track[] {
+  if (!queue) return [];
+  const items = queue.items.slice(Math.max(queue.selectedItemIndex + 1, 0));
+  return queueItems({ ...queue, items }).slice(0, count);
+}
+
+export function hasNextTrack(queue: PlayerQueue | null): boolean {
+  if (!queue) return false;
+  return queue.selectedItemIndex < queue.items.length - 1 || queue.automixItems.length > 0 || queue.isInfinite || queue.repeatMode === RepeatMode.All;
+}
+
+function clip(text: string): string {
+  const characters = Array.from(text.trim());
+  return characters.length <= NOTIFY_TEXT_LIMIT ? characters.join("") : `${characters.slice(0, NOTIFY_TEXT_LIMIT - 1).join("")}…`;
+}
+
+const aiLabelAddon = {
+  manifest: {
+    id: "ai-label",
+    name: "AI song labels",
+    version: "1.0.0",
+    author: "WhyKnot",
+    description: "Shows when YouTube Music labels a song as AI-generated, and can skip those songs for you.",
+    defaultEnabled: false,
+  },
+
+  activate(ctx) {
+    ctx.settings.registerDefaults({ mode: "label", artistRule: false, markedSongs: [], allowedSongs: [], markedArtists: [], allowedArtists: [] });
+    ctx.ytmview.registerScript("check", checkScript);
+    ctx.ytmview.registerScript("chips", chipsScript);
+    const css = ctx.ytmview.insertCSS(chipsCss);
+
+    const cache = createLabelCache();
+    const store = createLabelStore(ctx.paths.data ? path.join(ctx.paths.data, "labels.json") : null, cache, ctx.log);
+    const actions = new Map<string, Unsubscribe>();
+    const listLimit = { marked: LIST_PAGE, allowed: LIST_PAGE };
+    let isActive = true;
+    let lastSkipped: Track | null = null;
+    let queueTimer: ReturnType<typeof setTimeout> | null = null;
+    let heldSkip: { track: Track; source: AiSource; at: number } | null = null;
+    let shownChips = "";
+    let shownBadge = "";
+    let shownSections = "";
+
+    const mode = () => readMode(ctx.settings.get("mode"));
+    const rules = () => readRules((key) => ctx.settings.get(key));
+    const currentTrack = () => trackOf(ctx.player.getState().videoDetails);
+    const verdictFor = (track: Pick<Track, "videoId" | "artist">, current: Rules = rules()) =>
+      decide(track, {
+        rules: current,
+        label: cache.get(track.videoId)?.label ?? "unknown",
+        isArtistRuleOn: ctx.settings.get("artistRule") === true,
+        hasAiArtist: (name) => cache.hasAiArtist(name),
+      });
+
+    const pushChips = (entries: [string, AiSource][]) => {
+      const key = JSON.stringify(entries);
+      if (key === shownChips) return;
+      shownChips = key;
+      void ctx.ytmview.invokeScript("chips", { entries }).catch((error: unknown) => {
+        shownChips = "";
+        ctx.log.warn("AI chips could not be drawn", error);
+      });
+    };
+
+    const syncActions = (sections: AddonSettingsSection[]) => {
+      const keys = new Set(sections.flatMap((section) => section.fields.filter((field) => field.type === "button").map((field) => field.key)));
+      for (const [key, unsubscribe] of actions) {
+        if (keys.has(key)) continue;
+        unsubscribe();
+        actions.delete(key);
+      }
+      for (const key of keys)
+        if (!actions.has(key))
+          actions.set(
+            key,
+            ctx.settings.onAction(key, () => handleAction(key))
+          );
+    };
+
+    const refresh = () => {
+      if (!isActive) return;
+      const current = rules();
+      const now = currentTrack();
+      const isOn = mode() !== "off";
+      const entries = new Map<string, AiSource>();
+      if (isOn) {
+        for (const track of now ? [now, ...queueItems(ctx.player.getQueue())] : queueItems(ctx.player.getQueue())) {
+          if (entries.has(track.videoId)) continue;
+          const verdict = verdictFor(track, current);
+          if (verdict.kind === "ai") entries.set(track.videoId, verdict.source);
+        }
+      }
+      pushChips([...entries]);
+
+      const nowVerdict = now ? verdictFor(now, current) : null;
+      const badge = isOn && nowVerdict?.kind === "ai" ? { icon: "info", text: "AI", tooltip: statusText(nowVerdict) } : null;
+      const badgeKey = JSON.stringify(badge);
+      if (badgeKey !== shownBadge) {
+        shownBadge = badgeKey;
+        ctx.titlebar.setBadge(badge);
+      }
+
+      const sections = buildSections({
+        now: now && nowVerdict ? { track: now, verdict: nowVerdict } : null,
+        lastSkipped,
+        rules: current,
+        listLimit,
+        savedLabels: cache.size,
+      });
+      const sectionsKey = JSON.stringify(sections);
+      if (sectionsKey !== shownSections) {
+        shownSections = sectionsKey;
+        ctx.settings.registerSettingsUI(sections);
+        syncActions(sections);
+      }
+    };
+
+    const checker = createChecker({
+      check: (videoId) => ctx.ytmview.invokeScript("check", { videoId }),
+      cache,
+      onLabel: (videoId, label) => {
+        ctx.log.info(`AI label ${videoId} ${label}`);
+        store.schedule();
+        refresh();
+      },
+      log: ctx.log,
+    });
+
+    const prefetch = () => {
+      if (!isActive) return;
+      if (mode() === "off") {
+        checker.want([]);
+        return;
+      }
+      const current = rules();
+      const now = currentTrack();
+      const targets = [...(now ? [now] : []), ...upcomingTracks(ctx.player.getQueue(), PREFETCH_AHEAD)];
+      checker.want(targets.filter((track) => !isDecidedByRules(current, track)));
+    };
+
+    const playAnyway = (track: Track) => {
+      skipper.allowOnce(track.videoId);
+      const index = queueItems(ctx.player.getQueue()).findIndex((item) => item.videoId === track.videoId);
+      if (index >= 0 && ctx.playback.playQueueIndex(index)) return;
+      void ctx.playback
+        .cueTrack({ videoId: track.videoId, playlistId: null, anchor: null })
+        .catch((error: unknown) => ctx.log.warn("Playing the skipped song failed", error));
+    };
+
+    const skipper = createSkipper({
+      currentId: () => currentTrack()?.videoId ?? null,
+      isAdPlaying: () => ctx.player.getState().adPlaying,
+      hasNext: () => hasNextTrack(ctx.player.getQueue()),
+      next: () => ctx.playback.next(),
+      onSkipped: (track) => {
+        lastSkipped = track;
+        const title = clip(track.title || track.videoId);
+        ctx.notifications.show({
+          title: "Skipped an AI song",
+          body: track.artist ? `${title} by ${clip(track.artist)}. Click to play it anyway.` : `${title}. Click to play it anyway.`,
+          onClick: () => playAnyway(track),
+        });
+        refresh();
+      },
+      onHalted: (count) => {
+        ctx.notifications.show({ title: "Stopped skipping AI songs", body: `${count} songs in a row were AI. Skipping starts again after a song that isn't.` });
+      },
+      log: ctx.log,
+    });
+
+    const considerSkip = (track: Track, source: AiSource) => {
+      const outcome = skipper.consider(track, source);
+      heldSkip = outcome === "no-next" ? { track, source, at: Date.now() } : null;
+    };
+
+    const retryHeldSkip = () => {
+      const held = heldSkip;
+      heldSkip = null;
+      if (!held || !isActive || mode() !== "skip" || currentTrack()?.videoId !== held.track.videoId) return;
+      if (Date.now() - held.at <= HELD_SKIP_RETRY_MS) considerSkip(held.track, held.source);
+    };
+
+    const evaluateSkip = (track: Track) => {
+      if (!isActive || mode() !== "skip") return;
+      const verdict = verdictFor(track);
+      if (verdict.kind === "ai") {
+        considerSkip(track, verdict.source);
+        return;
+      }
+      if (verdict.kind !== "unknown") {
+        skipper.cleared();
+        return;
+      }
+      const startedAt = Date.now();
+      void checker
+        .resolve(track)
+        .then(() => {
+          if (!isActive || mode() !== "skip" || currentTrack()?.videoId !== track.videoId) return;
+          const later = verdictFor(track);
+          if (later.kind === "ai" && Date.now() - startedAt <= RESOLVE_WINDOW_MS) considerSkip(track, later.source);
+          else if (later.kind !== "ai") skipper.cleared();
+        })
+        .catch((error: unknown) => ctx.log.warn("AI skip check failed", error));
+    };
+
+    const applyRules = (changes: Partial<Rules>) => {
+      for (const [key, value] of Object.entries(changes)) ctx.settings.set(key, value);
+      refresh();
+      prefetch();
+    };
+
+    const handleAction = (key: string) => {
+      const now = currentTrack();
+      const current = rules();
+      switch (key) {
+        case ACTIONS.markSong:
+        case ACTIONS.markArtist:
+          if (!now) return;
+          applyRules(key === ACTIONS.markSong ? toggleSong(current, "markedSongs", now) : toggleArtist(current, "markedArtists", now.artist));
+          evaluateSkip(now);
+          return;
+        case ACTIONS.allowSong:
+          if (now) applyRules(toggleSong(current, "allowedSongs", now));
+          return;
+        case ACTIONS.allowArtist:
+          if (now) applyRules(toggleArtist(current, "allowedArtists", now.artist));
+          return;
+        case ACTIONS.playSkipped:
+          if (lastSkipped) playAnyway(lastSkipped);
+          return;
+        case ACTIONS.allowSkippedArtist:
+          if (lastSkipped && !hasArtist(current, "allowedArtists", lastSkipped.artist)) applyRules(toggleArtist(current, "allowedArtists", lastSkipped.artist));
+          return;
+        case ACTIONS.moreMarked:
+          listLimit.marked += LIST_PAGE;
+          refresh();
+          return;
+        case ACTIONS.moreAllowed:
+          listLimit.allowed += LIST_PAGE;
+          refresh();
+          return;
+        case ACTIONS.clearLabels:
+          cache.clear();
+          void store.flush().catch((error: unknown) => ctx.log.warn("Clearing saved AI labels failed", error));
+          refresh();
+          prefetch();
+          return;
+        default: {
+          const removal = readRemoveKey(key);
+          if (removal) applyRules(removeRule(current, removal.list, removal.id));
+        }
+      }
+    };
+
+    const onSettingChanged = () => {
+      if (mode() === "off") skipper.reset();
+      refresh();
+      prefetch();
+    };
+
+    const unsubscribes = [
+      ...["mode", "artistRule", "markedSongs", "allowedSongs", "markedArtists", "allowedArtists"].map((key) => ctx.settings.onDidChange(key, onSettingChanged)),
+      ctx.ytmview.onLoaded(() => {
+        shownChips = "";
+        refresh();
+        prefetch();
+      }),
+      ctx.player.on("trackChanged", ({ current }) => {
+        const track = trackOf(current);
+        heldSkip = null;
+        prefetch();
+        refresh();
+        if (track) evaluateSkip(track);
+      }),
+      ctx.player.on("queueChanged", () => {
+        if (queueTimer) clearTimeout(queueTimer);
+        queueTimer = setTimeout(() => {
+          queueTimer = null;
+          prefetch();
+          refresh();
+          retryHeldSkip();
+        }, QUEUE_SETTLE_MS);
+      }),
+      ctx.player.on("adStateChanged", ({ adPlaying }) => {
+        if (!adPlaying && mode() === "skip") skipper.adEnded();
+      }),
+    ];
+
+    void store
+      .load()
+      .then(() => {
+        refresh();
+        prefetch();
+      })
+      .catch((error: unknown) => ctx.log.warn("Loading saved AI labels failed", error));
+    refresh();
+
+    return {
+      async destroy() {
+        isActive = false;
+        for (const unsubscribe of unsubscribes) unsubscribe();
+        for (const unsubscribe of actions.values()) unsubscribe();
+        actions.clear();
+        if (queueTimer) clearTimeout(queueTimer);
+        queueTimer = null;
+        checker.dispose();
+        ctx.titlebar.setBadge(null);
+        void css.remove().catch((error: unknown) => ctx.log.warn("Removing AI chip styles failed", error));
+        void ctx.ytmview.invokeScript("chips", { disable: true }).catch((error: unknown) => ctx.log.warn("Removing AI chips failed", error));
+        await store.flush();
+      },
+    };
+  },
+} satisfies BundledAddonDefinition;
+
+export { aiLabelAddon };

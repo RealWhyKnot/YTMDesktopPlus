@@ -37,8 +37,14 @@ export async function evalOnTarget(port: number | null, urlPattern: RegExp, expr
     const result = await withTimeout(
       new Promise<CdpResult>((resolve, reject) => {
         ws.onmessage = (event) => {
-          const message = parseCdpMessage(event.data);
-          if (message.id === 1) resolve(messageResult(message));
+          try {
+            const message = parseCdpMessage(event.data);
+            if (message.id !== 1) return;
+            if (message.error) reject(new Error(message.error.message));
+            else resolve(messageResult(message));
+          } catch (error) {
+            reject(error instanceof Error ? error : new Error(String(error)));
+          }
         };
         ws.onclose = () => reject(new Error("cdp socket closed"));
         ws.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression, returnByValue: true, awaitPromise } }));

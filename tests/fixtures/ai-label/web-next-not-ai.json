@@ -1,0 +1,89 @@
+{
+  "contents": {
+    "twoColumnWatchNextResults": {
+      "results": {
+        "results": {
+          "contents": [
+            {
+              "ticketShelfRenderer": {}
+            },
+            {
+              "videoPrimaryInfoRenderer": {
+                "title": {
+                  "runs": [
+                    {
+                      "text": "Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "videoSecondaryInfoRenderer": {
+                "owner": {
+                  "videoOwnerRenderer": {
+                    "title": {
+                      "runs": [
+                        {
+                          "text": "Rick Astley"
+                        }
+                      ]
+                    },
+                    "badges": [
+                      {
+                        "metadataBadgeRenderer": {
+                          "icon": {
+                            "iconType": "AUDIO_BADGE"
+                          },
+                          "style": "BADGE_STYLE_TYPE_VERIFIED_ARTIST",
+                          "tooltip": "Official Artist Channel",
+                          "accessibilityData": {
+                            "label": "Official Artist Channel"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "compositeVideoPrimaryInfoRenderer": {}
+            },
+            {
+              "itemSectionRenderer": {}
+            }
+          ]
+        }
+      }
+    }
+  },
+  "engagementPanels": [
+    {
+      "engagementPanelSectionListRenderer": {
+        "panelIdentifier": "engagement-panel-structured-description",
+        "content": {
+          "structuredDescriptionContentRenderer": {
+            "items": [
+              {
+                "videoDescriptionHeaderRenderer": {}
+              },
+              {
+                "expandableVideoDescriptionBodyRenderer": {}
+              },
+              {
+                "itemSectionRenderer": {}
+              },
+              {
+                "videoDescriptionTranscriptSectionRenderer": {}
+              },
+              {
+                "videoDescriptionInfocardsSectionRenderer": {}
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

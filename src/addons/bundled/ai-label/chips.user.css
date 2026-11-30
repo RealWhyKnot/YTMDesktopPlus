@@ -1,0 +1,22 @@
+:root {
+  --ytmd-ai-chip-background: var(--ytmusic-color-white1-alpha10, rgb(255 255 255 / 10%));
+  --ytmd-ai-chip-text: var(--ytmusic-color-white1-alpha70, rgb(255 255 255 / 70%));
+}
+
+.ytmd-ai-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 16px;
+  margin-right: 4px;
+  padding: 0 4px;
+  border-radius: 2px;
+  background: var(--ytmd-ai-chip-background);
+  color: var(--ytmd-ai-chip-text);
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.6;
+  letter-spacing: 0.02em;
+  vertical-align: middle;
+  cursor: default;
+}
