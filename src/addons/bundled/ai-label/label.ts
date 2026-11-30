@@ -1,12 +1,10 @@
+import { isRecord } from "../../../shared/unknown";
+
 export const AI_LABELS = ["ai", "not-ai", "unknown"] as const;
 export type AiLabel = (typeof AI_LABELS)[number];
 
 export function isAiLabel(value: unknown): value is AiLabel {
   return typeof value === "string" && AI_LABELS.some((label) => label === value);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function at(value: unknown, ...keys: string[]): unknown {
