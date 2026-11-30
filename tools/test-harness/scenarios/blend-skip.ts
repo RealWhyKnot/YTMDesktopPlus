@@ -4,7 +4,7 @@ import { responseBody, type CompanionBody } from "../companion-values.ts";
 import type { HarnessContext } from "../run.ts";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { hooksReadyStep, obtainCompanionToken, playbackFixture } from "./lib.ts";
+import { hooksReadyStep, obtainCompanionToken, pinNextTrack, playbackFixture } from "./lib.ts";
 
 export const needsCompanion = true;
 export const fixture = {
@@ -23,6 +23,7 @@ export const fixture = {
 };
 
 const VIDEO_ID = "dQw4w9WgXcQ";
+const OTHER_ID = "9bZkp7q19f0";
 const RELOAD_TRACK = `(() => {
   const bar = document.querySelector("ytmusic-app-layout>ytmusic-player-bar");
   const api = bar && bar.playerApi;
@@ -139,6 +140,7 @@ async function blendSkip(ctx: HarnessContext) {
   await ctx.step(
     "skip cuts while the toggle is off",
     async () => {
+      await pinNextTrack(ctx, OTHER_ID);
       const blendsBefore = countLines(ctx.mainLog, BLEND_SKIP);
       await skip(ctx, token);
       await waitCount(ctx, CUT_SKIP, 1, 30000);
@@ -164,7 +166,8 @@ async function blendSkip(ctx: HarnessContext) {
   await ctx.step(
     "shadow armed for the second track",
     async () => {
-      await waitPlaying(ctx, token, 8);
+      const player = await waitPlaying(ctx, token, 8);
+      if (player.videoId !== OTHER_ID) throw new Error(`the skip landed on ${String(player.videoId)}, not the fixture ${OTHER_ID}`);
       await waitCount(ctx, ARMED, 2, 60000);
     },
     130000
@@ -173,11 +176,14 @@ async function blendSkip(ctx: HarnessContext) {
   await ctx.step(
     "skip blends once the toggle is on",
     async () => {
+      await pinNextTrack(ctx, VIDEO_ID);
       const cutsBefore = countLines(ctx.mainLog, CUT_SKIP);
       await skip(ctx, token);
       await waitCount(ctx, BLEND_SKIP, 1, 30000);
       ctx.emit("probe-blend-skip", { toggle: true, cuts: countLines(ctx.mainLog, CUT_SKIP), blends: countLines(ctx.mainLog, BLEND_SKIP) });
       if (countLines(ctx.mainLog, CUT_SKIP) !== cutsBefore) throw new Error("a skip cut with the toggle on");
+      const landed = await waitPlaying(ctx, token, 2);
+      if (landed.videoId !== VIDEO_ID) throw new Error(`the skip landed on ${String(landed.videoId)}, not the fixture ${VIDEO_ID}`);
     },
     45000
   );

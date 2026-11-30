@@ -3,7 +3,7 @@ import type { HarnessContext } from "../run.ts";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { evalOnTarget } from "../cdp.ts";
-import { hooksReadyStep, obtainCompanionToken, playbackFixture } from "./lib.ts";
+import { FIXTURE_TRACKS, hooksReadyStep, obtainCompanionToken, pinNextTrack, playbackFixture } from "./lib.ts";
 
 export const needsCompanion = true;
 export const fixture = {
@@ -19,6 +19,7 @@ export const fixture = {
 };
 
 const VIDEO_ID = "dQw4w9WgXcQ";
+const OTHER_ID = "9bZkp7q19f0";
 const TRIALS = 10;
 const SEEK_BEFORE_END_S = 12;
 const FIRE_BEFORE_END_S = 5.12;
@@ -108,6 +109,7 @@ function classify(pre: Record<string, unknown>, samples: Record<string, unknown>
   const result = { ...base, newVideoId: last.videoId, changedAtMs: defined(changed).t, startedAt };
   if (numberValue(defined(changed).t) > 3500) return { ...result, outcome: "natural-end" };
   if (pre.queuedNext && !array(pre.queuedNext).includes(last.videoId)) return { ...result, outcome: "wrong-track" };
+  if (typeof last.videoId !== "string" || !FIXTURE_TRACKS.includes(last.videoId)) return { ...result, outcome: "left-fixtures" };
   if (startedAt === null) return { ...result, outcome: "not-playing" };
   return { ...result, outcome: startedAt > 2 ? "late-start" : "clean" };
 }
@@ -146,6 +148,7 @@ async function nextNearEnd(ctx: HarnessContext) {
   await ctx.step(
     "first skip of the session is out of the count",
     async () => {
+      await pinNextTrack(ctx, OTHER_ID);
       await ctx.companion.request("/api/v1/command", { method: "POST", token, body: { command: "next" } });
       const playing = await waitPlaying(ctx, 15000).catch((error: unknown) => {
         console.warn("next-near-end: operation failed", error);
@@ -163,6 +166,7 @@ async function nextNearEnd(ctx: HarnessContext) {
       `next near the end, trial ${trial}`,
       async () => {
         const playing = await waitPlaying(ctx, 60000);
+        await pinNextTrack(ctx, record(playing).videoId === VIDEO_ID ? OTHER_ID : VIDEO_ID);
         await ctx.evalYtm(
           `${PAGE} && document.querySelector("ytmusic-app-layout>ytmusic-player-bar").playerApi.seekTo(${numberValue(record(playing).len) - SEEK_BEFORE_END_S})`
         );

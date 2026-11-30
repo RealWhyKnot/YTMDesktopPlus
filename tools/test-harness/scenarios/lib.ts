@@ -24,17 +24,26 @@ export async function obtainCompanionToken(ctx: HarnessContext) {
 
   await ctx.waitTarget(/authorize-companion/, 15000);
 
-  await ctx.waitOnTarget(
-    /authorize-companion/,
-    "document.querySelector('button.allow') ? (document.querySelector('button.allow').click(), true) : false",
-    (clicked) => clicked === true,
-    15000
-  );
+  const clickError = await ctx
+    .waitOnTarget(
+      /authorize-companion/,
+      "document.querySelector('button.allow') ? (document.querySelector('button.allow').click(), true) : false",
+      (clicked) => clicked === true,
+      15000
+    )
+    .then(
+      () => null,
+      (error: unknown) => error
+    );
+  if (clickError !== null) ctx.emit("probe-auth-click-unconfirmed", { error: clickError instanceof Error ? clickError.message : JSON.stringify(clickError) });
 
   const tokenResponse = await tokenPromise;
   const tokenBody = responseBody(tokenResponse.body);
   if (tokenResponse.status !== 200 || !tokenBody?.token) {
-    throw new Error(`auth request failed: ${tokenResponse.status} ${JSON.stringify(tokenResponse.body)}`);
+    throw new Error(
+      `auth request failed: ${tokenResponse.status} ${JSON.stringify(tokenResponse.body)}`,
+      clickError === null ? undefined : { cause: clickError }
+    );
   }
   return tokenBody.token;
 }
@@ -63,6 +72,72 @@ export function roomIntegrationsFixture(overrides = {}) {
     listenAlongToken: null,
     ...overrides,
   };
+}
+
+export const FIXTURE_TRACKS = ["dQw4w9WgXcQ", "9bZkp7q19f0"];
+
+const AROUND_CURRENT = `JSON.stringify((() => {
+  const queue = window.__ytmdProjectQueue(window.__YTMD_HOOK__.ytmStore.getState().queue);
+  const items = [...queue.items, ...queue.automixItems];
+  const current = items.findIndex((item) => item && item.selected);
+  const idAt = (index) => (items[index] ? items[index].videoId : null);
+  return { current: idAt(current), previous: idAt(current - 1), previousIndex: current - 1, next: idAt(current + 1) };
+})())`;
+
+const QUEUE_SHAPE = `JSON.stringify((() => {
+  const queue = window.__YTMD_HOOK__.ytmStore.getState().queue;
+  const projected = window.__ytmdProjectQueue(queue);
+  return { selectedItemIndex: queue.selectedItemIndex, items: projected.items.slice(0, 8).map((item) => item && (item.selected ? "*" : "") + item.videoId) };
+})())`;
+
+async function aroundCurrent(ctx: HarnessContext) {
+  return record(parseJson(await ctx.evalYtm(AROUND_CURRENT)));
+}
+
+async function insertFixture(ctx: HarnessContext, videoId: string, offset: number) {
+  if (!FIXTURE_TRACKS.includes(videoId)) throw new Error(`${videoId} is not a fixture track`);
+  const around = await aroundCurrent(ctx);
+  if (around.current === videoId) throw new Error(`${videoId} is playing; a second copy moves the queue's current item onto the copy`);
+  const inserted = await ctx.evalYtm(`(async () => {
+    const store = window.__YTMD_HOOK__.ytmStore;
+    const queue = store.getState().queue;
+    const playing = window.__ytmdProjectQueue(queue).items.findIndex((item) => item && item.selected);
+    if (playing < 0) return -1;
+    const response = await document.querySelector("ytmusic-app").networkManager.fetch("/music/get_queue", {
+      queueContextParams: queue.queueContextParams,
+      queueInsertPosition: "INSERT_AFTER_CURRENT_VIDEO",
+      videoIds: ["${videoId}"],
+    });
+    const items = (response && Array.isArray(response.queueDatas) ? response.queueDatas : []).map((data) => data.content);
+    if (items.length === 0) return 0;
+    store.dispatch({
+      type: "ADD_ITEMS",
+      payload: { nextQueueItemId: queue.nextQueueItemId, index: playing + ${offset}, items, shuffleEnabled: false, shouldAssignIds: true },
+    });
+    return items.length;
+  })()`);
+  if (inserted !== 1) throw new Error(`queue insert for ${videoId} returned ${JSON.stringify(inserted)}`);
+}
+
+async function waitAround(ctx: HarnessContext, isPlaced: (around: Record<string, unknown>) => boolean, what: string) {
+  const deadline = Date.now() + 10000;
+  for (;;) {
+    const around = await aroundCurrent(ctx);
+    if (isPlaced(around)) return around;
+    if (Date.now() > deadline) throw new Error(`${what}: ${String(await ctx.evalYtm(QUEUE_SHAPE))}`);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+}
+
+export async function pinNextTrack(ctx: HarnessContext, videoId: string) {
+  await insertFixture(ctx, videoId, 1);
+  await waitAround(ctx, (around) => around.next === videoId, `${videoId} is not queued next`);
+}
+
+export async function queueBeforeCurrent(ctx: HarnessContext, videoId: string) {
+  await insertFixture(ctx, videoId, 0);
+  const around = await waitAround(ctx, (seen) => seen.previous === videoId, `${videoId} is not queued before the current track`);
+  return Number(around.previousIndex);
 }
 
 export function hooksReadyStep(ctx: HarnessContext) {
