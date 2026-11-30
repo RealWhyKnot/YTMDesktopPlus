@@ -48,6 +48,7 @@ export function createAppWindow(options: AppWindowOptions): BrowserWindow {
     "BrowserWindow create",
     () =>
       new BrowserWindow({
+        show: false,
         frame: false,
         titleBarStyle: "hidden",
         titleBarOverlay: titleBarOverlayProvider(),
