@@ -132,7 +132,7 @@ const aiLabelAddon = {
       }
 
       const sections = buildSections({
-        now: now && nowVerdict ? { track: now, verdict: nowVerdict } : null,
+        now: now && nowVerdict ? { track: now, verdict: nowVerdict, isLabeledByYouTube: cache.get(now.videoId)?.label === "ai" } : null,
         lastSkipped,
         rules: current,
         listLimit,

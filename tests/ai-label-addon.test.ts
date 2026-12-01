@@ -136,6 +136,19 @@ describe("AI label addon labels", () => {
     expect(bag.captured.badges.at(-1)).toMatchObject({ tooltip: "Marked as AI by you" });
   });
 
+  it("only offers to allow a song YouTube already labels", async () => {
+    const bag = harness({ labels: { [first.id]: "ai" } });
+    await settle();
+    const nowPlaying = requireValue(bag.captured.sections.find((section) => section.title === "Now playing"));
+    const keys = nowPlaying.fields.map((field) => field.key);
+    expect(keys).toContain(ACTIONS.allowSong);
+    expect(keys).not.toContain(ACTIONS.markSong);
+    bag.play(7);
+    await settle();
+    const cleanKeys = requireValue(bag.captured.sections.find((section) => section.title === "Now playing")).fields.map((field) => field.key);
+    expect(cleanKeys).toContain(ACTIONS.markSong);
+  });
+
   it("clears the badge when a clean song starts", async () => {
     const bag = harness({ labels: { [first.id]: "ai" } });
     await settle();

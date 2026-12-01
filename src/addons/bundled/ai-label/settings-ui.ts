@@ -56,7 +56,7 @@ export function statusText(verdict: Verdict): string {
 }
 
 export type SettingsModel = {
-  now: { track: Track; verdict: Verdict } | null;
+  now: { track: Track; verdict: Verdict; isLabeledByYouTube: boolean } | null;
   lastSkipped: Track | null;
   rules: Rules;
   listLimit: { marked: number; allowed: number };
@@ -117,19 +117,18 @@ export function buildSections(model: SettingsModel): AddonSettingsSection[] {
   ];
 
   if (model.now) {
-    const { track, verdict } = model.now;
+    const { track, verdict, isLabeledByYouTube } = model.now;
     const isMarked = hasSong(model.rules, "markedSongs", track.videoId);
     const isAllowed = hasSong(model.rules, "allowedSongs", track.videoId);
-    const fields: AddonSettingsField[] = [
-      {
-        key: ACTIONS.markSong,
-        type: "button",
-        label: clip(track.title || track.videoId),
-        description: statusText(verdict),
-        buttonText: isMarked ? "Unmark" : "Mark as AI",
-      },
-      { key: ACTIONS.allowSong, type: "button", label: "Always allow this song", buttonText: isAllowed ? "Stop allowing" : "Allow" },
-    ];
+    const song = { type: "button", label: clip(track.title || track.videoId), description: statusText(verdict) } as const;
+    const allowText = isAllowed ? "Stop allowing" : "Allow";
+    const fields: AddonSettingsField[] =
+      isLabeledByYouTube && !isMarked
+        ? [{ ...song, key: ACTIONS.allowSong, buttonText: isAllowed ? "Stop allowing" : "Always allow" }]
+        : [
+            { ...song, key: ACTIONS.markSong, buttonText: isMarked ? "Unmark" : "Mark as AI" },
+            { key: ACTIONS.allowSong, type: "button", label: "Always allow this song", buttonText: allowText },
+          ];
     if (track.artist.trim() !== "") {
       const isArtistMarked = hasArtist(model.rules, "markedArtists", track.artist);
       const isArtistAllowed = hasArtist(model.rules, "allowedArtists", track.artist);
