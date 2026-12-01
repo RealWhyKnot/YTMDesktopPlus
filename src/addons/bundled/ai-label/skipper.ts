@@ -11,7 +11,7 @@ type SkipperDeps = {
   next: () => boolean;
   onSkipped: (track: Track, source: AiSource) => void;
   onHalted: (count: number) => void;
-  log: { info(...params: unknown[]): void };
+  log: { info(...details: unknown[]): void };
 };
 
 export type SkipOutcome = "skipped" | "allowed" | "stale" | "already" | "ad" | "halted" | "no-next" | "failed";

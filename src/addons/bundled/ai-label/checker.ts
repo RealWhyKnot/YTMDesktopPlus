@@ -20,7 +20,7 @@ type CheckerOptions = {
   check: (videoId: string, timeoutMs: number) => Promise<unknown>;
   cache: LabelCache;
   onLabel: (videoId: string, label: AiLabel) => void;
-  log: { warn(...params: unknown[]): void; info(...params: unknown[]): void };
+  log: { warn(...details: unknown[]): void; info(...details: unknown[]): void };
 };
 
 type Outcome = { kind: "label"; label: AiLabel } | { kind: "failed"; status: number | null; reason: string };

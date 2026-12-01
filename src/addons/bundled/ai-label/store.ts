@@ -3,7 +3,7 @@ import type { LabelCache } from "./cache";
 
 export const SAVE_DELAY_MS = 5000;
 
-type StoreLog = { warn(...params: unknown[]): void };
+type StoreLog = { warn(...details: unknown[]): void };
 
 export type LabelStore = ReturnType<typeof createLabelStore>;
 
