@@ -1,9 +1,21 @@
 #!/usr/bin/env pwsh
 [CmdletBinding()]
-param([switch]$ThemesOnly)
+param([switch]$ThemesOnly, [switch]$NoLaunch)
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+
+function Copy-Tree {
+    [CmdletBinding()]
+    [OutputType([void])]
+    param(
+        [Parameter(Mandatory)][string] $Source,
+        [Parameter(Mandatory)][string] $Destination
+    )
+    $null = robocopy $Source $Destination /E /R:3 /W:2 /NFL /NDL /NJH /NJS
+    if ($LASTEXITCODE -ge 8) { throw "robocopy $Source to $Destination failed with exit code $LASTEXITCODE" }
+}
+
 $repo = Split-Path -Parent $PSScriptRoot
 $root = Join-Path $env:LOCALAPPDATA 'ytmdesktop_plus'
 if (-not (Test-Path -LiteralPath $root)) { throw "no installed client at $root" }
@@ -25,39 +37,75 @@ foreach ($dir in Get-ChildItem -LiteralPath $root -Directory -Filter 'app-*') {
     }
 }
 if ($null -eq $best) { throw "no app-* directory under $root" }
-$resources = Join-Path $best.FullName 'resources'
+$target = $best.FullName
+$staging = Join-Path $root '.install-staging'
+$previous = Join-Path $root '.install-previous'
 
-$running = Get-Process -Name 'ytmdesktop-plus' -ErrorAction SilentlyContinue
-if ($running) {
-    $running | Stop-Process -Force
-    Start-Sleep -Seconds 2
+if (Test-Path -LiteralPath $previous) {
+    if (-not (Test-Path -LiteralPath $target)) {
+        [IO.Directory]::Move($previous, $target)
+    } else {
+        Remove-Item -LiteralPath $previous -Recurse -Force
+    }
 }
+if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force }
 
 if (-not $ThemesOnly) {
+    $yarnMatch = @(Select-String -LiteralPath (Join-Path $repo '.yarnrc.yml') -Pattern '^yarnPath:\s*(\S+)')
+    if ($yarnMatch.Count -eq 0) { throw 'yarnPath missing from .yarnrc.yml' }
+    $yarnPath = $yarnMatch[0].Matches[0].Groups[1].Value
     Push-Location $repo
     $env:YTMD_LOCAL_BUILD = '1'
     try {
-        npx.cmd --no-install electron-forge package
+        node.exe (Join-Path $repo $yarnPath) package
         if ($LASTEXITCODE -ne 0) { throw 'electron-forge package failed' }
     } finally {
         Remove-Item -LiteralPath Env:\YTMD_LOCAL_BUILD -ErrorAction SilentlyContinue
         Pop-Location
     }
-    $out = Join-Path $repo 'out\YTMDesktopPlus-win32-x64'
-    $asarPath = Join-Path $out 'resources\app.asar'
-    if (-not (Test-Path -LiteralPath $asarPath)) { throw "packaged app.asar not found under $out" }
-    $null = robocopy $out $best.FullName /E /NFL /NDL /NJH /NJS
-    if ($LASTEXITCODE -ge 8) { throw "robocopy failed with exit code $LASTEXITCODE" }
+}
+$out = Join-Path $repo 'out\YTMDesktopPlus-win32-x64'
+if (-not $ThemesOnly -and -not (Test-Path -LiteralPath (Join-Path $out 'resources\app.asar'))) {
+    throw "packaged app.asar not found under $out"
 }
 
-$themesDest = Join-Path $resources 'themes'
-if (Test-Path -LiteralPath $themesDest) { Remove-Item -LiteralPath $themesDest -Recurse -Force }
-Copy-Item -LiteralPath (Join-Path $repo 'src\themes') $themesDest -Recurse
+try {
+    Copy-Tree -Source $target -Destination $staging
+    if (-not $ThemesOnly) { Copy-Tree -Source $out -Destination $staging }
+    $themesDest = Join-Path $staging 'resources\themes'
+    if (Test-Path -LiteralPath $themesDest) { Remove-Item -LiteralPath $themesDest -Recurse -Force }
+    Copy-Item -LiteralPath (Join-Path $repo 'src\themes') $themesDest -Recurse
+} catch [System.Exception] {
+    if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force }
+    throw
+}
+
+$running = Get-Process -Name 'ytmdesktop-plus' -ErrorAction SilentlyContinue
+try {
+    if ($running) {
+        $running | Stop-Process -Force
+        $running | Wait-Process -Timeout 30 -ErrorAction SilentlyContinue
+        Start-Sleep -Seconds 2
+    }
+    try {
+        [IO.Directory]::Move($target, $previous)
+        [IO.Directory]::Move($staging, $target)
+    } catch [System.Exception] {
+        Write-Warning "install failed, restoring $($best.Name): $_"
+        if (-not (Test-Path -LiteralPath $target) -and (Test-Path -LiteralPath $previous)) {
+            [IO.Directory]::Move($previous, $target)
+        }
+        Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue
+        throw
+    }
+} finally {
+    if ($running -and -not $NoLaunch) {
+        Start-Process (Join-Path $root 'ytmdesktop-plus.exe')
+        Write-Host 'client restarted'
+    }
+}
 
 Write-Host "installed working tree into $($best.Name)"
-if ($running) {
-    Start-Process (Join-Path $root 'ytmdesktop-plus.exe')
-    Write-Host 'client restarted'
-}
+Remove-Item -LiteralPath $previous -Recurse -Force -ErrorAction SilentlyContinue
 
 exit 0
