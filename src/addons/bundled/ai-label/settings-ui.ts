@@ -51,6 +51,12 @@ export const STATUS_TEXT = {
   unknown: "No label found",
 } as const;
 
+const ARTIST_TEXT = {
+  plain: "Artist",
+  allowed: "Artist, always allowed by you",
+  marked: "Artist, marked as AI by you",
+} as const;
+
 export function statusText(verdict: Verdict): string {
   return verdict.kind === "ai" ? STATUS_TEXT[verdict.source] : STATUS_TEXT[verdict.kind];
 }
@@ -118,24 +124,24 @@ export function buildSections(model: SettingsModel): AddonSettingsSection[] {
 
   if (model.now) {
     const { track, verdict, isLabeledByYouTube } = model.now;
-    const isMarked = hasSong(model.rules, "markedSongs", track.videoId);
-    const isAllowed = hasSong(model.rules, "allowedSongs", track.videoId);
-    const song = { type: "button", label: clip(track.title || track.videoId), description: statusText(verdict) } as const;
-    const allowText = isAllowed ? "Stop allowing" : "Allow";
-    const fields: AddonSettingsField[] =
-      isLabeledByYouTube && !isMarked
-        ? [{ ...song, key: ACTIONS.allowSong, buttonText: isAllowed ? "Stop allowing" : "Always allow" }]
-        : [
-            { ...song, key: ACTIONS.markSong, buttonText: isMarked ? "Unmark" : "Mark as AI" },
-            { key: ACTIONS.allowSong, type: "button", label: "Always allow this song", buttonText: allowText },
-          ];
+    const isAiSong = isLabeledByYouTube || verdict.kind === "ai";
+    const songAction = hasSong(model.rules, "allowedSongs", track.videoId)
+      ? { key: ACTIONS.allowSong, buttonText: "Undo" }
+      : hasSong(model.rules, "markedSongs", track.videoId)
+        ? { key: ACTIONS.markSong, buttonText: "Undo" }
+        : isAiSong
+          ? { key: ACTIONS.allowSong, buttonText: "Always allow" }
+          : { key: ACTIONS.markSong, buttonText: "Mark as AI" };
+    const fields: AddonSettingsField[] = [{ ...songAction, type: "button", label: clip(track.title || track.videoId), description: statusText(verdict) }];
     if (track.artist.trim() !== "") {
-      const isArtistMarked = hasArtist(model.rules, "markedArtists", track.artist);
-      const isArtistAllowed = hasArtist(model.rules, "allowedArtists", track.artist);
-      fields.push(
-        { key: ACTIONS.markArtist, type: "button", label: clip(track.artist), description: "Artist", buttonText: isArtistMarked ? "Unmark" : "Mark as AI" },
-        { key: ACTIONS.allowArtist, type: "button", label: "Always allow this artist", buttonText: isArtistAllowed ? "Stop allowing" : "Allow" }
-      );
+      const artistAction = hasArtist(model.rules, "allowedArtists", track.artist)
+        ? { key: ACTIONS.allowArtist, description: ARTIST_TEXT.allowed, buttonText: "Undo" }
+        : hasArtist(model.rules, "markedArtists", track.artist)
+          ? { key: ACTIONS.markArtist, description: ARTIST_TEXT.marked, buttonText: "Undo" }
+          : isAiSong
+            ? { key: ACTIONS.allowArtist, description: ARTIST_TEXT.plain, buttonText: "Always allow" }
+            : { key: ACTIONS.markArtist, description: ARTIST_TEXT.plain, buttonText: "Mark as AI" };
+      fields.push({ ...artistAction, type: "button", label: clip(track.artist) });
     }
     sections.push({ title: "Now playing", fields });
   }
@@ -143,10 +149,17 @@ export function buildSections(model: SettingsModel): AddonSettingsSection[] {
   if (model.lastSkipped) {
     const track = model.lastSkipped;
     const fields: AddonSettingsField[] = [
-      { key: ACTIONS.playSkipped, type: "button", label: clip(track.title || track.videoId), description: clip(track.artist), buttonText: "Play anyway" },
+      { key: ACTIONS.playSkipped, type: "button", label: clip(track.title || track.videoId), description: "Skipped as AI", buttonText: "Play anyway" },
     ];
-    if (track.artist.trim() !== "" && !hasArtist(model.rules, "allowedArtists", track.artist)) {
-      fields.push({ key: ACTIONS.allowSkippedArtist, type: "button", label: "Always allow this artist", buttonText: "Allow" });
+    if (track.artist.trim() !== "") {
+      const isArtistAllowed = hasArtist(model.rules, "allowedArtists", track.artist);
+      fields.push({
+        key: ACTIONS.allowSkippedArtist,
+        type: "button",
+        label: clip(track.artist),
+        description: isArtistAllowed ? ARTIST_TEXT.allowed : ARTIST_TEXT.plain,
+        buttonText: isArtistAllowed ? "Undo" : "Always allow",
+      });
     }
     sections.push({ title: "Last skipped", fields });
   }
@@ -164,7 +177,8 @@ export function buildSections(model: SettingsModel): AddonSettingsSection[] {
           key: ACTIONS.clearLabels,
           type: "button",
           label: model.savedLabels === 1 ? "1 song checked" : `${model.savedLabels} songs checked`,
-          buttonText: "Clear",
+          description: "Cleared songs get checked again the next time they play.",
+          buttonText: "Clear saved labels",
         },
       ],
     });

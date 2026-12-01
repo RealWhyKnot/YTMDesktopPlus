@@ -3,7 +3,7 @@ import type { BundledAddonDefinition } from "../../../main/addons/managed-addon"
 import { RepeatMode, type AddonSettingsSection, type PlayerQueue, type Unsubscribe, type VideoDetails } from "../../../shared/addons/sdk";
 import { createLabelCache } from "./cache";
 import { createChecker } from "./checker";
-import { decide, hasArtist, isDecidedByRules, readRules, removeRule, toggleArtist, toggleSong, type AiSource, type Rules, type Track } from "./rules";
+import { decide, isDecidedByRules, readRules, removeRule, toggleArtist, toggleSong, type AiSource, type Rules, type Track } from "./rules";
 import { ACTIONS, LIST_PAGE, buildSections, readMode, readRemoveKey, statusText } from "./settings-ui";
 import { RESOLVE_WINDOW_MS, createSkipper } from "./skipper";
 import { createLabelStore } from "./store";
@@ -263,7 +263,7 @@ const aiLabelAddon = {
           if (lastSkipped) playAnyway(lastSkipped);
           return;
         case ACTIONS.allowSkippedArtist:
-          if (lastSkipped && !hasArtist(current, "allowedArtists", lastSkipped.artist)) applyRules(toggleArtist(current, "allowedArtists", lastSkipped.artist));
+          if (lastSkipped) applyRules(toggleArtist(current, "allowedArtists", lastSkipped.artist));
           return;
         case ACTIONS.moreMarked:
           listLimit.marked += LIST_PAGE;

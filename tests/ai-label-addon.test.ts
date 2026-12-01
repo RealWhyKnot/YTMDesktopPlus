@@ -361,6 +361,19 @@ describe("AI label addon skipping", () => {
     expect(bag.ctx.playback.next).not.toHaveBeenCalled();
   });
 
+  it("shows whether the skipped artist is allowed and lets you undo it", async () => {
+    const bag = harness({ settings: { mode: "skip", markedSongs: marked(second) } });
+    await settle();
+    bag.play(1);
+    const artistRow = () => requireValue(bag.captured.sections.flatMap((section) => section.fields).find((field) => field.key === ACTIONS.allowSkippedArtist));
+    expect(artistRow()).toMatchObject({ label: "Band", description: "Artist", buttonText: "Always allow" });
+    requireValue(bag.captured.actionCallbacks[ACTIONS.allowSkippedArtist])();
+    expect(artistRow()).toMatchObject({ description: "Artist, always allowed by you", buttonText: "Undo" });
+    requireValue(bag.captured.actionCallbacks[ACTIONS.allowSkippedArtist])();
+    expect(bag.settings.get("allowedArtists")).toEqual([]);
+    expect(artistRow()).toMatchObject({ buttonText: "Always allow" });
+  });
+
   it("cues a skipped song that left the queue", async () => {
     const bag = harness({ settings: { mode: "skip", markedSongs: marked(second) } });
     await settle();
@@ -437,6 +450,11 @@ describe("AI label addon settings", () => {
   it("forgets saved labels on request", async () => {
     const bag = harness({ labels: { [first.id]: "ai" } });
     await settle();
+    const fields = bag.captured.sections.flatMap((section) => section.fields);
+    expect(fields.find((field) => field.key === ACTIONS.clearLabels)).toMatchObject({
+      buttonText: "Clear saved labels",
+      description: "Cleared songs get checked again the next time they play.",
+    });
     requireValue(bag.captured.actionCallbacks[ACTIONS.clearLabels])();
     await vi.advanceTimersByTimeAsync(0);
     expect(bag.checks().filter((id) => id === first.id)).toHaveLength(2);
