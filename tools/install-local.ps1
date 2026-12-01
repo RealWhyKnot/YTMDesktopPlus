@@ -16,9 +16,31 @@ function Copy-Tree {
     if ($LASTEXITCODE -ge 8) { throw "robocopy $Source to $Destination failed with exit code $LASTEXITCODE" }
 }
 
+function Test-AppFolder {
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)][string] $Path)
+    return Test-Path -LiteralPath (Join-Path $Path 'ytmdesktop-plus.exe') -PathType Leaf
+}
+
 $repo = Split-Path -Parent $PSScriptRoot
 $root = Join-Path $env:LOCALAPPDATA 'ytmdesktop_plus'
 if (-not (Test-Path -LiteralPath $root)) { throw "no installed client at $root" }
+
+$previousPrefix = '.install-previous-'
+foreach ($leftover in Get-ChildItem -LiteralPath $root -Directory -Filter "$previousPrefix*") {
+    $originalName = $leftover.Name.Substring($previousPrefix.Length)
+    $original = Join-Path $root $originalName
+    if (Test-AppFolder -Path $original) {
+        Remove-Item -LiteralPath $leftover.FullName -Recurse -Force
+        Write-Host "removed $($leftover.Name), $originalName is intact"
+    } elseif (Test-Path -LiteralPath $original) {
+        throw "$originalName is incomplete and $($leftover.Name) still exists; move one of them aside by hand"
+    } else {
+        [IO.Directory]::Move($leftover.FullName, $original)
+        Write-Host "restored $originalName from an interrupted install"
+    }
+}
 
 $best = $null
 $bestVersion = $null
@@ -39,15 +61,7 @@ foreach ($dir in Get-ChildItem -LiteralPath $root -Directory -Filter 'app-*') {
 if ($null -eq $best) { throw "no app-* directory under $root" }
 $target = $best.FullName
 $staging = Join-Path $root '.install-staging'
-$previous = Join-Path $root '.install-previous'
-
-if (Test-Path -LiteralPath $previous) {
-    if (-not (Test-Path -LiteralPath $target)) {
-        [IO.Directory]::Move($previous, $target)
-    } else {
-        Remove-Item -LiteralPath $previous -Recurse -Force
-    }
-}
+$previous = Join-Path $root ($previousPrefix + $best.Name)
 if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force }
 
 if (-not $ThemesOnly) {
@@ -91,21 +105,31 @@ try {
         [IO.Directory]::Move($target, $previous)
         [IO.Directory]::Move($staging, $target)
     } catch [System.Exception] {
-        Write-Warning "install failed, restoring $($best.Name): $_"
+        $installError = $_
+        Write-Warning "install failed, restoring $($best.Name): $installError"
         if (-not (Test-Path -LiteralPath $target) -and (Test-Path -LiteralPath $previous)) {
-            [IO.Directory]::Move($previous, $target)
+            try {
+                [IO.Directory]::Move($previous, $target)
+            } catch [System.Exception] {
+                $restoreError = $_
+                Write-Warning "could not restore $($best.Name) from $previous, rerun to restore it: $restoreError"
+            }
         }
         Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue
-        throw
+        throw $installError
     }
 } finally {
     if ($running -and -not $NoLaunch) {
-        Start-Process (Join-Path $root 'ytmdesktop-plus.exe')
-        Write-Host 'client restarted'
+        if (Test-AppFolder -Path $target) {
+            Start-Process (Join-Path $root 'ytmdesktop-plus.exe')
+            Write-Host 'client restarted'
+        } else {
+            Write-Warning "client not restarted because $($best.Name) is missing"
+        }
     }
 }
 
 Write-Host "installed working tree into $($best.Name)"
-Remove-Item -LiteralPath $previous -Recurse -Force -ErrorAction SilentlyContinue
+if (Test-AppFolder -Path $target) { Remove-Item -LiteralPath $previous -Recurse -Force -ErrorAction SilentlyContinue }
 
 exit 0
