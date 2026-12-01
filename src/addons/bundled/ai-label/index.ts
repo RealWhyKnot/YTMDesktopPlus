@@ -189,7 +189,9 @@ const aiLabelAddon = {
         const title = clip(track.title || track.videoId);
         ctx.notifications.show({
           title: "Skipped an AI song",
-          body: track.artist ? `${title} by ${clip(track.artist)}. Click to play it anyway.` : `${title}. Click to play it anyway.`,
+          body: track.artist
+            ? `${title} by ${clip(track.artist)}. Click to play it anyway. To always allow this artist, open Settings > Addons > AI song labels.`
+            : `${title}. Click to play it anyway.`,
           onClick: () => playAnyway(track),
         });
         refresh();

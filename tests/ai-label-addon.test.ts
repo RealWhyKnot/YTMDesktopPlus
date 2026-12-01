@@ -206,7 +206,10 @@ describe("AI label addon skipping", () => {
     bag.play(1);
     expect(bag.ctx.playback.next).toHaveBeenCalledTimes(1);
     expect(bag.captured.notificationsShown).toHaveLength(1);
-    expect(bag.captured.notificationsShown[0]).toMatchObject({ title: "Skipped an AI song", body: `Title ${second.id} by Band. Click to play it anyway.` });
+    expect(bag.captured.notificationsShown[0]).toMatchObject({
+      title: "Skipped an AI song",
+      body: `Title ${second.id} by Band. Click to play it anyway. To always allow this artist, open Settings > Addons > AI song labels.`,
+    });
     expect(bag.captured.sections.map((section) => section.title)).toContain("Last skipped");
   });
 
@@ -306,6 +309,30 @@ describe("AI label addon skipping", () => {
     bag.play(1);
     await settle();
     expect(bag.ctx.playback.next).toHaveBeenCalledTimes(1);
+  });
+
+  it("allows a skipped song's artist from Now playing the same way as from Last skipped", async () => {
+    const allowedNames = (bag: ReturnType<typeof harness>) => {
+      const value: unknown = bag.settings.get("allowedArtists");
+      return Array.isArray(value) ? value.map((rule: unknown) => (isRecord(rule) ? rule.name : null)) : [];
+    };
+    const fromNowPlaying = harness({ settings: { mode: "skip", markedSongs: marked(second) } });
+    await settle();
+    fromNowPlaying.play(1);
+    clickSkipNotice(fromNowPlaying);
+    fromNowPlaying.play(1);
+    const nowPlaying = requireValue(fromNowPlaying.captured.sections.find((section) => section.title === "Now playing"));
+    expect(nowPlaying.fields.map((field) => field.key)).toContain(ACTIONS.allowArtist);
+    requireValue(fromNowPlaying.captured.actionCallbacks[ACTIONS.allowArtist])();
+
+    const fromLastSkipped = harness({ settings: { mode: "skip", markedSongs: marked(second) } });
+    await settle();
+    fromLastSkipped.play(1);
+    requireValue(fromLastSkipped.captured.actionCallbacks[ACTIONS.allowSkippedArtist])();
+
+    expect(allowedNames(fromNowPlaying)).toEqual(["Band"]);
+    expect(allowedNames(fromNowPlaying)).toEqual(allowedNames(fromLastSkipped));
+    expect(fromNowPlaying.settings.get("markedArtists")).toEqual(fromLastSkipped.settings.get("markedArtists"));
   });
 
   it("ignores a skip notice clicked after the addon is turned off", async () => {
