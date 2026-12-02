@@ -59,6 +59,14 @@ describe("AI chips page script", () => {
     expect(watchOptions.every((options) => options.characterData !== true)).toBe(true);
   });
 
+  it("draws a chip for community AI artist matches with its tooltip", () => {
+    runPageScript(source, { entries: [[PLAYING, "community"]] });
+    const chip = page.document.querySelector(".ytmd-ai-chip");
+    expect(chip?.getAttribute("data-source")).toBe("community");
+    expect(chip?.getAttribute("title")).toBe("On community AI artist list");
+    expect(chip?.getAttribute("aria-label")).toBe("On community AI artist list");
+  });
+
   it("stops watching and removes its chips once no song is flagged", () => {
     runPageScript(source, { entries: [[PLAYING, "youtube"]] });
     expect(watching.size).toBe(2);

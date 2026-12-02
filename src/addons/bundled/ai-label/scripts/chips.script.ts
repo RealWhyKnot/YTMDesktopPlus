@@ -1,5 +1,5 @@
 export function runScript(payload: unknown) {
-  type Source = "youtube" | "you" | "artist";
+  type Source = "youtube" | "you" | "artist" | "community";
   type Watch = { element: Element; observer: MutationObserver };
   type State = { entries: Map<string, Source>; watches: Watch[]; timer: ReturnType<typeof setTimeout> | null; schedule: () => void };
 
@@ -9,13 +9,14 @@ export function runScript(payload: unknown) {
     youtube: "Labeled as AI by YouTube Music",
     you: "Marked as AI by you",
     artist: "Another song by this artist is labeled as AI",
+    community: "On community AI artist list",
   } as const satisfies Record<Source, string>;
 
   function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === "object" && value !== null && !Array.isArray(value);
   }
   function isSource(value: unknown): value is Source {
-    return value === "youtube" || value === "you" || value === "artist";
+    return value === "youtube" || value === "you" || value === "artist" || value === "community";
   }
   function isState(value: unknown): value is State {
     return isRecord(value) && value.entries instanceof Map && Array.isArray(value.watches) && typeof value.schedule === "function";

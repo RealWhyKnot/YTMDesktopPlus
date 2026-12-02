@@ -3,6 +3,7 @@ import type { BundledAddonDefinition } from "../../../main/addons/managed-addon"
 import { RepeatMode, type AddonSettingsSection, type PlayerQueue, type Unsubscribe, type VideoDetails } from "../../../shared/addons/sdk";
 import { createLabelCache } from "./cache";
 import { createChecker } from "./checker";
+import { createCommunityList } from "./community";
 import { decide, isDecidedByRules, readRules, removeRule, toggleArtist, toggleSong, type AiSource, type Rules, type Track } from "./rules";
 import { ACTIONS, LIST_PAGE, buildSections, readMode, readRemoveKey, statusText } from "./settings-ui";
 import { RESOLVE_WINDOW_MS, createSkipper } from "./skipper";
@@ -15,11 +16,17 @@ import chipsScript from "./scripts/chips.script?raw";
 export const PREFETCH_AHEAD = 3;
 export const QUEUE_SETTLE_MS = 1500;
 export const HELD_SKIP_RETRY_MS = 15_000;
+export const COMMUNITY_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const NOTIFY_TEXT_LIMIT = 80;
 
 function trackOf(details: VideoDetails | null | undefined): Track | null {
   if (!details || details.id === "") return null;
-  return { videoId: details.id, title: details.title, artist: details.author };
+  return {
+    videoId: details.id,
+    title: details.title,
+    artist: details.author,
+    ...(details.channelId ? { channelId: details.channelId } : {}),
+  };
 }
 
 function queueItems(queue: PlayerQueue | null): Track[] {
@@ -55,13 +62,27 @@ const aiLabelAddon = {
   },
 
   activate(ctx) {
-    ctx.settings.registerDefaults({ mode: "label", artistRule: false, markedSongs: [], allowedSongs: [], markedArtists: [], allowedArtists: [] });
+    ctx.settings.registerDefaults({
+      mode: "label",
+      artistRule: false,
+      useCommunityList: true,
+      markedSongs: [],
+      allowedSongs: [],
+      markedArtists: [],
+      allowedArtists: [],
+    });
     ctx.ytmview.registerScript("check", checkScript);
     ctx.ytmview.registerScript("chips", chipsScript);
     const css = ctx.ytmview.insertCSS(chipsCss);
 
     const cache = createLabelCache();
     const store = createLabelStore(ctx.paths.data ? path.join(ctx.paths.data, "labels.json") : null, cache, ctx.log);
+    let onCommunityChanged = () => undefined;
+    const community = createCommunityList({
+      file: ctx.paths.data ? path.join(ctx.paths.data, "community-artists.json") : null,
+      log: ctx.log,
+      onChange: () => onCommunityChanged(),
+    });
     const actions = new Map<string, Unsubscribe>();
     const listLimit = { marked: LIST_PAGE, allowed: LIST_PAGE };
     let isActive = true;
@@ -73,14 +94,17 @@ const aiLabelAddon = {
     let shownSections = "";
 
     const mode = () => readMode(ctx.settings.get("mode"));
+    const isCommunityListOn = () => ctx.settings.get("useCommunityList") === true;
     const rules = () => readRules((key) => ctx.settings.get(key));
     const currentTrack = () => trackOf(ctx.player.getState().videoDetails);
-    const verdictFor = (track: Pick<Track, "videoId" | "artist">, current: Rules = rules()) =>
+    const verdictFor = (track: Pick<Track, "videoId" | "artist" | "channelId">, current: Rules = rules()) =>
       decide(track, {
         rules: current,
         label: cache.get(track.videoId)?.label ?? "unknown",
         isArtistRuleOn: ctx.settings.get("artistRule") === true,
         hasAiArtist: (name) => cache.hasAiArtist(name),
+        isCommunityListOn: isCommunityListOn(),
+        hasCommunityMatch: community.hasMatch(track),
       });
 
     const pushChips = (entries: [string, AiSource][]) => {
@@ -137,6 +161,7 @@ const aiLabelAddon = {
         rules: current,
         listLimit,
         savedLabels: cache.size,
+        community: { ...community.status(), enabled: isCommunityListOn() },
       });
       const sectionsKey = JSON.stringify(sections);
       if (sectionsKey !== shownSections) {
@@ -205,6 +230,16 @@ const aiLabelAddon = {
     const considerSkip = (track: Track, source: AiSource) => {
       const outcome = skipper.consider(track, source);
       heldSkip = outcome === "no-next" ? { track, source, at: Date.now() } : null;
+    };
+
+    onCommunityChanged = () => {
+      if (!isActive) return;
+      refresh();
+      const now = currentTrack();
+      if (now && mode() === "skip") {
+        const verdict = verdictFor(now);
+        if (verdict.kind === "ai") considerSkip(now, verdict.source);
+      }
     };
 
     const retryHeldSkip = () => {
@@ -279,6 +314,9 @@ const aiLabelAddon = {
           refresh();
           prefetch();
           return;
+        case ACTIONS.refreshCommunity:
+          void community.refresh({ force: true }).catch((error: unknown) => ctx.log.warn("Refreshing community AI artist list failed", error));
+          return;
         default: {
           const removal = readRemoveKey(key);
           if (removal) applyRules(removeRule(current, removal.list, removal.id));
@@ -286,14 +324,22 @@ const aiLabelAddon = {
       }
     };
 
+    const refreshCommunityIfNeeded = () => {
+      if (!isActive || mode() === "off" || !isCommunityListOn()) return;
+      void community.refresh().catch((error: unknown) => ctx.log.warn("Refreshing community AI artist list failed", error));
+    };
+
     const onSettingChanged = () => {
       if (mode() === "off") skipper.reset();
       refresh();
       prefetch();
+      refreshCommunityIfNeeded();
     };
 
     const unsubscribes = [
-      ...["mode", "artistRule", "markedSongs", "allowedSongs", "markedArtists", "allowedArtists"].map((key) => ctx.settings.onDidChange(key, onSettingChanged)),
+      ...["mode", "artistRule", "useCommunityList", "markedSongs", "allowedSongs", "markedArtists", "allowedArtists"].map((key) =>
+        ctx.settings.onDidChange(key, onSettingChanged)
+      ),
       ctx.ytmview.onLoaded(() => {
         shownChips = "";
         refresh();
@@ -322,13 +368,31 @@ const aiLabelAddon = {
       }),
     ];
 
+    const communityTimer = setInterval(refreshCommunityIfNeeded, COMMUNITY_CHECK_INTERVAL_MS);
+
     void store
       .load()
       .then(() => {
+        if (!isActive) return;
         refresh();
         prefetch();
       })
       .catch((error: unknown) => ctx.log.warn("Loading saved AI labels failed", error));
+
+    void community
+      .load()
+      .then(() => {
+        if (!isActive) return;
+        refresh();
+        const now = currentTrack();
+        if (now && mode() === "skip") {
+          const verdict = verdictFor(now);
+          if (verdict.kind === "ai") considerSkip(now, verdict.source);
+        }
+        refreshCommunityIfNeeded();
+      })
+      .catch((error: unknown) => ctx.log.warn("Loading community AI artist list failed", error));
+
     refresh();
 
     return {
@@ -339,6 +403,8 @@ const aiLabelAddon = {
         actions.clear();
         if (queueTimer) clearTimeout(queueTimer);
         queueTimer = null;
+        clearInterval(communityTimer);
+        community.dispose();
         checker.dispose();
         ctx.titlebar.setBadge(null);
         void css.remove().catch((error: unknown) => ctx.log.warn("Removing AI chip styles failed", error));

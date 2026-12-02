@@ -42,7 +42,13 @@ const queueOf = (songs: Song[], selectedItemIndex: number): PlayerQueue => ({
   selectedItemIndex,
 });
 
-type Options = { settings?: Record<string, unknown>; labels?: Record<string, AiLabel>; isHeld?: boolean; songs?: Song[]; current?: number | null };
+type Options = {
+  settings?: Record<string, unknown>;
+  labels?: Record<string, AiLabel>;
+  isHeld?: boolean;
+  songs?: Song[];
+  current?: number | null;
+};
 
 function harness(options: Options = {}) {
   const songs = options.songs ?? SONGS;
@@ -100,10 +106,12 @@ const [first, second, third] = [requireValue(SONGS[0]), requireValue(SONGS[1]), 
 
 beforeEach(() => {
   vi.useFakeTimers();
+  vi.stubEnv("YTMD_TEST", "1");
 });
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllEnvs();
 });
 
 describe("AI label addon setup", () => {
@@ -112,10 +120,13 @@ describe("AI label addon setup", () => {
     const bag = harness();
     expect(bag.settings.get("mode")).toBe("label");
     expect(bag.settings.get("artistRule")).toBe(false);
+    expect(bag.settings.get("useCommunityList")).toBe(true);
     expect(Object.keys(bag.captured.scripts).sort()).toEqual(["check", "chips"]);
     const fields = bag.captured.sections.flatMap((section) => section.fields);
     expect(fields[0]).toMatchObject({ key: "mode", type: "select" });
     expect(fields[1]).toMatchObject({ key: "artistRule", type: "toggle", description: "Treat other songs by a labeled artist as AI." });
+    expect(fields[2]).toMatchObject({ key: "useCommunityList", type: "toggle", label: "Use community AI artist list" });
+    expect(fields[3]).toMatchObject({ key: ACTIONS.refreshCommunity, type: "button", label: "Community list", buttonText: "Refresh" });
   });
 });
 

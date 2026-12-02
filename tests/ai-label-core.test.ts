@@ -259,8 +259,8 @@ const EMPTY: Rules = { markedSongs: [], allowedSongs: [], markedArtists: [], all
 const song = { videoId: "trackAAAAA1", title: "Song", artist: "Band" };
 
 describe("personal rules", () => {
-  const verdict = (rules: Rules, label: AiLabel, isArtistRuleOn = false, aiArtists: string[] = []) =>
-    decide(song, { rules, label, isArtistRuleOn, hasAiArtist: (name) => aiArtists.includes(name) });
+  const verdict = (rules: Rules, label: AiLabel, isArtistRuleOn = false, aiArtists: string[] = [], isCommunityListOn = false, hasCommunityMatch = false) =>
+    decide(song, { rules, label, isArtistRuleOn, hasAiArtist: (name) => aiArtists.includes(name), isCommunityListOn, hasCommunityMatch });
 
   it("goes by YouTube's label when no rule applies", () => {
     expect(verdict(EMPTY, "ai")).toEqual({ kind: "ai", source: "youtube" });
@@ -283,6 +283,15 @@ describe("personal rules", () => {
     expect(verdict(EMPTY, "not-ai", false, ["Band"])).toEqual({ kind: "clear" });
     expect(verdict(EMPTY, "not-ai", true, ["Band"])).toEqual({ kind: "ai", source: "artist" });
     expect(verdict({ ...EMPTY, ...toggleArtist(EMPTY, "allowedArtists", "Band") }, "not-ai", true, ["Band"])).toEqual({ kind: "allowed" });
+  });
+
+  it("applies community matches only when enabled and below personal, YouTube, and artist verdicts", () => {
+    expect(verdict(EMPTY, "unknown", false, [], false, true)).toEqual({ kind: "unknown" });
+    expect(verdict(EMPTY, "not-ai", false, [], true, true)).toEqual({ kind: "ai", source: "community" });
+    expect(verdict(EMPTY, "ai", false, [], true, true)).toEqual({ kind: "ai", source: "youtube" });
+    expect(verdict(EMPTY, "not-ai", true, ["Band"], true, true)).toEqual({ kind: "ai", source: "artist" });
+    expect(verdict({ ...EMPTY, ...toggleArtist(EMPTY, "allowedArtists", "Band") }, "not-ai", false, [], true, true)).toEqual({ kind: "allowed" });
+    expect(verdict({ ...EMPTY, ...toggleSong(EMPTY, "allowedSongs", song) }, "not-ai", false, [], true, true)).toEqual({ kind: "allowed" });
   });
 
   it("keeps a song or artist on only one side and toggles it off again", () => {

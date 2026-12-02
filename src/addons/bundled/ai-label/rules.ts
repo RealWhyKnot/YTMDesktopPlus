@@ -1,7 +1,7 @@
 import { isRecord } from "~shared/unknown";
 import type { AiLabel } from "./label";
 
-export type Track = { videoId: string; title: string; artist: string };
+export type Track = { videoId: string; title: string; artist: string; channelId?: string };
 export type SongRule = Track & { at: number };
 export type ArtistRule = { name: string; at: number };
 
@@ -16,7 +16,7 @@ export type Rules = Record<SongList, SongRule[]> & Record<ArtistList, ArtistRule
 export const RULE_LIMIT = 500;
 const TEXT_LIMIT = 200;
 
-export type AiSource = "youtube" | "you" | "artist";
+export type AiSource = "youtube" | "you" | "artist" | "community";
 export type Verdict = { kind: "ai"; source: AiSource } | { kind: "allowed" } | { kind: "clear" } | { kind: "unknown" };
 
 export function artistKey(name: string): string {
@@ -111,7 +111,14 @@ export function isDecidedByRules(rules: Rules, track: Pick<Track, "videoId" | "a
   );
 }
 
-export type VerdictInput = { rules: Rules; label: AiLabel; isArtistRuleOn: boolean; hasAiArtist: (name: string) => boolean };
+export type VerdictInput = {
+  rules: Rules;
+  label: AiLabel;
+  isArtistRuleOn: boolean;
+  hasAiArtist: (name: string) => boolean;
+  isCommunityListOn: boolean;
+  hasCommunityMatch: boolean;
+};
 
 export function decide(track: Pick<Track, "videoId" | "artist">, input: VerdictInput): Verdict {
   const { rules } = input;
@@ -121,5 +128,6 @@ export function decide(track: Pick<Track, "videoId" | "artist">, input: VerdictI
   if (hasArtist(rules, "markedArtists", track.artist)) return { kind: "ai", source: "you" };
   if (input.label === "ai") return { kind: "ai", source: "youtube" };
   if (input.isArtistRuleOn && track.artist.trim() !== "" && input.hasAiArtist(track.artist)) return { kind: "ai", source: "artist" };
+  if (input.isCommunityListOn && input.hasCommunityMatch) return { kind: "ai", source: "community" };
   return input.label === "not-ai" ? { kind: "clear" } : { kind: "unknown" };
 }

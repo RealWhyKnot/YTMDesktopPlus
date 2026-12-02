@@ -1,4 +1,5 @@
 import type { AddonSettingsField, AddonSettingsSection } from "~shared/addons/sdk";
+import type { CommunityStatus } from "./community";
 import { hasArtist, hasSong, type ArtistList, type Rules, type SongList, type Track, type Verdict } from "./rules";
 
 export const MODES = ["off", "label", "skip"] as const;
@@ -21,6 +22,7 @@ export const ACTIONS = {
   moreMarked: "more-marked",
   moreAllowed: "more-allowed",
   clearLabels: "clear-labels",
+  refreshCommunity: "refresh-community",
 } as const;
 
 const REMOVE_PREFIX = "remove:";
@@ -46,6 +48,7 @@ export const STATUS_TEXT = {
   youtube: "Labeled as AI by YouTube Music",
   you: "Marked as AI by you",
   artist: "Another song by this artist is labeled as AI",
+  community: "On community AI artist list",
   allowed: "Always allowed by you",
   clear: "Not labeled as AI",
   unknown: "No label found",
@@ -67,7 +70,29 @@ export type SettingsModel = {
   rules: Rules;
   listLimit: { marked: number; allowed: number };
   savedLabels: number;
+  community: CommunityStatus & { enabled: boolean };
 };
+
+function formatAge(updatedAt: number): string {
+  const ageMs = Math.max(0, Date.now() - updatedAt);
+  if (ageMs < 60_000) return "just now";
+  if (ageMs < 60 * 60_000) return `${Math.floor(ageMs / 60_000)}m ago`;
+  if (ageMs < 24 * 60 * 60_000) return `${Math.floor(ageMs / (60 * 60_000))}h ago`;
+  return `${Math.floor(ageMs / (24 * 60 * 60_000))}d ago`;
+}
+
+function communityDescription(community: SettingsModel["community"]): string {
+  if (community.refreshing) return "Updating list...";
+  if (!community.enabled) return "Off";
+  const hasCache = community.artistCount > 0 || community.channelCount > 0;
+  const hasChannelsOnly = community.artistCount === 0 && community.channelCount > 0;
+  const count = hasChannelsOnly ? community.channelCount : community.artistCount;
+  const unit = hasChannelsOnly ? (count === 1 ? "channel" : "channels") : count === 1 ? "artist" : "artists";
+  const formattedCount = count.toLocaleString("en-US");
+  if (community.lastError) return hasCache ? `Update failed, using ${formattedCount} cached ${unit}` : "Update failed";
+  if (!hasCache && community.updatedAt === 0) return "Not downloaded yet";
+  return `${formattedCount} ${unit}, updated ${formatAge(community.updatedAt)}`;
+}
 
 function clip(text: string): string {
   const characters = Array.from(text.trim());
@@ -118,6 +143,19 @@ export function buildSections(model: SettingsModel): AddonSettingsSection[] {
           ],
         },
         { key: "artistRule", type: "toggle", label: "Labeled artists", description: "Treat other songs by a labeled artist as AI." },
+        {
+          key: "useCommunityList",
+          type: "toggle",
+          label: "Use community AI artist list",
+          description: "Flag high-confidence AI artists from Zoundhub and loved.music (CC BY 4.0).",
+        },
+        {
+          key: ACTIONS.refreshCommunity,
+          type: "button",
+          label: "Community list",
+          description: communityDescription(model.community),
+          buttonText: model.community.refreshing ? "Refreshing..." : "Refresh",
+        },
       ],
     },
   ];
