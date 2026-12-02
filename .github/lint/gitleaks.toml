@@ -1,0 +1,19 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+paths = [
+  '''(^|/)vendor/''',
+  '''(^|/)third_party/''',
+  '''(^|/)node_modules/''',
+  '''(^|/)\.yarn/''',
+]
+
+[[allowlists]]
+description = "Upstream Last.fm public client key in store defaults"
+paths = [
+  '''(^|/)src/shared/store/defaults\.mts$''',
+]
+regexes = [
+  '''46eea23770a459a49eb4d26cbf46b41c''',
+]

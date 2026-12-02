@@ -40,7 +40,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup-node-deps
       - name: Script self-tests
         shell: pwsh
@@ -62,7 +64,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-node-deps
@@ -102,14 +104,16 @@ jobs:
     env:
       ELECTRON_CACHE: ${{ github.workspace }}/.electron-cache
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup-node-deps
         with:
           cache-electron: "true"
       # The flatpak is built on linux x64 only; cross-arch builds need qemu.
       - name: Cache flatpak runtimes
         if: matrix.os == 'linux' && matrix.arch == 'x64'
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.local/share/flatpak
           key: flatpak-25.08-v1
@@ -137,7 +141,7 @@ jobs:
           actual=$(od -An -tx1 -j 18 -N 2 "$image" | tr -d ' \n')
           echo "$(basename "$image"): e_machine expected=$expected actual=$actual"
           test "$actual" = "$expected"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist-${{ matrix.os }}-${{ matrix.arch }}-${{ github.sha }}
           path: out/make/**
@@ -169,13 +173,13 @@ jobs:
             image: macos-15-intel
             arch: x64
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dist-${{ matrix.os }}-${{ matrix.arch }}-${{ github.sha }}
           path: dist
       - name: Cache flatpak runtimes
         if: matrix.os == 'linux'
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.local/share/flatpak
           key: flatpak-25.08-v1
@@ -275,10 +279,10 @@ jobs:
             image: ubuntu-24.04-arm
             container: fedora:latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dist-linux-${{ matrix.arch }}-${{ github.sha }}
           path: dist

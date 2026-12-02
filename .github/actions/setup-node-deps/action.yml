@@ -1,5 +1,5 @@
 name: Setup node and dependencies
-description: Node 26 with corepack, optional electron binary cache, immutable yarn install
+description: Node 26 with repository Yarn, optional electron binary cache, immutable yarn install
 inputs:
   cache-electron:
     description: Cache electron binaries under .electron-cache (job must set ELECTRON_CACHE)
@@ -8,15 +8,30 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-node@v7
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
       with:
         node-version: 26
-    - name: Enable corepack
+    - name: Use repository Yarn
       shell: bash
-      run: npm install --global --force corepack@0.36.0
+      run: |
+        set -euo pipefail
+        bin_dir="${RUNNER_TEMP}/yarn-bin"
+        mkdir -p "${bin_dir}"
+        yarn_cjs="${GITHUB_WORKSPACE}/.yarn/releases/yarn-4.18.0.cjs"
+        if [[ ! -f "${yarn_cjs}" ]]; then
+          printf 'Missing %s\n' "${yarn_cjs}" >&2
+          exit 1
+        fi
+        yarn_cjs_posix=${yarn_cjs//\\//}
+        printf '#!/usr/bin/env sh\nexec node "%s" "$@"\n' "${yarn_cjs_posix}" >"${bin_dir}/yarn"
+        chmod +x "${bin_dir}/yarn"
+        if [[ "${RUNNER_OS:-}" == "Windows" ]]; then
+          printf '@echo off\r\nnode "%s" %%*\r\n' "${yarn_cjs}" >"${bin_dir}/yarn.cmd"
+        fi
+        printf '%s\n' '${{ runner.temp }}/yarn-bin' >> "${GITHUB_PATH}"
     - name: Cache electron binaries
       if: ${{ inputs.cache-electron == 'true' }}
-      uses: actions/cache@v6
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ github.workspace }}/.electron-cache
         key: electron-${{ runner.os }}-${{ hashFiles('yarn.lock') }}
