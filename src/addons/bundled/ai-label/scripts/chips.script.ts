@@ -9,7 +9,7 @@ export function runScript(payload: unknown) {
     youtube: "Labeled as AI by YouTube Music",
     you: "Marked as AI by you",
     artist: "Another song by this artist is labeled as AI",
-    community: "On community AI artist list",
+    community: "On a community AI artist list",
   } as const satisfies Record<Source, string>;
 
   function isRecord(value: unknown): value is Record<string, unknown> {

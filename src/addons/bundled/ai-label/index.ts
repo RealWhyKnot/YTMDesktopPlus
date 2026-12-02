@@ -3,7 +3,7 @@ import type { BundledAddonDefinition } from "../../../main/addons/managed-addon"
 import { RepeatMode, type AddonSettingsSection, type PlayerQueue, type Unsubscribe, type VideoDetails } from "../../../shared/addons/sdk";
 import { createLabelCache } from "./cache";
 import { createChecker } from "./checker";
-import { createCommunityList } from "./community";
+import { createCommunityList, type CommunityChangeEvent } from "./community";
 import { decide, isDecidedByRules, readRules, removeRule, toggleArtist, toggleSong, type AiSource, type Rules, type Track } from "./rules";
 import { ACTIONS, LIST_PAGE, buildSections, readMode, readRemoveKey, statusText } from "./settings-ui";
 import { RESOLVE_WINDOW_MS, createSkipper } from "./skipper";
@@ -77,11 +77,11 @@ const aiLabelAddon = {
 
     const cache = createLabelCache();
     const store = createLabelStore(ctx.paths.data ? path.join(ctx.paths.data, "labels.json") : null, cache, ctx.log);
-    let onCommunityChanged = () => undefined;
+    let onCommunityChanged: (event: CommunityChangeEvent) => void = () => undefined;
     const community = createCommunityList({
       file: ctx.paths.data ? path.join(ctx.paths.data, "community-artists.json") : null,
       log: ctx.log,
-      onChange: () => onCommunityChanged(),
+      onChange: (event) => onCommunityChanged(event),
     });
     const actions = new Map<string, Unsubscribe>();
     const listLimit = { marked: LIST_PAGE, allowed: LIST_PAGE };
@@ -89,6 +89,7 @@ const aiLabelAddon = {
     let lastSkipped: Track | null = null;
     let queueTimer: ReturnType<typeof setTimeout> | null = null;
     let heldSkip: { track: Track; source: AiSource; at: number } | null = null;
+    let matchedTrack: { videoId: string; isMatched: boolean } | null = null;
     let shownChips = "";
     let shownBadge = "";
     let shownSections = "";
@@ -97,6 +98,9 @@ const aiLabelAddon = {
     const isCommunityListOn = () => ctx.settings.get("useCommunityList") === true;
     const rules = () => readRules((key) => ctx.settings.get(key));
     const currentTrack = () => trackOf(ctx.player.getState().videoDetails);
+    const syncCommunityMatch = (track: Track | null) => {
+      matchedTrack = track ? { videoId: track.videoId, isMatched: community.hasMatch(track) } : null;
+    };
     const verdictFor = (track: Pick<Track, "videoId" | "artist" | "channelId">, current: Rules = rules()) =>
       decide(track, {
         rules: current,
@@ -232,13 +236,16 @@ const aiLabelAddon = {
       heldSkip = outcome === "no-next" ? { track, source, at: Date.now() } : null;
     };
 
-    onCommunityChanged = () => {
+    onCommunityChanged = ({ dataChanged }) => {
       if (!isActive) return;
-      refresh();
       const now = currentTrack();
-      if (now && mode() === "skip") {
+      const wasCommunityMatch = now !== null && matchedTrack?.videoId === now.videoId && matchedTrack.isMatched;
+      syncCommunityMatch(now);
+      refresh();
+      if (!dataChanged || community.status().refreshing) return;
+      if (now && mode() === "skip" && !wasCommunityMatch) {
         const verdict = verdictFor(now);
-        if (verdict.kind === "ai") considerSkip(now, verdict.source);
+        if (verdict.kind === "ai" && verdict.source === "community") considerSkip(now, verdict.source);
       }
     };
 
@@ -315,7 +322,9 @@ const aiLabelAddon = {
           prefetch();
           return;
         case ACTIONS.refreshCommunity:
-          void community.refresh({ force: true }).catch((error: unknown) => ctx.log.warn("Refreshing community AI artist list failed", error));
+          if (isCommunityListOn()) {
+            void community.refresh({ force: true }).catch((error: unknown) => ctx.log.warn("Refreshing community AI artist list failed", error));
+          }
           return;
         default: {
           const removal = readRemoveKey(key);
@@ -348,6 +357,7 @@ const aiLabelAddon = {
       ctx.player.on("trackChanged", ({ current }) => {
         const track = trackOf(current);
         heldSkip = null;
+        syncCommunityMatch(track);
         prefetch();
         refresh();
         if (track) evaluateSkip(track);
@@ -383,16 +393,18 @@ const aiLabelAddon = {
       .load()
       .then(() => {
         if (!isActive) return;
-        refresh();
         const now = currentTrack();
+        syncCommunityMatch(now);
+        refresh();
         if (now && mode() === "skip") {
           const verdict = verdictFor(now);
-          if (verdict.kind === "ai") considerSkip(now, verdict.source);
+          if (verdict.kind === "ai" && verdict.source === "community") considerSkip(now, verdict.source);
         }
         refreshCommunityIfNeeded();
       })
       .catch((error: unknown) => ctx.log.warn("Loading community AI artist list failed", error));
 
+    syncCommunityMatch(currentTrack());
     refresh();
 
     return {

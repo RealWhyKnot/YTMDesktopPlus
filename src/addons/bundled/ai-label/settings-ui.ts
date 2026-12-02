@@ -48,7 +48,7 @@ export const STATUS_TEXT = {
   youtube: "Labeled as AI by YouTube Music",
   you: "Marked as AI by you",
   artist: "Another song by this artist is labeled as AI",
-  community: "On community AI artist list",
+  community: "On a community AI artist list",
   allowed: "Always allowed by you",
   clear: "Not labeled as AI",
   unknown: "No label found",
@@ -129,36 +129,36 @@ function listFields(rules: Rules, songs: SongList, artists: ArtistList, limit: n
 }
 
 export function buildSections(model: SettingsModel): AddonSettingsSection[] {
-  const sections: AddonSettingsSection[] = [
+  const topFields: AddonSettingsField[] = [
     {
-      fields: [
-        {
-          key: "mode",
-          type: "select",
-          label: "AI-labeled songs",
-          options: [
-            { label: "Off", value: "off" },
-            { label: "Label only", value: "label" },
-            { label: "Skip", value: "skip" },
-          ],
-        },
-        { key: "artistRule", type: "toggle", label: "Labeled artists", description: "Treat other songs by a labeled artist as AI." },
-        {
-          key: "useCommunityList",
-          type: "toggle",
-          label: "Use community AI artist list",
-          description: "Flag high-confidence AI artists from Zoundhub and loved.music (CC BY 4.0).",
-        },
-        {
-          key: ACTIONS.refreshCommunity,
-          type: "button",
-          label: "Community list",
-          description: communityDescription(model.community),
-          buttonText: model.community.refreshing ? "Refreshing..." : "Refresh",
-        },
+      key: "mode",
+      type: "select",
+      label: "AI-labeled songs",
+      options: [
+        { label: "Off", value: "off" },
+        { label: "Label only", value: "label" },
+        { label: "Skip", value: "skip" },
       ],
     },
+    { key: "artistRule", type: "toggle", label: "Labeled artists", description: "Treat other songs by a labeled artist as AI." },
+    {
+      key: "useCommunityList",
+      type: "toggle",
+      label: "Use community AI artist list",
+      description:
+        "Treat artists from Zoundhub, loved.music, and Soul Over AI as AI songs. Filtered locally; loved.music and Soul Over AI (souloverai.com) are CC BY 4.0.",
+    },
   ];
+  if (model.community.enabled) {
+    topFields.push({
+      key: ACTIONS.refreshCommunity,
+      type: "button",
+      label: "Community list",
+      description: communityDescription(model.community),
+      buttonText: model.community.refreshing ? "Refreshing..." : "Refresh",
+    });
+  }
+  const sections: AddonSettingsSection[] = [{ fields: topFields }];
 
   if (model.now) {
     const { track, verdict, isLabeledByYouTube } = model.now;

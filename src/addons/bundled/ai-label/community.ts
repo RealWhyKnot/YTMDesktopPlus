@@ -1,4 +1,5 @@
 import { readFile, rename, writeFile } from "node:fs/promises";
+import { isTestClient } from "../../../main/test-seams";
 import { isRecord } from "~shared/unknown";
 import { artistKey, type Track } from "./rules";
 
@@ -18,7 +19,7 @@ const TOPIC_SUFFIX = /\s*-\s*topic$/i;
 
 export type CommunityFetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
-type CommunityLog = { warn(...details: unknown[]): void };
+type CommunityLog = { info(...details: unknown[]): void; warn(...details: unknown[]): void };
 
 export type CommunityStatus = {
   artistCount: number;
@@ -28,12 +29,14 @@ export type CommunityStatus = {
   lastError: string | null;
 };
 
+export type CommunityChangeEvent = { dataChanged: boolean };
+
 export type CommunityListOptions = {
   file: string | null;
   log: CommunityLog;
   fetchFn?: CommunityFetch;
   allowNetwork?: boolean;
-  onChange?: () => void;
+  onChange?: (event: CommunityChangeEvent) => void;
 };
 
 type CommunityEtags = {
@@ -73,12 +76,16 @@ function normalizeChannels(values: unknown[]): string[] {
 
 export function parseZoundhub(data: unknown): string[] {
   if (!isRecord(data) || !Array.isArray(data.artists)) throw new Error("Unexpected Zoundhub response");
+  const conflicted = new Set<string>();
   const unique = new Set<string>();
   for (const entry of data.artists) {
-    if (!isRecord(entry) || entry.rating !== 5 || typeof entry.name !== "string") continue;
+    if (!isRecord(entry) || typeof entry.name !== "string") continue;
     const key = artistKey(entry.name);
-    if (key.length >= MIN_ARTIST_KEY_LENGTH) unique.add(key);
+    if (key.length < MIN_ARTIST_KEY_LENGTH) continue;
+    if (entry.rating === 5) unique.add(key);
+    else if (typeof entry.rating === "number" && entry.rating < 5) conflicted.add(key);
   }
+  for (const key of conflicted) unique.delete(key);
   return [...unique];
 }
 
@@ -104,11 +111,16 @@ export function parseSoulOverAi(data: unknown): string[] {
   return [...unique];
 }
 
-async function cancelBody(body: ReadableStream<Uint8Array> | ReadableStreamDefaultReader<Uint8Array>, log: CommunityLog): Promise<void> {
+async function cancelBody(
+  body: ReadableStream<Uint8Array> | ReadableStreamDefaultReader<Uint8Array> | null,
+  log: CommunityLog,
+  reason = "Cancelling community list stream failed"
+): Promise<void> {
+  if (!body) return;
   try {
     await body.cancel();
   } catch (error: unknown) {
-    log.warn("Cancelling oversized community list stream failed", error);
+    log.warn(reason, error);
   }
 }
 
@@ -117,7 +129,7 @@ async function readJsonWithLimit(response: Response, maxBytes: number, log: Comm
   if (contentLength !== null) {
     const parsedLength = Number(contentLength);
     if (Number.isFinite(parsedLength) && parsedLength > maxBytes) {
-      if (response.body) await cancelBody(response.body, log);
+      await cancelBody(response.body, log, "Cancelling oversized community list stream failed");
       throw new Error(`Community list response exceeded ${maxBytes} bytes`);
     }
   }
@@ -134,7 +146,7 @@ async function readJsonWithLimit(response: Response, maxBytes: number, log: Comm
     for (let result = await reader.read(); !result.done; result = await reader.read()) {
       totalBytes += result.value.byteLength;
       if (totalBytes > maxBytes) {
-        await cancelBody(reader, log);
+        await cancelBody(reader, log, "Cancelling oversized community list stream failed");
         throw new Error(`Community list response exceeded ${maxBytes} bytes`);
       }
       chunks.push(result.value);
@@ -163,8 +175,14 @@ async function fetchFeed<Value>(
   const response = await fetchFn(url, init);
   const rawEtag = response.headers.get("etag")?.trim();
   const responseEtag = rawEtag !== undefined && rawEtag !== "" ? rawEtag : undefined;
-  if (response.status === 304) return { kind: "not-modified", etag: responseEtag ?? etag };
-  if (!response.ok) throw new Error(`HTTP ${response.status} from ${url}`);
+  if (response.status === 304) {
+    await cancelBody(response.body, log);
+    return { kind: "not-modified", etag: responseEtag ?? etag };
+  }
+  if (!response.ok) {
+    await cancelBody(response.body, log);
+    throw new Error(`HTTP ${response.status} from ${url}`);
+  }
   const data = await readJsonWithLimit(response, MAX_BODY_BYTES, log);
   return { kind: "updated", items: parse(data), etag: responseEtag };
 }
@@ -173,10 +191,23 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function sameSet(left: Set<string>, right: Set<string>): boolean {
+  if (left.size !== right.size) return false;
+  for (const item of left) {
+    if (!right.has(item)) return false;
+  }
+  return true;
+}
+
+function sourceOutcome<Value>(result: PromiseSettledResult<FeedOutcome<Value>>): "updated" | "304" | "failed" {
+  if (result.status !== "fulfilled") return "failed";
+  return result.value.kind === "updated" ? "updated" : "304";
+}
+
 export function createCommunityList(options: CommunityListOptions) {
   const { file, log } = options;
   const fetchFn: CommunityFetch = options.fetchFn ?? ((input, init) => globalThis.fetch(input, init));
-  const isNetworkAllowed = options.allowNetwork ?? (!process.env.YTMD_TEST && !process.env.YTMD_TEST_PROFILE);
+  const isNetworkAllowed = options.allowNetwork ?? !isTestClient();
 
   let names = new Set<string>();
   let channelIds = new Set<string>();
@@ -187,7 +218,6 @@ export function createCommunityList(options: CommunityListOptions) {
   let lastError: string | null = null;
   let retryAt = 0;
   let isDisposed = false;
-  const isGone = () => isDisposed;
   let activeController: AbortController | null = null;
   let loading: Promise<void> | null = null;
   let inFlight: Promise<void> | null = null;
@@ -199,12 +229,12 @@ export function createCommunityList(options: CommunityListOptions) {
   };
 
   const persist = () => {
-    if (!file || isGone()) return Promise.resolve();
+    if (!file || isDisposed) return Promise.resolve();
     const payload = JSON.stringify({ version: CACHE_VERSION, updatedAt, etags, sources });
     writing = writing
       .then(async () => {
-        if (isGone()) return;
-        const staging = `${file}.tmp`;
+        if (isDisposed) return;
+        const staging = `${file}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`;
         await writeFile(staging, payload, "utf8");
         await rename(staging, file);
       })
@@ -246,8 +276,10 @@ export function createCommunityList(options: CommunityListOptions) {
   };
 
   const runRefresh = async (isForced: boolean): Promise<void> => {
-    if (loading) await loading;
-    if (isGone() || !isNetworkAllowed) return;
+    if (loading) {
+      await loading;
+      if (isDisposed) return;
+    }
     const now = Date.now();
     if (!isForced) {
       if (retryAt > now) return;
@@ -259,7 +291,8 @@ export function createCommunityList(options: CommunityListOptions) {
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(FETCH_TIMEOUT_MS)]);
 
     isRefreshing = true;
-    options.onChange?.();
+    options.onChange?.({ dataChanged: false });
+    let didDataChange = false;
 
     try {
       const [zoundhubResult, lovedMusicResult, soulOverAiResult] = await Promise.allSettled([
@@ -268,21 +301,23 @@ export function createCommunityList(options: CommunityListOptions) {
         fetchFeed(fetchFn, SOUL_OVER_AI_URL, etags.soulOverAi, signal, log, parseSoulOverAi),
       ]);
 
-      if (isGone() || controller.signal.aborted) return;
+      if (isDisposed || controller.signal.aborted) return;
 
-      let hasChanges = false;
+      let hasSourceChanges = false;
+      let shouldPersist = false;
       const errors: string[] = [];
 
       if (zoundhubResult.status === "fulfilled") {
         if (zoundhubResult.value.kind === "updated") {
           sources = { ...sources, zoundhub: zoundhubResult.value.items };
-          hasChanges = true;
+          hasSourceChanges = true;
+          shouldPersist = true;
         }
         if (zoundhubResult.value.etag !== etags.zoundhub) {
           etags = zoundhubResult.value.etag
             ? { ...etags, zoundhub: zoundhubResult.value.etag }
             : { ...(etags.soulOverAi ? { soulOverAi: etags.soulOverAi } : {}) };
-          hasChanges = true;
+          shouldPersist = true;
         }
       } else {
         errors.push(`zoundhub: ${errorMessage(zoundhubResult.reason)}`);
@@ -291,7 +326,8 @@ export function createCommunityList(options: CommunityListOptions) {
       if (lovedMusicResult.status === "fulfilled") {
         if (lovedMusicResult.value.kind === "updated") {
           sources = { ...sources, lovedMusic: lovedMusicResult.value.items };
-          hasChanges = true;
+          hasSourceChanges = true;
+          shouldPersist = true;
         }
       } else {
         errors.push(`loved.music: ${errorMessage(lovedMusicResult.reason)}`);
@@ -300,42 +336,52 @@ export function createCommunityList(options: CommunityListOptions) {
       if (soulOverAiResult.status === "fulfilled") {
         if (soulOverAiResult.value.kind === "updated") {
           sources = { ...sources, soulOverAiChannels: soulOverAiResult.value.items };
-          hasChanges = true;
+          hasSourceChanges = true;
+          shouldPersist = true;
         }
         if (soulOverAiResult.value.etag !== etags.soulOverAi) {
           etags = soulOverAiResult.value.etag
             ? { ...etags, soulOverAi: soulOverAiResult.value.etag }
             : { ...(etags.zoundhub ? { zoundhub: etags.zoundhub } : {}) };
-          hasChanges = true;
+          shouldPersist = true;
         }
       } else {
         errors.push(`soul-over-ai: ${errorMessage(soulOverAiResult.reason)}`);
       }
 
-      if (hasChanges) rebuildSets();
+      if (hasSourceChanges) {
+        const prevNames = names;
+        const prevChannelIds = channelIds;
+        rebuildSets();
+        didDataChange = !sameSet(prevNames, names) || !sameSet(prevChannelIds, channelIds);
+      }
 
       if (errors.length === 0) {
         updatedAt = Date.now();
         lastError = null;
         retryAt = 0;
-        hasChanges = true;
+        shouldPersist = true;
       } else {
         lastError = errors.join("; ");
         retryAt = Date.now() + RETRY_BACKOFF_MS;
         log.warn("Community AI artist list refresh failed", lastError);
       }
 
-      if (hasChanges) await persist();
+      if (shouldPersist) await persist();
+      log.info(
+        `Community AI artist list refreshed: ${names.size} artists, ${channelIds.size} channels ` +
+          `(zoundhub=${sourceOutcome(zoundhubResult)}, loved.music=${sourceOutcome(lovedMusicResult)}, soul-over-ai=${sourceOutcome(soulOverAiResult)})`
+      );
     } finally {
       isRefreshing = false;
       if (activeController === controller) activeController = null;
-      if (!isGone()) options.onChange?.();
+      if (!isDisposed) options.onChange?.({ dataChanged: didDataChange });
     }
   };
 
   return {
     load(): Promise<void> {
-      if (isGone()) return Promise.resolve();
+      if (isDisposed) return Promise.resolve();
       if (loading) return loading;
       loading = loadFromDisk().finally(() => {
         loading = null;
@@ -343,7 +389,7 @@ export function createCommunityList(options: CommunityListOptions) {
       return loading;
     },
     refresh(refreshOptions?: { force?: boolean }): Promise<void> {
-      if (isGone() || !isNetworkAllowed) return Promise.resolve();
+      if (isDisposed || !isNetworkAllowed) return Promise.resolve();
       if (inFlight) return inFlight;
       inFlight = runRefresh(refreshOptions?.force === true).finally(() => {
         inFlight = null;

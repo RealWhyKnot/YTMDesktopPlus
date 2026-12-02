@@ -15,9 +15,12 @@ import {
   parseLovedMusic,
   parseSoulOverAi,
   parseZoundhub,
+  type CommunityChangeEvent,
   type CommunityFetch,
 } from "../src/addons/bundled/ai-label/community";
+import type { AiLabel } from "../src/addons/bundled/ai-label/label";
 import { ACTIONS } from "../src/addons/bundled/ai-label/settings-ui";
+import { RESOLVE_WINDOW_MS } from "../src/addons/bundled/ai-label/skipper";
 import { RepeatMode, type PlayerQueue, type PlayerQueueItem, type VideoDetails } from "../src/shared/addons/sdk";
 import { isRecord } from "../src/shared/unknown";
 import { fakeAddonContext, makePlayerState, makeVideoDetails } from "./helpers/fake-addon-context";
@@ -27,19 +30,16 @@ const VALID_CHANNEL = "UC1234567890123456789012";
 const REMOVED_CHANNEL = "UCaaaaaaaaaaaaaaaaaaaaaa";
 
 function jsonResponse(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json", ...headers },
-  });
+  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...headers } });
 }
 
-function makeFeedFetch(
-  handlers: Partial<{
-    zoundhub: (init?: RequestInit) => Response | Promise<Response>;
-    lovedMusic: (init?: RequestInit) => Response | Promise<Response>;
-    soulOverAi: (init?: RequestInit) => Response | Promise<Response>;
-  }>
-) {
+type FeedHandlers = Partial<{
+  zoundhub: (init?: RequestInit) => Response | Promise<Response>;
+  lovedMusic: (init?: RequestInit) => Response | Promise<Response>;
+  soulOverAi: (init?: RequestInit) => Response | Promise<Response>;
+}>;
+
+function makeFeedFetch(handlers: FeedHandlers) {
   const calls: { url: string; init?: RequestInit }[] = [];
   const fetchFn: CommunityFetch = async (input, init) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
@@ -47,9 +47,7 @@ function makeFeedFetch(
     if (url === ZOUNDHUB_URL) {
       return handlers.zoundhub ? handlers.zoundhub(init) : jsonResponse({ artists: [{ name: "The Velvet Sundown", rating: 5 }] }, 200, { ETag: '"zh-1"' });
     }
-    if (url === LOVED_MUSIC_URL) {
-      return handlers.lovedMusic ? handlers.lovedMusic(init) : jsonResponse({ artists: [{ name: "Xania Monet" }] });
-    }
+    if (url === LOVED_MUSIC_URL) return handlers.lovedMusic ? handlers.lovedMusic(init) : jsonResponse({ artists: [{ name: "Xania Monet" }] });
     if (url === SOUL_OVER_AI_URL) {
       return handlers.soulOverAi ? handlers.soulOverAi(init) : jsonResponse([{ removed: false, youtube: VALID_CHANNEL }], 200, { ETag: '"soa-1"' });
     }
@@ -77,10 +75,7 @@ describe("community source parsers", () => {
   });
 
   it("filters loved.music to normalized length >= 5", () => {
-    const parsed = parseLovedMusic({
-      artists: [{ name: "Xania Monet" }, { name: "NOVA" }, { name: "  ai  " }, { name: "xania monet" }],
-    });
-    expect(parsed).toEqual(["xania monet"]);
+    expect(parseLovedMusic({ artists: [{ name: "Xania Monet" }, { name: "NOVA" }, { name: "  ai  " }, { name: "xania monet" }] })).toEqual(["xania monet"]);
   });
 
   it("extracts only active YouTube channel IDs from soul-over-ai", () => {
@@ -100,16 +95,30 @@ describe("community source parsers", () => {
     expect(() => parseLovedMusic([])).toThrow();
     expect(() => parseSoulOverAi({ artists: [] })).toThrow();
   });
+
+  it("excludes Zoundhub names that also appear with a rating below 5", () => {
+    const parsed = parseZoundhub({
+      artists: [
+        { name: "Solaris", rating: 5 },
+        { name: "Iron Vex", rating: 2 },
+        { name: "Solaris", rating: 3 },
+        { name: "Iron Vex", rating: 5 },
+        { name: "Clean Match", rating: 5 },
+      ],
+    });
+    expect(parsed).toEqual(["clean match"]);
+  });
 });
 
 describe("community list behavior", () => {
   let folder = "";
-  const log = { warn: vi.fn() };
+  const log = { info: vi.fn(), warn: vi.fn() };
 
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-01T12:00:00Z"));
     folder = mkdtempSync(join(tmpdir(), "ai-label-community-"));
+    log.info.mockReset();
     log.warn.mockReset();
   });
 
@@ -136,17 +145,12 @@ describe("community list behavior", () => {
       expect(call.init?.referrerPolicy).toBe("no-referrer");
       expect(call.init?.signal).toBeInstanceOf(AbortSignal);
     }
-    expect(community.status()).toEqual({
-      artistCount: 2,
-      channelCount: 1,
-      updatedAt: Date.now(),
-      refreshing: false,
-      lastError: null,
-    });
+    expect(community.status()).toEqual({ artistCount: 2, channelCount: 1, updatedAt: Date.now(), refreshing: false, lastError: null });
   });
 
   it("sends If-None-Match and preserves cached entries on 304 Not Modified", async () => {
     let phase = 1;
+    const events: CommunityChangeEvent[] = [];
     const { fetchFn, calls } = makeFeedFetch({
       zoundhub: () =>
         phase === 1
@@ -156,7 +160,7 @@ describe("community list behavior", () => {
     });
 
     const file = join(folder, "community-artists.json");
-    const community = createCommunityList({ file, log, fetchFn, allowNetwork: true });
+    const community = createCommunityList({ file, log, fetchFn, allowNetwork: true, onChange: (event) => events.push(event) });
     await community.refresh({ force: true });
     phase = 2;
     await vi.advanceTimersByTimeAsync(REFRESH_INTERVAL_MS);
@@ -167,6 +171,8 @@ describe("community list behavior", () => {
     expect(community.hasMatch({ artist: "The Velvet Sundown" })).toBe(true);
     expect(community.hasMatch({ artist: "", channelId: VALID_CHANNEL })).toBe(true);
     expect(community.status().lastError).toBeNull();
+    expect(events).toEqual([{ dataChanged: false }, { dataChanged: true }, { dataChanged: false }, { dataChanged: false }]);
+    expect(log.info).toHaveBeenCalledWith(expect.stringContaining("zoundhub=304"));
   });
 
   it("preserves failed sources on partial failure and enforces retry backoff unless forced", async () => {
@@ -205,12 +211,7 @@ describe("community list behavior", () => {
 
   it("coalesces overlapping refreshes into a single flight", async () => {
     let resolveZoundhub: ((value: Response) => void) | undefined;
-    const { fetchFn, calls } = makeFeedFetch({
-      zoundhub: () =>
-        new Promise((resolve) => {
-          resolveZoundhub = resolve;
-        }),
-    });
+    const { fetchFn, calls } = makeFeedFetch({ zoundhub: () => new Promise((resolve) => (resolveZoundhub = resolve)) });
 
     const community = createCommunityList({ file: null, log, fetchFn, allowNetwork: true });
     const first = community.refresh({ force: true });
@@ -228,8 +229,7 @@ describe("community list behavior", () => {
     let pulledCount = 0;
     const stream = new ReadableStream<Uint8Array>({
       pull(controller) {
-        pulledCount++;
-        if (pulledCount <= 3) controller.enqueue(halfPlusChunk);
+        if (++pulledCount <= 3) controller.enqueue(halfPlusChunk);
         else controller.close();
       },
       cancel() {
@@ -252,12 +252,10 @@ describe("community list behavior", () => {
   it("saves atomically to disk and recovers cleanly from missing or corrupt cache files", async () => {
     const file = join(folder, "community-artists.json");
     const { fetchFn } = makeFeedFetch({});
-    const writer = createCommunityList({ file, log, fetchFn, allowNetwork: true });
-    await writer.refresh({ force: true });
+    await createCommunityList({ file, log, fetchFn, allowNetwork: true }).refresh({ force: true });
 
     expect(readdirSync(folder)).toEqual(["community-artists.json"]);
-    const savedText = readFileSync(file, "utf8");
-    expect(JSON.parse(savedText)).toMatchObject({ version: 1, etags: { zoundhub: '"zh-1"', soulOverAi: '"soa-1"' } });
+    expect(JSON.parse(readFileSync(file, "utf8"))).toMatchObject({ version: 1, etags: { zoundhub: '"zh-1"', soulOverAi: '"soa-1"' } });
 
     const reloaded = createCommunityList({ file, log, allowNetwork: false });
     await reloaded.load();
@@ -281,15 +279,13 @@ describe("community list behavior", () => {
   it("never fetches in test mode while still reading seeded disk cache", async () => {
     vi.stubEnv("YTMD_TEST_PROFILE", folder);
     const file = join(folder, "community-artists.json");
-    writeFileSync(
-      file,
-      JSON.stringify({
-        version: 1,
-        updatedAt: Date.now(),
-        etags: {},
-        sources: { zoundhub: ["the velvet sundown"], lovedMusic: [], soulOverAiChannels: [VALID_CHANNEL] },
-      })
-    );
+    const cache = {
+      version: 1,
+      updatedAt: Date.now(),
+      etags: {},
+      sources: { zoundhub: ["the velvet sundown"], lovedMusic: [], soulOverAiChannels: [VALID_CHANNEL] },
+    };
+    writeFileSync(file, JSON.stringify(cache));
     const { fetchFn, calls } = makeFeedFetch({});
     const community = createCommunityList({ file, log, fetchFn });
     await community.load();
@@ -306,9 +302,7 @@ describe("community list behavior", () => {
     const { fetchFn } = makeFeedFetch({
       zoundhub: (init) => {
         seenSignal = init?.signal;
-        return new Promise((resolve) => {
-          resolveFetch = resolve;
-        });
+        return new Promise((resolve) => (resolveFetch = resolve));
       },
     });
 
@@ -326,6 +320,19 @@ describe("community list behavior", () => {
     await pending;
     expect(onChange).not.toHaveBeenCalled();
     expect(readdirSync(folder)).toEqual([]);
+  });
+
+  it("records timeout errors and warns on failed disk saves without crashing", async () => {
+    const { fetchFn } = makeFeedFetch({
+      zoundhub: () => Promise.reject(new DOMException("The operation was aborted due to timeout", "AbortError")),
+    });
+    const community = createCommunityList({ file: join(folder, "missing-dir", "community-artists.json"), log, fetchFn, allowNetwork: true });
+    await community.refresh({ force: true });
+
+    expect(community.status().lastError).toContain("zoundhub");
+    expect(community.hasMatch({ artist: "Xania Monet" })).toBe(true);
+    expect(log.warn).toHaveBeenCalledWith("Saving community AI artist list failed", expect.anything());
+    expect(log.info).toHaveBeenCalledWith(expect.stringContaining("zoundhub=failed"));
   });
 });
 
@@ -361,11 +368,16 @@ describe("AI label addon community integration", () => {
     counterparts: null,
   });
 
-  function addonHarness(options: { songs: Song[]; settings?: Record<string, unknown>; dataDir?: string }) {
+  function addonHarness(options: { songs: Song[]; settings?: Record<string, unknown>; dataDir?: string; isHeld?: boolean }) {
+    const held = new Map<string, (label: AiLabel) => void>();
     const bag = fakeAddonContext({
       manifest: aiLabelAddon.manifest,
       settings: options.settings,
-      invokeScript: () => Promise.resolve(true),
+      invokeScript: (name, arg) => {
+        if (name !== "check" || !options.isHeld) return Promise.resolve(true);
+        const videoId = isRecord(arg) && typeof arg.videoId === "string" ? arg.videoId : "";
+        return new Promise((resolve) => held.set(videoId, (label) => resolve({ kind: "label", label })));
+      },
     });
     if (options.dataDir) bag.ctx.paths.data = options.dataDir;
     const player: { index: number; queue: PlayerQueue } = {
@@ -383,6 +395,14 @@ describe("AI label addon community integration", () => {
     bag.ctx.player.getState = vi.fn(() => makePlayerState({ videoDetails: details(requireValue(options.songs[player.index])) }));
     bag.ctx.player.getQueue = vi.fn(() => player.queue);
     bag.ctx.playback.next = vi.fn(() => true);
+    let resolveLoad: (() => void) | undefined;
+    const loaded = options.dataDir ? new Promise<void>((resolve) => (resolveLoad = resolve)) : Promise.resolve();
+    const baseRegister = bag.ctx.settings.registerSettingsUI;
+    let uiCalls = 0;
+    bag.ctx.settings.registerSettingsUI = vi.fn((sections) => {
+      baseRegister(sections);
+      if (++uiCalls >= 2) resolveLoad?.();
+    });
     const play = (index: number) => {
       player.index = index;
       player.queue = { ...player.queue, selectedItemIndex: index };
@@ -392,24 +412,27 @@ describe("AI label addon community integration", () => {
       const call = bag.captured.invocations.filter((invocation) => invocation.name === "chips").at(-1);
       return isRecord(call?.arg) ? call.arg : undefined;
     };
+    const answer = async (videoId: string, label: AiLabel) => {
+      requireValue(held.get(videoId))(label);
+      held.delete(videoId);
+      await vi.advanceTimersByTimeAsync(0);
+    };
     const changeSetting = (key: string, value: unknown) => {
       bag.settings.set(key, value);
       requireValue(bag.captured.settingsListeners[key])(value);
     };
     const instance = aiLabelAddon.activate(bag.ctx);
-    return { ...bag, play, lastChips, changeSetting, instance };
+    return { ...bag, play, lastChips, answer, changeSetting, loaded, instance };
   }
 
   function seedCache(data: { zoundhub?: string[]; lovedMusic?: string[]; soulOverAiChannels?: string[] }): string {
-    writeFileSync(
-      join(folder, "community-artists.json"),
-      JSON.stringify({
-        version: 1,
-        updatedAt: Date.now(),
-        etags: {},
-        sources: { zoundhub: data.zoundhub ?? [], lovedMusic: data.lovedMusic ?? [], soulOverAiChannels: data.soulOverAiChannels ?? [] },
-      })
-    );
+    const cache = {
+      version: 1,
+      updatedAt: Date.now(),
+      etags: {},
+      sources: { zoundhub: data.zoundhub ?? [], lovedMusic: data.lovedMusic ?? [], soulOverAiChannels: data.soulOverAiChannels ?? [] },
+    };
+    writeFileSync(join(folder, "community-artists.json"), JSON.stringify(cache));
     return folder;
   }
 
@@ -421,14 +444,21 @@ describe("AI label addon community integration", () => {
       { id: "songCCCCCC1", artist: "Human Band" },
     ];
     const bag = addonHarness({ dataDir, songs });
+    await bag.loaded;
     await vi.advanceTimersByTimeAsync(20 * CHECK_TIMING.gapMs);
 
     expect(bag.lastChips()).toEqual({ entries: [["songAAAAAA1", "community"]] });
-    expect(bag.captured.badges.at(-1)).toEqual({ icon: "info", text: "AI", tooltip: "On community AI artist list" });
+    expect(bag.captured.badges.at(-1)).toEqual({ icon: "info", text: "AI", tooltip: "On a community AI artist list" });
+
+    const toggleRow = bag.captured.sections.flatMap((section) => section.fields).find((field) => field.key === "useCommunityList");
+    expect(toggleRow).toMatchObject({
+      description:
+        "Treat artists from Zoundhub, loved.music, and Soul Over AI as AI songs. Filtered locally; loved.music and Soul Over AI (souloverai.com) are CC BY 4.0.",
+    });
 
     const nowPlaying = requireValue(bag.captured.sections.find((section) => section.title === "Now playing"));
     expect(nowPlaying.fields.find((field) => field.key === ACTIONS.allowSong)).toMatchObject({
-      description: "On community AI artist list",
+      description: "On a community AI artist list",
       buttonText: "Always allow",
     });
     expect(nowPlaying.fields.find((field) => field.key === ACTIONS.allowArtist)).toMatchObject({ buttonText: "Always allow" });
@@ -436,12 +466,17 @@ describe("AI label addon community integration", () => {
 
     bag.play(1);
     await vi.advanceTimersByTimeAsync(20 * CHECK_TIMING.gapMs);
-    expect(bag.captured.badges.at(-1)).toEqual({ icon: "info", text: "AI", tooltip: "On community AI artist list" });
+    expect(bag.captured.badges.at(-1)).toEqual({ icon: "info", text: "AI", tooltip: "On a community AI artist list" });
 
+    const refreshCallback = bag.captured.actionCallbacks[ACTIONS.refreshCommunity];
     bag.changeSetting("useCommunityList", false);
     expect(bag.captured.badges.at(-1)).toBeNull();
-    const communityRow = bag.captured.sections.flatMap((section) => section.fields).find((field) => field.key === ACTIONS.refreshCommunity);
-    expect(communityRow).toMatchObject({ description: "Off" });
+    expect(bag.captured.sections.flatMap((section) => section.fields).find((field) => field.key === ACTIONS.refreshCommunity)).toBeUndefined();
+    vi.stubEnv("YTMD_TEST", "");
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    refreshCallback?.();
+    expect(fetchSpy).not.toHaveBeenCalled();
     await bag.instance.destroy();
   });
 
@@ -453,11 +488,9 @@ describe("AI label addon community integration", () => {
       { id: "songCCCCCC1", artist: "Human Band" },
     ];
     const bag = addonHarness({ dataDir, songs, settings: { mode: "skip" } });
-    await vi.advanceTimersByTimeAsync(0);
-
+    await bag.loaded;
     bag.play(1);
     expect(bag.ctx.playback.next).toHaveBeenCalledTimes(1);
-
     bag.changeSetting("allowedArtists", [{ name: "Xania Monet", at: 1 }]);
     bag.play(1);
     expect(bag.ctx.playback.next).toHaveBeenCalledTimes(1);
@@ -467,17 +500,11 @@ describe("AI label addon community integration", () => {
   it("refreshes the community list from settings, updates status, and skips a newly matched playing track", async () => {
     vi.stubEnv("YTMD_TEST", "");
     let phase = 1;
-    const fetchMock = vi.fn((input: string | URL | Request) => {
-      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
-      if (url === ZOUNDHUB_URL) {
-        const artists = phase === 1 ? [{ name: "Other Synth", rating: 5 }] : [{ name: "The Velvet Sundown", rating: 5 }];
-        return Promise.resolve(jsonResponse({ artists }));
-      }
-      if (url === LOVED_MUSIC_URL) return Promise.resolve(jsonResponse({ artists: [{ name: "Xania Monet" }] }));
-      if (url === SOUL_OVER_AI_URL) return Promise.resolve(jsonResponse([]));
-      return Promise.reject(new Error(`Unexpected URL: ${url}`));
+    const { fetchFn } = makeFeedFetch({
+      zoundhub: () => jsonResponse({ artists: [{ name: phase === 1 ? "Other Synth" : "The Velvet Sundown", rating: 5 }] }),
+      soulOverAi: () => jsonResponse([]),
     });
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", fetchFn);
 
     const songs: Song[] = [
       { id: "songAAAAAA1", artist: "The Velvet Sundown" },
@@ -494,9 +521,77 @@ describe("AI label addon community integration", () => {
     requireValue(bag.captured.actionCallbacks[ACTIONS.refreshCommunity])();
     expect(communityRow()).toMatchObject({ description: "Updating list...", buttonText: "Refreshing..." });
     await vi.advanceTimersByTimeAsync(0);
-
     expect(communityRow()).toMatchObject({ description: "2 artists, updated just now", buttonText: "Refresh" });
     expect(bag.ctx.playback.next).toHaveBeenCalledTimes(1);
+    await bag.instance.destroy();
+  });
+
+  it("does not skip a song with a late YouTube AI label on community refresh start, 304, or unrelated updates", async () => {
+    vi.stubEnv("YTMD_TEST", "");
+    let phase = 1;
+    let holdZoundhub: ((response: Response) => void) | undefined;
+    const { fetchFn } = makeFeedFetch({
+      zoundhub: () => {
+        if (phase === 1) return jsonResponse({ artists: [{ name: "Other Synth", rating: 5 }] }, 200, { ETag: '"zh-1"' });
+        if (phase === 2) return new Promise<Response>((resolve) => (holdZoundhub = resolve));
+        return jsonResponse({ artists: [{ name: "Another Synth", rating: 5 }] }, 200, { ETag: '"zh-2"' });
+      },
+      lovedMusic: () => jsonResponse({ artists: [] }),
+      soulOverAi: () => jsonResponse([]),
+    });
+    vi.stubGlobal("fetch", fetchFn);
+
+    const songs: Song[] = [
+      { id: "songAAAAAA1", artist: "Human Band" },
+      { id: "songBBBBBB1", artist: "Other" },
+    ];
+    const bag = addonHarness({ songs, settings: { mode: "skip" }, isHeld: true });
+    await vi.advanceTimersByTimeAsync(0);
+    bag.play(0);
+    await vi.advanceTimersByTimeAsync(RESOLVE_WINDOW_MS + 500);
+    await bag.answer("songAAAAAA1", "ai");
+    expect(bag.ctx.playback.next).not.toHaveBeenCalled();
+
+    phase = 2;
+    requireValue(bag.captured.actionCallbacks[ACTIONS.refreshCommunity])();
+    expect(bag.ctx.playback.next).not.toHaveBeenCalled();
+    holdZoundhub?.(new Response(null, { status: 304, headers: { ETag: '"zh-1"' } }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(bag.ctx.playback.next).not.toHaveBeenCalled();
+
+    phase = 3;
+    requireValue(bag.captured.actionCallbacks[ACTIONS.refreshCommunity])();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(bag.ctx.playback.next).not.toHaveBeenCalled();
+    await bag.instance.destroy();
+  });
+
+  it("does not skip an already matched community song when switching from label to skip before an unrelated refresh", async () => {
+    vi.stubEnv("YTMD_TEST", "");
+    const dataDir = seedCache({ zoundhub: ["the velvet sundown"] });
+    const { fetchFn } = makeFeedFetch({
+      zoundhub: () =>
+        jsonResponse({
+          artists: [
+            { name: "The Velvet Sundown", rating: 5 },
+            { name: "Other Synth", rating: 5 },
+          ],
+        }),
+      lovedMusic: () => jsonResponse({ artists: [] }),
+      soulOverAi: () => jsonResponse([]),
+    });
+    vi.stubGlobal("fetch", fetchFn);
+
+    const songs: Song[] = [
+      { id: "songAAAAAA1", artist: "The Velvet Sundown" },
+      { id: "songBBBBBB1", artist: "Human Band" },
+    ];
+    const bag = addonHarness({ dataDir, songs, settings: { mode: "label" } });
+    await bag.loaded;
+    bag.changeSetting("mode", "skip");
+    requireValue(bag.captured.actionCallbacks[ACTIONS.refreshCommunity])();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(bag.ctx.playback.next).not.toHaveBeenCalled();
     await bag.instance.destroy();
   });
 });

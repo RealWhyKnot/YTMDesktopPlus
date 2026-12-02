@@ -63,8 +63,8 @@ describe("AI chips page script", () => {
     runPageScript(source, { entries: [[PLAYING, "community"]] });
     const chip = page.document.querySelector(".ytmd-ai-chip");
     expect(chip?.getAttribute("data-source")).toBe("community");
-    expect(chip?.getAttribute("title")).toBe("On community AI artist list");
-    expect(chip?.getAttribute("aria-label")).toBe("On community AI artist list");
+    expect(chip?.getAttribute("title")).toBe("On a community AI artist list");
+    expect(chip?.getAttribute("aria-label")).toBe("On a community AI artist list");
   });
 
   it("stops watching and removes its chips once no song is flagged", () => {
