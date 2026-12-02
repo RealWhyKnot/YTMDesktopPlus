@@ -208,7 +208,7 @@ describe("AI label addon skipping", () => {
     expect(bag.captured.notificationsShown).toHaveLength(1);
     expect(bag.captured.notificationsShown[0]).toMatchObject({
       title: "Skipped an AI song",
-      body: `Title ${second.id} by Band. Click to play it anyway. To always allow this artist, open Settings > Addons > AI song labels.`,
+      body: `Title ${second.id} by Band. Click to play it anyway. Always allow this artist in Settings > Addons > AI song labels.`,
     });
     expect(bag.captured.sections.map((section) => section.title)).toContain("Last skipped");
   });
