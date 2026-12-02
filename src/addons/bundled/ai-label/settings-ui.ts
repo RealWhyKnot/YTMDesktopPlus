@@ -83,7 +83,6 @@ function formatAge(updatedAt: number): string {
 
 function communityDescription(community: SettingsModel["community"]): string {
   if (community.refreshing) return "Updating list...";
-  if (!community.enabled) return "Off";
   const hasCache = community.artistCount > 0 || community.channelCount > 0;
   const hasChannelsOnly = community.artistCount === 0 && community.channelCount > 0;
   const count = hasChannelsOnly ? community.channelCount : community.artistCount;
@@ -146,7 +145,7 @@ export function buildSections(model: SettingsModel): AddonSettingsSection[] {
       type: "toggle",
       label: "Use community AI artist list",
       description:
-        "Treat artists from Zoundhub, loved.music, and Soul Over AI as AI songs. Filtered locally; loved.music and Soul Over AI (souloverai.com) are CC BY 4.0.",
+        "Treat songs by artists on the Zoundhub, loved.music, and Soul Over AI (souloverai.com) lists as AI. Filtered locally; CC BY 4.0 (creativecommons.org/licenses/by/4.0/) and MIT.",
     },
   ];
   if (model.community.enabled) {

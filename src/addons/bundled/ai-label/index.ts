@@ -242,7 +242,7 @@ const aiLabelAddon = {
       const wasCommunityMatch = now !== null && matchedTrack?.videoId === now.videoId && matchedTrack.isMatched;
       syncCommunityMatch(now);
       refresh();
-      if (!dataChanged || community.status().refreshing) return;
+      if (!dataChanged) return;
       if (now && mode() === "skip" && !wasCommunityMatch) {
         const verdict = verdictFor(now);
         if (verdict.kind === "ai" && verdict.source === "community") considerSkip(now, verdict.source);

@@ -1,4 +1,5 @@
-import { readFile, rename, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { isTestClient } from "../../../main/test-seams";
 import { isRecord } from "~shared/unknown";
 import { artistKey, type Track } from "./rules";
@@ -17,7 +18,7 @@ const MIN_ARTIST_KEY_LENGTH = 5;
 const CHANNEL_ID_PATTERN = /^UC[\w-]{20,64}$/;
 const TOPIC_SUFFIX = /\s*-\s*topic$/i;
 
-export type CommunityFetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
+export type CommunityFetch = (input: string | URL | Request, requestOptions?: RequestInit) => Promise<Response>;
 
 type CommunityLog = { info(...details: unknown[]): void; warn(...details: unknown[]): void };
 
@@ -34,7 +35,7 @@ export type CommunityChangeEvent = { dataChanged: boolean };
 export type CommunityListOptions = {
   file: string | null;
   log: CommunityLog;
-  fetchFn?: CommunityFetch;
+  fetcher?: CommunityFetch;
   allowNetwork?: boolean;
   onChange?: (event: CommunityChangeEvent) => void;
 };
@@ -159,20 +160,20 @@ async function readJsonWithLimit(response: Response, maxBytes: number, log: Comm
 }
 
 async function fetchFeed<Value>(
-  fetchFn: CommunityFetch,
+  fetcher: CommunityFetch,
   url: string,
   etag: string | undefined,
   signal: AbortSignal,
   log: CommunityLog,
   parse: (data: unknown) => Value
 ): Promise<FeedOutcome<Value>> {
-  const init: RequestInit = {
+  const requestOptions: RequestInit = {
     credentials: "omit",
     referrerPolicy: "no-referrer",
     signal,
     ...(etag ? { headers: { "If-None-Match": etag } } : {}),
   };
-  const response = await fetchFn(url, init);
+  const response = await fetcher(url, requestOptions);
   const rawEtag = response.headers.get("etag")?.trim();
   const responseEtag = rawEtag !== undefined && rawEtag !== "" ? rawEtag : undefined;
   if (response.status === 304) {
@@ -206,7 +207,7 @@ function sourceOutcome<Value>(result: PromiseSettledResult<FeedOutcome<Value>>):
 
 export function createCommunityList(options: CommunityListOptions) {
   const { file, log } = options;
-  const fetchFn: CommunityFetch = options.fetchFn ?? ((input, init) => globalThis.fetch(input, init));
+  const fetcher: CommunityFetch = options.fetcher ?? ((input, requestOptions) => globalThis.fetch(input, requestOptions));
   const isNetworkAllowed = options.allowNetwork ?? !isTestClient();
 
   let names = new Set<string>();
@@ -234,9 +235,14 @@ export function createCommunityList(options: CommunityListOptions) {
     writing = writing
       .then(async () => {
         if (isDisposed) return;
-        const staging = `${file}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`;
-        await writeFile(staging, payload, "utf8");
-        await rename(staging, file);
+        const staging = `${file}.${randomUUID()}.tmp`;
+        try {
+          await writeFile(staging, payload, "utf8");
+          await rename(staging, file);
+        } catch (error: unknown) {
+          await unlink(staging).catch((cleanupError: unknown) => log.warn("Removing temporary community AI artist list file failed", cleanupError));
+          throw error;
+        }
       })
       .catch((error: unknown) => log.warn("Saving community AI artist list failed", error));
     return writing;
@@ -296,9 +302,9 @@ export function createCommunityList(options: CommunityListOptions) {
 
     try {
       const [zoundhubResult, lovedMusicResult, soulOverAiResult] = await Promise.allSettled([
-        fetchFeed(fetchFn, ZOUNDHUB_URL, etags.zoundhub, signal, log, parseZoundhub),
-        fetchFeed(fetchFn, LOVED_MUSIC_URL, undefined, signal, log, parseLovedMusic),
-        fetchFeed(fetchFn, SOUL_OVER_AI_URL, etags.soulOverAi, signal, log, parseSoulOverAi),
+        fetchFeed(fetcher, ZOUNDHUB_URL, etags.zoundhub, signal, log, parseZoundhub),
+        fetchFeed(fetcher, LOVED_MUSIC_URL, undefined, signal, log, parseLovedMusic),
+        fetchFeed(fetcher, SOUL_OVER_AI_URL, etags.soulOverAi, signal, log, parseSoulOverAi),
       ]);
 
       if (isDisposed || controller.signal.aborted) return;
@@ -350,10 +356,10 @@ export function createCommunityList(options: CommunityListOptions) {
       }
 
       if (hasSourceChanges) {
-        const prevNames = names;
-        const prevChannelIds = channelIds;
+        const previousNames = names;
+        const previousChannelIds = channelIds;
         rebuildSets();
-        didDataChange = !sameSet(prevNames, names) || !sameSet(prevChannelIds, channelIds);
+        didDataChange = !sameSet(previousNames, names) || !sameSet(previousChannelIds, channelIds);
       }
 
       if (errors.length === 0) {
