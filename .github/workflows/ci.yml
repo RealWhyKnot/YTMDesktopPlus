@@ -5,8 +5,8 @@
 #              with the unit tests repeated on windows.
 #   build    - electron-forge make across the release matrix, artifacts kept
 #              two weeks. windows arm64 is excluded to match the publish matrix.
-#   validate - installs the built flatpak, Squirrel setup, deb, rpm, and macOS
-#              app, then checks the installed copy actually starts.
+#   validate - installs the built flatpak, Squirrel setup, deb, and rpm,
+#              then checks the installed copy actually starts.
 name: ci
 
 on:
@@ -95,12 +95,6 @@ jobs:
           - os: windows
             image: windows-latest
             arch: x64
-          - os: macos
-            image: macos-latest
-            arch: x64
-          - os: macos
-            image: macos-latest
-            arch: arm64
     env:
       ELECTRON_CACHE: ${{ github.workspace }}/.electron-cache
     steps:
@@ -165,12 +159,6 @@ jobs:
             arch: x64
           - os: windows
             image: windows-latest
-            arch: x64
-          - os: macos
-            image: macos-latest
-            arch: arm64
-          - os: macos
-            image: macos-15-intel
             arch: x64
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -241,17 +229,6 @@ jobs:
           }
           if (-not (Test-Path "$env:APPDATA\YTMDesktopPlus")) { Write-Output "::error::App never created its user data directory"; exit 1 }
           Get-Process ytmdesktop-plus -ErrorAction SilentlyContinue | Stop-Process -Force
-      - name: Extract and launch the macOS app
-        if: matrix.os == 'macos'
-        run: |
-          ditto -x -k ./dist/zip/darwin/${{ matrix.arch }}/*.zip extracted
-          app=$(find extracted -maxdepth 1 -name '*.app' -print -quit)
-          "$app/Contents/MacOS/ytmdesktop-plus" &
-          app_pid=$!
-          sleep 30
-          kill -0 "$app_pid"
-          [ -d "$HOME/Library/Application Support/YTMDesktopPlus" ]
-          kill "$app_pid"
 
   package-smoke:
     name: install smoke (${{ matrix.format }}, ${{ matrix.arch }})

@@ -7,7 +7,7 @@
   <a href="https://github.com/RealWhyKnot/YTMDesktopPlus/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/RealWhyKnot/YTMDesktopPlus?label=release&style=flat-square&labelColor=212121&color=ff0033"></a>
   <a href="https://github.com/RealWhyKnot/YTMDesktopPlus/releases"><img alt="Downloads" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fytmdesktopplus.com%2Fdownload%2Fbadge.json&style=flat-square&labelColor=212121&color=ff0033"></a>
   <a href="https://ytmdesktopplus.com"><img alt="ytmdesktopplus.com status" src="https://img.shields.io/website?url=https%3A%2F%2Fytmdesktopplus.com%2Fhealth&label=ytmdesktopplus.com&up_message=online&down_message=offline&style=flat-square&labelColor=212121"></a>
-  <img alt="Windows, macOS and Linux" src="https://img.shields.io/badge/platform-windows%20%7C%20macos%20%7C%20linux-ff0033?style=flat-square&labelColor=212121">
+  <img alt="Windows and Linux" src="https://img.shields.io/badge/platform-windows%20%7C%20linux-ff0033?style=flat-square&labelColor=212121">
   <a href="LICENSE"><img alt="License: GPL-3.0-only" src="https://img.shields.io/badge/license-GPL--3.0--only-ff0033?style=flat-square&labelColor=212121"></a>
 </p>
 
@@ -19,7 +19,7 @@
   <a href=".github/SECURITY.md">Security</a>
 </p>
 
-YTMDesktop+ is a desktop app for YouTube Music (`music.youtube.com`) on Windows, macOS, Linux, and Steam Deck. It adds AI song labels, synced lyrics, crossfades, Listen Along rooms, live themes, Discord presence, Last.fm scrobbling, and desktop controls to YouTube Music. Sign in with your normal YouTube Music account; if you're coming from an older YouTube Music Desktop App install, your settings and login carry over automatically.
+YTMDesktop+ is a desktop app for YouTube Music (`music.youtube.com`) on Windows, Linux, and Steam Deck. It adds AI song labels, synced lyrics, crossfades, Listen Along rooms, live themes, Discord presence, Last.fm scrobbling, and desktop controls to YouTube Music. Sign in with your normal YouTube Music account; if you're coming from an older YouTube Music Desktop App install, your settings and login carry over automatically.
 
 ![YTMDesktop+](.github/images/readme_main_app.png)
 
@@ -63,11 +63,7 @@ Run `YTMDesktopPlus-<version>.Setup.exe`. Auto-updates prompt on first launch an
 
 ### macOS
 
-Download `darwin-arm64` (Apple Silicon) or `darwin-x64` (Intel), unzip, and drag to Applications. Builds aren't notarized, so allow the app in **System Settings > Privacy & Security** on first launch. If macOS reports it as damaged, run:
-
-```bash
-xattr -dr com.apple.quarantine /Applications/YTMDesktopPlus.app
-```
+macOS isn't supported. GitHub Actions macOS runner capacity limits stop us from building and testing releases reliably, so prebuilt installers are only available for Windows and Linux.
 
 ### Linux and Steam Deck
 
