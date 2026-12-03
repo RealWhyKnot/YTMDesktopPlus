@@ -2,6 +2,38 @@
 
 ## Unreleased
 
+- docs: highlight AI song labels and features in README
+- feat: show AI chips across YouTube Music pages
+- docs: remove unused third-party notices file
+- docs: rewrite README for clarity
+- docs: add third-party notices for AI artist lists
+- fix: spell out community list names and clean temp saves
+- fix: harden community AI artist list matching and skipping
+- feat: add community AI artist list to AI label addon
+- style: shorten skip notice body
+- chore(lint): add repo_checks.sh and harden workflows
+- style: name AI label log arguments in full
+- fix: recover install-local leftovers before picking app
+- fix: package before stopping client in install-local
+- fix: show plain state in AI label settings rows
+- feat: point the AI skip notice at the artist allow
+- fix: hide Mark as AI on songs YouTube labels as AI
+- fix: honor an allow pressed during an ad before skipping
+- refactor: drop unreachable AI label checker guard
+- refactor: reuse shared isRecord in AI label parser
+- test: cover skip reset when AI label mode turns off
+- refactor: spell out short names in AI label code
+- fix: shorten the AI label reason text
+- test: expect four template addon settings fields
+- test: pin harness skips to fixture tracks
+- test: hold notifications in hidden test runs
+- fix: make AI label checks anonymous and fail open
+- chore: log why a companion authorization ended
+- test: write harness runs under out/ as CommonJS
+- test: wait for the YTM view before harness commands
+- fix: limit hidden window creation to test runs
+- feat: add AI song label addon
+- fix: create app windows hidden
 - chore: remove issue and pull request templates
 - ci: run husky shell check natively on Windows
 - docs: update README and contributing guide
