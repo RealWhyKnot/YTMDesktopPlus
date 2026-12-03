@@ -20,3 +20,60 @@
   vertical-align: middle;
   cursor: default;
 }
+
+ytmusic-immersive-header-renderer h1:has(> .ytmd-ai-chip) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+ytmusic-immersive-header-renderer h1:has(> .ytmd-ai-chip) > yt-formatted-string.title {
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  margin-bottom: 0;
+}
+
+ytmusic-immersive-header-renderer h1 > .ytmd-ai-chip {
+  margin-right: 0;
+  height: 20px;
+  padding: 0 6px;
+  font-size: 1.2rem;
+  border-radius: 3px;
+}
+
+ytmusic-responsive-header-renderer .strapline > .ytmd-ai-chip {
+  margin-left: 6px;
+  margin-right: 0;
+}
+
+ytmusic-responsive-list-item-renderer .title-column > .ytmd-ai-chip {
+  margin-left: 6px;
+  margin-right: auto;
+  align-self: center;
+}
+
+ytmusic-card-shelf-renderer .subtitle-container > .ytmd-ai-chip {
+  margin-right: 6px;
+  align-self: center;
+}
+
+ytmusic-two-row-item-renderer .substring-group > .ytmd-ai-chip {
+  order: -1;
+  margin-right: 4px;
+  align-self: flex-start;
+  margin-top: 1px;
+}
+
+ytmusic-two-row-item-renderer[has-badges] .substring-group:has(> .ytmd-ai-chip) > #inline-badges {
+  position: static;
+  transform: none;
+  flex: none;
+  align-self: flex-start;
+  margin-top: 1px;
+}
+
+ytmusic-two-row-item-renderer[has-badges] .substring-group:has(> .ytmd-ai-chip) > yt-formatted-string.subtitle {
+  text-indent: 0;
+}

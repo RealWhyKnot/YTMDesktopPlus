@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { isTestClient } from "../../../main/test-seams";
 import { isRecord } from "~shared/unknown";
-import { artistKey, type Track } from "./rules";
+import { CHANNEL_ID_PATTERN, MIN_COMMUNITY_ARTIST_KEY_LENGTH, TOPIC_SUFFIX, artistKey, type Track } from "./rules";
 
 export const ZOUNDHUB_URL = "https://zoundhub.com/data/artists-all.json";
 export const LOVED_MUSIC_URL = "https://loved.music/ai-artists.json";
@@ -14,9 +14,6 @@ export const FETCH_TIMEOUT_MS = 20_000;
 export const MAX_BODY_BYTES = 10 * 1024 * 1024;
 
 const CACHE_VERSION = 1;
-const MIN_ARTIST_KEY_LENGTH = 5;
-const CHANNEL_ID_PATTERN = /^UC[\w-]{20,64}$/;
-const TOPIC_SUFFIX = /\s*-\s*topic$/i;
 
 export type CommunityFetch = (input: string | URL | Request, requestOptions?: RequestInit) => Promise<Response>;
 
@@ -60,7 +57,7 @@ function normalizeNames(values: unknown[]): string[] {
   for (const value of values) {
     if (typeof value !== "string") continue;
     const key = artistKey(value);
-    if (key.length >= MIN_ARTIST_KEY_LENGTH) unique.add(key);
+    if (key.length >= MIN_COMMUNITY_ARTIST_KEY_LENGTH) unique.add(key);
   }
   return [...unique];
 }
@@ -82,7 +79,7 @@ export function parseZoundhub(data: unknown): string[] {
   for (const entry of data.artists) {
     if (!isRecord(entry) || typeof entry.name !== "string") continue;
     const key = artistKey(entry.name);
-    if (key.length < MIN_ARTIST_KEY_LENGTH) continue;
+    if (key.length < MIN_COMMUNITY_ARTIST_KEY_LENGTH) continue;
     if (entry.rating === 5) unique.add(key);
     else if (typeof entry.rating === "number" && entry.rating < 5) conflicted.add(key);
   }
@@ -96,7 +93,7 @@ export function parseLovedMusic(data: unknown): string[] {
   for (const entry of data.artists) {
     if (!isRecord(entry) || typeof entry.name !== "string") continue;
     const key = artistKey(entry.name);
-    if (key.length >= MIN_ARTIST_KEY_LENGTH) unique.add(key);
+    if (key.length >= MIN_COMMUNITY_ARTIST_KEY_LENGTH) unique.add(key);
   }
   return [...unique];
 }
@@ -218,6 +215,7 @@ export function createCommunityList(options: CommunityListOptions) {
   let isRefreshing = false;
   let lastError: string | null = null;
   let retryAt = 0;
+  let version = 0;
   let isDisposed = false;
   let activeController: AbortController | null = null;
   let loading: Promise<void> | null = null;
@@ -275,7 +273,10 @@ export function createCommunityList(options: CommunityListOptions) {
         lovedMusic: Array.isArray(savedSources.lovedMusic) ? normalizeNames(savedSources.lovedMusic) : [],
         soulOverAiChannels: Array.isArray(savedSources.soulOverAiChannels) ? normalizeChannels(savedSources.soulOverAiChannels) : [],
       };
+      const previousNames = names;
+      const previousChannelIds = channelIds;
       rebuildSets();
+      if (!sameSet(previousNames, names) || !sameSet(previousChannelIds, channelIds)) version++;
     } catch (error: unknown) {
       log.warn("Saved community AI artist list is unreadable; starting fresh", error);
     }
@@ -360,6 +361,7 @@ export function createCommunityList(options: CommunityListOptions) {
         const previousChannelIds = channelIds;
         rebuildSets();
         didDataChange = !sameSet(previousNames, names) || !sameSet(previousChannelIds, channelIds);
+        if (didDataChange) version++;
       }
 
       if (errors.length === 0) {
@@ -406,9 +408,15 @@ export function createCommunityList(options: CommunityListOptions) {
       const channelId = track.channelId?.trim();
       if (channelId && channelIds.has(channelId)) return true;
       const key = artistKey(track.artist);
-      if (key.length >= MIN_ARTIST_KEY_LENGTH && names.has(key)) return true;
+      if (key.length >= MIN_COMMUNITY_ARTIST_KEY_LENGTH && names.has(key)) return true;
       const stripped = artistKey(track.artist.replace(TOPIC_SUFFIX, ""));
-      return stripped.length >= MIN_ARTIST_KEY_LENGTH && names.has(stripped);
+      return stripped.length >= MIN_COMMUNITY_ARTIST_KEY_LENGTH && names.has(stripped);
+    },
+    get version() {
+      return version;
+    },
+    snapshot(): { names: string[]; channelIds: string[] } {
+      return { names: [...names], channelIds: [...channelIds] };
     },
     status(): CommunityStatus {
       return {

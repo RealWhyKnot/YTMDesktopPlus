@@ -1,4 +1,4 @@
-import { isRecord } from "~shared/unknown";
+import { isRecord } from "../../../shared/unknown";
 import type { AiLabel } from "./label";
 
 export type Track = { videoId: string; title: string; artist: string; channelId?: string };
@@ -14,6 +14,9 @@ export type RuleList = SongList | ArtistList;
 export type Rules = Record<SongList, SongRule[]> & Record<ArtistList, ArtistRule[]>;
 
 export const RULE_LIMIT = 500;
+export const CHANNEL_ID_PATTERN = /^UC[\w-]{20,64}$/;
+export const TOPIC_SUFFIX = /\s*-\s*topic$/i;
+export const MIN_COMMUNITY_ARTIST_KEY_LENGTH = 5;
 const TEXT_LIMIT = 200;
 
 export type AiSource = "youtube" | "you" | "artist" | "community";

@@ -26,21 +26,43 @@ export function createLabelCache(limit = CACHE_LIMIT) {
   const entries = new Map<string, CachedLabel>();
   let aiArtists: Set<string> | null = null;
   let version = 0;
+  let aiVersion = 0;
 
   const isFresh = (entry: CachedLabel, now: number) => entry.at <= now && now - entry.at < LABEL_TTL_MS[entry.label];
 
-  const changed = () => {
+  const changed = (didAiChange: boolean) => {
     aiArtists = null;
     version++;
+    if (didAiChange) aiVersion++;
   };
 
-  const insert = (videoId: string, entry: CachedLabel) => {
+  const insert = (videoId: string, entry: CachedLabel): boolean => {
     entries.delete(videoId);
     entries.set(videoId, entry);
+    let didDropAi = false;
     for (const oldest of entries.keys()) {
       if (entries.size <= limit) break;
+      const evicted = entries.get(oldest);
+      if (evicted?.label === "ai") didDropAi = true;
       entries.delete(oldest);
     }
+    return didDropAi;
+  };
+
+  const aiSignature = (): Map<string, string> => {
+    const signature = new Map<string, string>();
+    for (const [videoId, entry] of entries) {
+      if (entry.label === "ai") signature.set(videoId, artistKey(entry.artist));
+    }
+    return signature;
+  };
+
+  const sameAiSignature = (left: Map<string, string>, right: Map<string, string>): boolean => {
+    if (left.size !== right.size) return false;
+    for (const [videoId, key] of left) {
+      if (right.get(videoId) !== key) return false;
+    }
+    return true;
   };
 
   return {
@@ -49,13 +71,14 @@ export function createLabelCache(limit = CACHE_LIMIT) {
       if (!entry) return undefined;
       if (isFresh(entry, Date.now())) return entry;
       entries.delete(videoId);
-      changed();
+      changed(entry.label === "ai");
       return undefined;
     },
     set(videoId: string, label: AiLabel, artist: string) {
       if (label === "unknown") return;
-      insert(videoId, { label, at: Date.now(), artist: artist.slice(0, ARTIST_LIMIT) });
-      changed();
+      const previous = entries.get(videoId);
+      const didDropAi = insert(videoId, { label, at: Date.now(), artist: artist.slice(0, ARTIST_LIMIT) });
+      changed(label === "ai" || previous?.label === "ai" || didDropAi);
     },
     hasAiArtist(name: string): boolean {
       if (!aiArtists) {
@@ -64,9 +87,31 @@ export function createLabelCache(limit = CACHE_LIMIT) {
       }
       return aiArtists.has(artistKey(name));
     },
+    snapshotAi(): { videoIds: string[]; artistKeys: string[] } {
+      const now = Date.now();
+      const videoIds: string[] = [];
+      const artistKeys = new Set<string>();
+      let didPrune = false;
+      let didPruneAi = false;
+      for (const [videoId, entry] of entries) {
+        if (!isFresh(entry, now)) {
+          entries.delete(videoId);
+          didPrune = true;
+          if (entry.label === "ai") didPruneAi = true;
+          continue;
+        }
+        if (entry.label !== "ai") continue;
+        videoIds.push(videoId);
+        const key = artistKey(entry.artist);
+        if (key !== "") artistKeys.add(key);
+      }
+      if (didPrune) changed(didPruneAi);
+      return { videoIds, artistKeys: [...artistKeys] };
+    },
     clear() {
+      const hasAi = [...entries.values()].some((entry) => entry.label === "ai");
       entries.clear();
-      changed();
+      changed(hasAi);
     },
     get size() {
       return entries.size;
@@ -74,12 +119,16 @@ export function createLabelCache(limit = CACHE_LIMIT) {
     get version() {
       return version;
     },
+    get aiVersion() {
+      return aiVersion;
+    },
     toJSON() {
       return { version: CACHE_VERSION, entries: [...entries] };
     },
     load(data: unknown) {
       if (!isRecord(data) || data.version !== CACHE_VERSION || !Array.isArray(data.entries)) return;
       const now = Date.now();
+      const beforeAi = aiSignature();
       const merged: [string, CachedLabel][] = [];
       for (const item of data.entries) {
         if (!Array.isArray(item) || item.length !== 2) continue;
@@ -91,7 +140,7 @@ export function createLabelCache(limit = CACHE_LIMIT) {
       merged.sort((left, right) => left[1].at - right[1].at);
       entries.clear();
       for (const [videoId, entry] of merged) insert(videoId, entry);
-      changed();
+      changed(!sameAiSignature(beforeAi, aiSignature()));
     },
   };
 }

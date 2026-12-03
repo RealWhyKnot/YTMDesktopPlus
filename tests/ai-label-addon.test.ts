@@ -83,6 +83,7 @@ function harness(options: Options = {}) {
     bag.emitPlayerEvent("trackChanged", { current: details(requireValue(songs[index])), previous: null, playlistId: null });
   };
   const checks = () => bag.captured.invocations.filter((call) => call.name === "check").map((call) => (isRecord(call.arg) ? call.arg.videoId : null));
+  const chipCalls = () => bag.captured.invocations.filter((invocation) => invocation.name === "chips").map((invocation) => invocation.arg);
   const lastChips = () => {
     const call = bag.captured.invocations.filter((invocation) => invocation.name === "chips").at(-1);
     return isRecord(call?.arg) ? call.arg : undefined;
@@ -97,7 +98,7 @@ function harness(options: Options = {}) {
     requireValue(bag.captured.settingsListeners[key])(value);
   };
   const instance = aiLabelAddon.activate(bag.ctx);
-  return { ...bag, player, songs, instance, play, checks, lastChips, answer, changeSetting, held };
+  return { ...bag, player, songs, instance, play, checks, chipCalls, lastChips, answer, changeSetting, held };
 }
 
 const settle = () => vi.advanceTimersByTimeAsync(20 * CHECK_TIMING.gapMs);
@@ -134,7 +135,10 @@ describe("AI label addon labels", () => {
   it("marks a labeled song in the player bar, queue and titlebar without skipping it", async () => {
     const bag = harness({ labels: { [first.id]: "ai" } });
     await settle();
-    expect(bag.lastChips()).toEqual({ entries: [[first.id, "youtube"]] });
+    expect(bag.lastChips()).toMatchObject({
+      entries: [[first.id, "youtube"]],
+      directory: { cachedSongs: [first.id], cachedArtists: [] },
+    });
     expect(bag.captured.badges.at(-1)).toEqual({ icon: "info", text: "AI", tooltip: "Labeled as AI by YouTube Music" });
     expect(bag.ctx.playback.next).not.toHaveBeenCalled();
     expect(bag.ctx.log.info).toHaveBeenCalledWith(`AI label ${first.id} ai`);
@@ -143,7 +147,10 @@ describe("AI label addon labels", () => {
   it("shows your own marks with their own tooltip", async () => {
     const bag = harness({ settings: { markedSongs: marked(first) } });
     await settle();
-    expect(bag.lastChips()).toEqual({ entries: [[first.id, "you"]] });
+    expect(bag.lastChips()).toMatchObject({
+      entries: [[first.id, "you"]],
+      directory: { markedSongs: [first.id] },
+    });
     expect(bag.captured.badges.at(-1)).toMatchObject({ tooltip: "Marked as AI by you" });
   });
 
@@ -171,7 +178,103 @@ describe("AI label addon labels", () => {
     const bag = harness({ labels: { [first.id]: "ai" }, settings: { mode: "off" } });
     await settle();
     expect(bag.checks()).toEqual([]);
+    expect(bag.lastChips()).toEqual({
+      entries: [],
+      directory: {
+        allowedSongs: [],
+        markedSongs: [],
+        allowedArtists: [],
+        markedArtists: [],
+        cachedSongs: [],
+        cachedArtists: [],
+        communityNames: [],
+        communityChannelIds: [],
+      },
+    });
+  });
+
+  it("omits directory on routine playback ticks when unchanged, skips redundant IPC, and resets on reload or mode off", async () => {
+    const bag = harness({
+      songs: [first, second, third],
+      settings: { markedSongs: marked(first, third) },
+    });
+    await settle();
+    const initialCalls = bag.chipCalls().length;
+    expect(bag.lastChips()).toMatchObject({
+      entries: [
+        [first.id, "you"],
+        [third.id, "you"],
+      ],
+      directory: { markedSongs: [first.id, third.id] },
+    });
+
+    bag.play(1);
+    expect(bag.chipCalls()).toHaveLength(initialCalls);
+
+    bag.player.queue = queueOf([second], 0);
+    bag.emitPlayerEvent("queueChanged", { queue: bag.player.queue });
+    await vi.advanceTimersByTimeAsync(QUEUE_SETTLE_MS);
     expect(bag.lastChips()).toEqual({ entries: [] });
+    expect(bag.lastChips()).not.toHaveProperty("directory");
+
+    bag.changeSetting("artistRule", true);
+    expect(bag.lastChips()).toHaveProperty("directory");
+
+    bag.fireLoaded();
+    expect(bag.lastChips()).toHaveProperty("directory");
+
+    bag.changeSetting("mode", "off");
+    expect(bag.lastChips()).toEqual({
+      entries: [],
+      directory: {
+        allowedSongs: [],
+        markedSongs: [],
+        allowedArtists: [],
+        markedArtists: [],
+        cachedSongs: [],
+        cachedArtists: [],
+        communityNames: [],
+        communityChannelIds: [],
+      },
+    });
+  });
+
+  it("includes cachedArtists in directory only when artistRule is enabled", async () => {
+    const bag = harness({ labels: { [first.id]: "ai" } });
+    await settle();
+    expect(bag.lastChips()).toMatchObject({
+      directory: { cachedSongs: [first.id], cachedArtists: [] },
+    });
+    bag.changeSetting("artistRule", true);
+    expect(bag.lastChips()).toMatchObject({
+      directory: { cachedSongs: [first.id], cachedArtists: ["band"] },
+    });
+  });
+
+  it("does not resend directory on not-ai background checks, but resends when a check finds ai", async () => {
+    const bag = harness({ isHeld: true });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(bag.chipCalls()).toHaveLength(1);
+    expect(bag.lastChips()).toHaveProperty("directory");
+
+    await bag.answer(first.id, "not-ai");
+    expect(bag.chipCalls()).toHaveLength(1);
+
+    await vi.advanceTimersByTimeAsync(CHECK_TIMING.gapMs);
+    await bag.answer(second.id, "not-ai");
+    expect(bag.chipCalls()).toHaveLength(1);
+
+    await vi.advanceTimersByTimeAsync(CHECK_TIMING.gapMs);
+    await bag.answer(third.id, "ai");
+    expect(bag.chipCalls()).toHaveLength(2);
+    expect(bag.lastChips()).toMatchObject({
+      entries: [[third.id, "youtube"]],
+      directory: { cachedSongs: [third.id] },
+    });
+
+    await vi.advanceTimersByTimeAsync(CHECK_TIMING.gapMs);
+    await bag.answer(requireValue(SONGS[3]).id, "not-ai");
+    expect(bag.chipCalls()).toHaveLength(2);
   });
 });
 

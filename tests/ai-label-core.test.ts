@@ -61,6 +61,25 @@ describe("label cache", () => {
     expect(cache.hasAiArtist("Band")).toBe(false);
   });
 
+  it("snapshots only fresh AI video IDs and deduplicated non-empty artist keys", () => {
+    const cache = createLabelCache();
+    cache.set("synthSong01", "ai", "  The  Bots ");
+    cache.set("synthSong02", "ai", "the bots");
+    cache.set("synthSong03", "ai", "   ");
+    cache.set("plainSong01", "not-ai", "Human Band");
+    vi.advanceTimersByTime(LABEL_TTL_MS["not-ai"] + 1000);
+    cache.set("freshAiSong", "ai", "Fresh Synth");
+    expect(cache.snapshotAi()).toEqual({
+      videoIds: ["synthSong01", "synthSong02", "synthSong03", "freshAiSong"],
+      artistKeys: ["the bots", "fresh synth"],
+    });
+    vi.advanceTimersByTime(LABEL_TTL_MS.ai - LABEL_TTL_MS["not-ai"]);
+    expect(cache.snapshotAi()).toEqual({
+      videoIds: ["freshAiSong"],
+      artistKeys: ["fresh synth"],
+    });
+  });
+
   it("round-trips through JSON and drops stale or broken entries", () => {
     const cache = createLabelCache();
     cache.set("synthSong01", "ai", "Bot");
@@ -73,6 +92,64 @@ describe("label cache", () => {
     expect(restored.get("synthSong01")?.label).toBe("ai");
     restored.load({ version: 99, entries: [] });
     expect(restored.size).toBe(1);
+  });
+
+  it("increments aiVersion only when AI entries change", () => {
+    const cache = createLabelCache(2);
+    expect(cache.aiVersion).toBe(0);
+
+    cache.set("plainSong01", "not-ai", "Band");
+    cache.set("plainSong01", "not-ai", "Other Band");
+    cache.set("unsureSong1", "unknown", "Band");
+    expect(cache.aiVersion).toBe(0);
+
+    cache.set("synthSong01", "ai", "Bot");
+    expect(cache.aiVersion).toBe(1);
+
+    cache.set("synthSong01", "not-ai", "Bot");
+    expect(cache.aiVersion).toBe(2);
+
+    cache.set("synthSong02", "ai", "Bot");
+    expect(cache.aiVersion).toBe(3);
+
+    vi.advanceTimersByTime(LABEL_TTL_MS["not-ai"] + 1000);
+    expect(cache.get("plainSong01")).toBeUndefined();
+    expect(cache.aiVersion).toBe(3);
+
+    vi.advanceTimersByTime(LABEL_TTL_MS.ai - LABEL_TTL_MS["not-ai"]);
+    expect(cache.snapshotAi()).toEqual({ videoIds: [], artistKeys: [] });
+    expect(cache.aiVersion).toBe(4);
+
+    cache.set("evictAi0001", "ai", "Bot");
+    expect(cache.aiVersion).toBe(5);
+    cache.set("plainSong02", "not-ai", "Band");
+    expect(cache.aiVersion).toBe(5);
+    cache.set("plainSong03", "not-ai", "Band");
+    expect(cache.aiVersion).toBe(6);
+
+    cache.clear();
+    expect(cache.aiVersion).toBe(6);
+
+    cache.set("synthSong03", "ai", "Bot");
+    expect(cache.aiVersion).toBe(7);
+    cache.clear();
+    expect(cache.aiVersion).toBe(8);
+
+    const savedAt = Date.now();
+    cache.load({ version: 1, entries: [["plainSong04", { label: "not-ai", at: savedAt, artist: "Band" }]] });
+    expect(cache.aiVersion).toBe(8);
+
+    cache.load({ version: 1, entries: [["synthSong04", { label: "ai", at: savedAt, artist: "Bot" }]] });
+    expect(cache.aiVersion).toBe(9);
+
+    cache.load({
+      version: 1,
+      entries: [
+        ["synthSong04", { label: "ai", at: savedAt, artist: "Bot" }],
+        ["plainSong05", { label: "not-ai", at: savedAt, artist: "Band" }],
+      ],
+    });
+    expect(cache.aiVersion).toBe(9);
   });
 });
 

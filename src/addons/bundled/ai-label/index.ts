@@ -4,7 +4,7 @@ import { RepeatMode, type AddonSettingsSection, type PlayerQueue, type Unsubscri
 import { createLabelCache } from "./cache";
 import { createChecker } from "./checker";
 import { createCommunityList, type CommunityChangeEvent } from "./community";
-import { decide, isDecidedByRules, readRules, removeRule, toggleArtist, toggleSong, type AiSource, type Rules, type Track } from "./rules";
+import { artistKey, decide, isDecidedByRules, readRules, removeRule, toggleArtist, toggleSong, type AiSource, type Rules, type Track } from "./rules";
 import { ACTIONS, LIST_PAGE, buildSections, readMode, readRemoveKey, statusText } from "./settings-ui";
 import { RESOLVE_WINDOW_MS, createSkipper } from "./skipper";
 import { createLabelStore } from "./store";
@@ -12,6 +12,30 @@ import { createLabelStore } from "./store";
 import chipsCss from "./chips.user.css?raw";
 import checkScript from "./scripts/check.script?raw";
 import chipsScript from "./scripts/chips.script?raw";
+
+export type ChipDirectory = {
+  allowedSongs: string[];
+  markedSongs: string[];
+  allowedArtists: string[];
+  markedArtists: string[];
+  cachedSongs: string[];
+  cachedArtists: string[];
+  communityNames: string[];
+  communityChannelIds: string[];
+};
+
+function emptyDirectory(): ChipDirectory {
+  return {
+    allowedSongs: [],
+    markedSongs: [],
+    allowedArtists: [],
+    markedArtists: [],
+    cachedSongs: [],
+    cachedArtists: [],
+    communityNames: [],
+    communityChannelIds: [],
+  };
+}
 
 export const PREFETCH_AHEAD = 3;
 export const QUEUE_SETTLE_MS = 1500;
@@ -91,10 +115,12 @@ const aiLabelAddon = {
     let heldSkip: { track: Track; source: AiSource; at: number } | null = null;
     let matchedTrack: { videoId: string; isMatched: boolean } | null = null;
     let shownChips = "";
+    let shownDirectory = "";
     let shownBadge = "";
     let shownSections = "";
 
     const mode = () => readMode(ctx.settings.get("mode"));
+    const isArtistRuleEnabled = () => ctx.settings.get("artistRule") === true;
     const isCommunityListOn = () => ctx.settings.get("useCommunityList") === true;
     const rules = () => readRules((key) => ctx.settings.get(key));
     const currentTrack = () => trackOf(ctx.player.getState().videoDetails);
@@ -105,18 +131,48 @@ const aiLabelAddon = {
       decide(track, {
         rules: current,
         label: cache.get(track.videoId)?.label ?? "unknown",
-        isArtistRuleOn: ctx.settings.get("artistRule") === true,
+        isArtistRuleOn: isArtistRuleEnabled(),
         hasAiArtist: (name) => cache.hasAiArtist(name),
         isCommunityListOn: isCommunityListOn(),
         hasCommunityMatch: community.hasMatch(track),
       });
 
-    const pushChips = (entries: [string, AiSource][]) => {
-      const key = JSON.stringify(entries);
-      if (key === shownChips) return;
-      shownChips = key;
-      void ctx.ytmview.invokeScript("chips", { entries }).catch((error: unknown) => {
-        shownChips = "";
+    const buildDirectory = (isOn: boolean, isArtistRuleOn: boolean, isCommunityOn: boolean, current: Rules): ChipDirectory => {
+      if (!isOn) return emptyDirectory();
+      const aiSnapshot = cache.snapshotAi();
+      const communitySnapshot = isCommunityOn ? community.snapshot() : { names: [], channelIds: [] };
+      return {
+        allowedSongs: current.allowedSongs.map((rule) => rule.videoId),
+        markedSongs: current.markedSongs.map((rule) => rule.videoId),
+        allowedArtists: current.allowedArtists.map((rule) => artistKey(rule.name)).filter((name) => name !== ""),
+        markedArtists: current.markedArtists.map((rule) => artistKey(rule.name)).filter((name) => name !== ""),
+        cachedSongs: aiSnapshot.videoIds,
+        cachedArtists: isArtistRuleOn ? aiSnapshot.artistKeys : [],
+        communityNames: communitySnapshot.names,
+        communityChannelIds: communitySnapshot.channelIds,
+      };
+    };
+
+    const pushChips = (entries: [string, AiSource][], isOn: boolean, current: Rules) => {
+      const entriesKey = JSON.stringify(entries);
+      const isArtistRuleOn = isArtistRuleEnabled();
+      const isCommunityOn = isCommunityListOn();
+      const directoryKeyFor = (aiVersion: number) =>
+        isOn ? JSON.stringify([true, isArtistRuleOn, isCommunityOn, aiVersion, community.version, current]) : "off";
+      const directoryKey = directoryKeyFor(cache.aiVersion);
+      const hasEntriesChange = entriesKey !== shownChips;
+      const hasDirectoryChange = directoryKey !== shownDirectory;
+      if (!hasEntriesChange && !hasDirectoryChange) return;
+      const directory = hasDirectoryChange ? buildDirectory(isOn, isArtistRuleOn, isCommunityOn, current) : undefined;
+      const finalDirectoryKey = hasDirectoryChange ? directoryKeyFor(cache.aiVersion) : directoryKey;
+      shownChips = entriesKey;
+      shownDirectory = finalDirectoryKey;
+      const payload: { entries: [string, AiSource][]; directory?: ChipDirectory } = directory
+        ? { entries: isOn ? entries : [], directory }
+        : { entries: isOn ? entries : [] };
+      void ctx.ytmview.invokeScript("chips", payload).catch((error: unknown) => {
+        if (hasEntriesChange && shownChips === entriesKey) shownChips = "";
+        if (hasDirectoryChange && shownDirectory === finalDirectoryKey) shownDirectory = "";
         ctx.log.warn("AI chips could not be drawn", error);
       });
     };
@@ -149,7 +205,7 @@ const aiLabelAddon = {
           if (verdict.kind === "ai") entries.set(track.videoId, verdict.source);
         }
       }
-      pushChips([...entries]);
+      pushChips([...entries], isOn, current);
 
       const nowVerdict = now ? verdictFor(now, current) : null;
       const badge = isOn && nowVerdict?.kind === "ai" ? { icon: "info", text: "AI", tooltip: statusText(nowVerdict) } : null;
@@ -351,6 +407,7 @@ const aiLabelAddon = {
       ),
       ctx.ytmview.onLoaded(() => {
         shownChips = "";
+        shownDirectory = "";
         refresh();
         prefetch();
       }),
@@ -410,6 +467,8 @@ const aiLabelAddon = {
     return {
       async destroy() {
         isActive = false;
+        shownChips = "";
+        shownDirectory = "";
         for (const unsubscribe of unsubscribes) unsubscribe();
         for (const unsubscribe of actions.values()) unsubscribe();
         actions.clear();
