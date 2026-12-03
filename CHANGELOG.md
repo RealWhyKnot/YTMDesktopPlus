@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix(ci): grant release smoke jobs draft release access
 - docs: highlight AI song labels and features in README
 - feat: show AI chips across YouTube Music pages
 - docs: remove unused third-party notices file
