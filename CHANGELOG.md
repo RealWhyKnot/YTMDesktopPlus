@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- chore(lint): sync shared lint baseline and fix PS-8
+- ci: drop macOS builds due to GitHub runner capacity
 - fix(ci): grant release smoke jobs draft release access
 
 ## [v2026.1203.0](https://github.com/RealWhyKnot/YTMDesktopPlus/releases/tag/v2026.1203.0) - 2026-12-03
