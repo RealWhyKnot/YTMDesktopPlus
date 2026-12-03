@@ -3,6 +3,9 @@
 ## Unreleased
 
 - fix(ci): grant release smoke jobs draft release access
+
+## [v2026.1203.0](https://github.com/RealWhyKnot/YTMDesktopPlus/releases/tag/v2026.1203.0) - 2026-12-03
+
 - docs: highlight AI song labels and features in README
 - feat: show AI chips across YouTube Music pages
 - docs: remove unused third-party notices file
