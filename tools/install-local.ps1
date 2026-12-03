@@ -68,7 +68,7 @@ if (-not $ThemesOnly) {
     $yarnMatch = @(Select-String -LiteralPath (Join-Path $repo '.yarnrc.yml') -Pattern '^yarnPath:\s*(\S+)')
     if ($yarnMatch.Count -eq 0) { throw 'yarnPath missing from .yarnrc.yml' }
     $yarnPath = $yarnMatch[0].Matches[0].Groups[1].Value
-    Push-Location $repo
+    Push-Location -LiteralPath $repo
     $env:YTMD_LOCAL_BUILD = '1'
     try {
         node.exe (Join-Path $repo $yarnPath) package

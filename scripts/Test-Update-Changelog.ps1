@@ -117,7 +117,7 @@ try {
 
     $repo = New-ScratchPath 'changelog-repo-' ''
     $null = New-Item -ItemType Directory -Path $repo
-    Push-Location $repo
+    Push-Location -LiteralPath $repo
     try {
         $env:GIT_CONFIG_NOSYSTEM = '1'
         $env:GIT_CONFIG_GLOBAL = Join-Path $repo '.gitconfig-empty'
