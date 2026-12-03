@@ -356,6 +356,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     needs: [validate, publish]
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -442,6 +444,8 @@ jobs:
     runs-on: ${{ matrix.image }}
     timeout-minutes: 20
     needs: [validate, publish]
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
