@@ -19,27 +19,39 @@
   <a href=".github/SECURITY.md">Security</a>
 </p>
 
-A desktop wrapper for YouTube Music (`music.youtube.com`) with media keys, Discord presence, Last.fm scrobbling, live themes and addons, and synced Listen Along rooms. Sign in with your normal YouTube Music account; settings and sign-in carry over automatically from an older YouTube Music Desktop App install.
+YTMDesktop+ is a desktop app for YouTube Music (`music.youtube.com`) on Windows, macOS, Linux, and Steam Deck. It adds AI song labels, synced lyrics, crossfades, Listen Along rooms, live themes, Discord presence, Last.fm scrobbling, and desktop controls to YouTube Music. Sign in with your normal YouTube Music account; if you're coming from an older YouTube Music Desktop App install, your settings and login carry over automatically.
 
 ![YTMDesktop+](.github/images/readme_main_app.png)
 
-## What it adds
+## What you get
 
-- Media keys and global shortcuts
-- Discord Rich Presence with song artwork and a one-click Listen Along invite button
-- Last.fm scrobbling and song change notifications
-- Volume boost above 100% with a peak limiter
-- Optional ad blocking (off by default)
-- Phone playback mirroring in the player bar and Discord presence when desktop is idle
-- 16 bundled [themes](docs/themes.md) that restyle the app and player live without restarting
-- [Addons](docs/addons.md) for custom CSS, page scripts, and features (Custom CSS and Listen Along are built as addons)
-- Local REST and WebSocket companion server on port `9863` for remote control (one-time authorization)
+### Spot and skip AI music anywhere in YouTube Music
 
-## Listen Along rooms
+Turn on AI song labels in Settings to tag AI-generated tracks before you even hit play. You'll see a subtle `AI` chip on Home, Explore, Search results, Artist pages, Album tracklists, the player bar, and your queue. It pairs YouTube Music's own AI disclosures with community AI artist lists (Zoundhub, loved.music, and Soul Over AI) and checks upcoming queue tracks in the background. Leave it on label-only mode to see what's in your feed, or turn on auto-skip with "Play anyway" and "Always allow" recovery plus your own allow and mark lists for songs and artists.
 
-Start a room from the tray menu and share the link, Discord button, or 8-letter code. Friends hear your playback in sync (either in the app or via the anonymous web player, where your volume doesn't affect them unless you mute). You can promote listeners so they can change tracks, pause, and seek for the room.
+### Listen together in synced rooms
 
-Discord presence starts a room automatically and notifies you (you can turn automatic rooms off in settings). You pick your own display name when hosting or joining; nothing is pulled from your Google account, and room data is discarded once closed. With Listen Along disabled, the app doesn't connect to the room server.
+Start a Listen Along room from the tray menu and share a link, an 8-letter code, or a Discord presence button. Friends hear your playback in sync inside YTMDesktop+ or through the anonymous web player with nothing to install, and your volume changes won't affect them unless you mute. You can promote listeners so they can change tracks, pause, and seek for the room. Discord presence can start a room automatically (or you can turn automatic rooms off in settings). You pick your own display name when hosting or joining, nothing is pulled from your Google account, and room data is discarded once closed. Turn Listen Along off and the app won't connect to the room server.
+
+### Synced lyrics you can click through
+
+Open the Lyrics tab for large, clean lyrics that follow along line by line as the track plays. Click any line to jump straight to that moment in the song, choose your preferred text size, and fall back to LRCLIB automatically when YouTube Music doesn't have synced timings.
+
+### Smoother audio and nonstop playback
+
+Blend overlaps the end of one track with the start of the next (from 1 to 12 seconds), with an option to crossfade manual skips too. Volume boost pushes your volume slider past 100% up to 500% with an optional peak limiter to stop clipping. You also get a built-in sleep timer right in the player bar, Keep playing when idle to dismiss "Continue watching" prompts, ratio volume, multi-channel speaker fill, continue where you left off, and an optional ad blocker (off by default).
+
+### Live themes and addons
+
+Switch between 16 bundled [themes](docs/themes.md) live without restarting, tweak colors or create your own, and import or export them as `.zip` files. The [addon system](docs/addons.md) supports live-reloading custom CSS, page scripts, and full addons. AI song labels, Synced lyrics, Blend, Volume boost, Phone playback, and Listen Along all ship as bundled addons you can toggle individually.
+
+### Built for your desktop
+
+- Discord Rich Presence with high-res album art, one-click Listen Along invites, and an option to hide presence while paused
+- Phone playback mirroring into the desktop player bar, titlebar, and Discord presence when desktop playback is idle
+- Last.fm scrobbling with Now Playing updates, a configurable scrobble threshold, offline scrobble queueing, and locally encrypted credentials
+- Media keys, global keyboard shortcuts, system tray playback controls, song change notifications, Windows taskbar progress and thumbnail buttons, page zoom (30% to 300%), and `ytmdplus://` deep links
+- Local REST and WebSocket companion server on port `9863` for external scripts and remote controls behind a one-time authorization prompt
 
 ## Install
 
@@ -47,7 +59,7 @@ Download from the [latest release](https://github.com/RealWhyKnot/YTMDesktopPlus
 
 ### Windows
 
-Run `YTMDesktopPlus-<version>.Setup.exe`. Auto-updates prompt on first launch and track whichever channel you installed (changeable in settings).
+Run `YTMDesktopPlus-<version>.Setup.exe`. Auto-updates prompt on first launch and track whichever channel you installed (changeable between Stable and Beta in settings).
 
 ### macOS
 
