@@ -19,46 +19,39 @@
   <a href=".github/SECURITY.md">Security</a>
 </p>
 
-YTMDesktop+ puts YouTube Music in its own window. It runs the normal player from music.youtube.com and you sign in with your usual account. The app adds media keys, Discord presence, Last.fm scrobbling, themes and addons, plus Listen Along rooms where friends hear what you're playing at the same point in the song.
+A desktop wrapper for YouTube Music (`music.youtube.com`) with media keys, Discord presence, Last.fm scrobbling, live themes and addons, and synced Listen Along rooms. Sign in with your normal YouTube Music account; settings and sign-in carry over automatically from an older YouTube Music Desktop App install.
 
 ![YTMDesktop+](.github/images/readme_main_app.png)
 
 ## What it adds
 
 - Media keys and global shortcuts
-- Discord presence with the song and artwork, and a Listen Along button that drops friends straight into your room
-- Last.fm scrobbling
-- Song change notifications
-- Volume above 100%, with a peak limiter and a warning colour on the boosted range
-- Ad blocking, off until you turn it on
-- What your phone is playing on the same account, shown in the player bar and on Discord while the desktop is idle
-- [Themes](docs/themes.md) that restyle the app and the music page together. Sixteen are bundled and switching doesn't need a restart
-- [Addons](docs/addons.md) for CSS, page scripts and code, managed in settings. Custom CSS and Listen Along rooms are addons too
-- A REST and WebSocket companion server on port 9863 for remote controls, with one-time authorization
-
-Settings and sign-in from an older YouTube Music Desktop App install carry over on first launch.
+- Discord Rich Presence with song artwork and a one-click Listen Along invite button
+- Last.fm scrobbling and song change notifications
+- Volume boost above 100% with a peak limiter
+- Optional ad blocking (off by default)
+- Phone playback mirroring in the player bar and Discord presence when desktop is idle
+- 16 bundled [themes](docs/themes.md) that restyle the app and player live without restarting
+- [Addons](docs/addons.md) for custom CSS, page scripts, and features (Custom CSS and Listen Along are built as addons)
+- Local REST and WebSocket companion server on port `9863` for remote control (one-time authorization)
 
 ## Listen Along rooms
 
-Start a room from the tray menu. Friends can join through the link, the Listen Along button on your Discord presence, or an 8-letter code. Listeners follow your playback. You can promote them to let them change tracks, skip, seek and pause for the room.
+Start a room from the tray menu and share the link, Discord button, or 8-letter code. Friends hear your playback in sync (either in the app or via the anonymous web player, where your volume doesn't affect them unless you mute). You can promote listeners so they can change tracks, pause, and seek for the room.
 
-The link also opens a web player with live audio, track title and artwork, which follows you from one track to the next. Web listeners are anonymous. You see how many are there, not who they are. Your volume setting doesn't affect their audio, but muting the app mutes the stream.
-
-Discord presence starts a room automatically and notifies you. You can turn automatic rooms off in settings.
-
-You choose a display name before hosting or joining. It isn't taken from your account. The room service doesn't keep names, members or rooms after they close. With Listen Along turned off, the app doesn't connect to the room service.
+Discord presence starts a room automatically and notifies you (you can turn automatic rooms off in settings). You pick your own display name when hosting or joining; nothing is pulled from your Google account, and room data is discarded once closed. With Listen Along disabled, the app doesn't connect to the room server.
 
 ## Install
 
-Get the build for your system from the [latest release](https://github.com/RealWhyKnot/YTMDesktopPlus/releases/latest). Nightly betas go on the [releases page](https://github.com/RealWhyKnot/YTMDesktopPlus/releases) whenever there are new changes.
+Download from the [latest release](https://github.com/RealWhyKnot/YTMDesktopPlus/releases/latest), or grab nightly betas from [Releases](https://github.com/RealWhyKnot/YTMDesktopPlus/releases).
 
 ### Windows
 
-Run `YTMDesktopPlus-<version>.Setup.exe`. The app can update itself on launch. It asks the first time, and you can change that later in settings. Updates follow the channel you installed unless you pick another one.
+Run `YTMDesktopPlus-<version>.Setup.exe`. Auto-updates prompt on first launch and track whichever channel you installed (changeable in settings).
 
 ### macOS
 
-Download the zip for your Mac, `darwin-arm64` for Apple silicon or `darwin-x64` for Intel, unzip it and move the app to Applications. The builds aren't notarized, so macOS will refuse to open the app the first time. Allow it under System Settings > Privacy & Security. If macOS says the app is damaged, run:
+Download `darwin-arm64` (Apple Silicon) or `darwin-x64` (Intel), unzip, and drag to Applications. Builds aren't notarized, so allow the app in **System Settings > Privacy & Security** on first launch. If macOS reports it as damaged, run:
 
 ```bash
 xattr -dr com.apple.quarantine /Applications/YTMDesktopPlus.app
@@ -66,17 +59,10 @@ xattr -dr com.apple.quarantine /Applications/YTMDesktopPlus.app
 
 ### Linux and Steam Deck
 
-For Debian or Ubuntu, use the `.deb`. For Fedora, use the `.rpm`.
-
-On Steam Deck, install the `.flatpak` through Discover or run:
-
-```bash
-flatpak install --user ./YTMDesktopPlus-x86_64.flatpak
-```
-
-Flatpak needs the Flathub remote, which SteamOS includes.
-
-The `.AppImage` runs on x86_64 and aarch64. Make it executable before running it. On Ubuntu 24.04 and Debian 13 it also needs the [AppArmor profile](packaging/apparmor/ytmdesktop-plus), which only covers an AppImage in `/opt/YTMDesktopPlus`, so put it there first:
+- Debian / Ubuntu: `.deb`
+- Fedora: `.rpm`
+- Steam Deck (Flatpak, uses Flathub): install via Discover or run `flatpak install --user ./YTMDesktopPlus-x86_64.flatpak`
+- AppImage (`x86_64` and `aarch64`): mark executable and run. On Ubuntu 24.04 / Debian 13, install the [AppArmor profile](packaging/apparmor/ytmdesktop-plus) with the AppImage placed at `/opt/YTMDesktopPlus`:
 
 ```bash
 sudo install -D -m 755 YTMDesktopPlus-<version>-<arch>.AppImage /opt/YTMDesktopPlus/YTMDesktopPlus.AppImage
@@ -86,9 +72,11 @@ sudo apparmor_parser -r /etc/apparmor.d/ytmdesktop-plus
 
 ## Troubleshooting
 
-Beta builds have debug logging turned on by default. Stable builds have it off.
+Beta builds enable debug logging by default; stable builds leave it off.
 
-## Building from source
+## Building
+
+Requires Git and Node.js 22.18+ (or 23.6+ on Node 23).
 
 ```bash
 git clone https://github.com/RealWhyKnot/YTMDesktopPlus.git
@@ -98,12 +86,10 @@ yarn install
 yarn start
 ```
 
-You need Git and Node.js 22.18 or later. If you're on Node 23, use 23.6 or later. [CONTRIBUTING.md](CONTRIBUTING.md) covers the checks a pull request has to pass and how to build the installers.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for PR checks and building installers.
 
 ## License
 
-GPL-3.0-only. See [LICENSE](LICENSE) for the full text.
+GPL-3.0-only. See [LICENSE](LICENSE).
 
-YTMDesktop+ is a fork of [ytmdesktop](https://github.com/ytmdesktop/ytmdesktop), which is also GPL-3.0. Its original history is in that repository, and the changes here began in August 2026.
-
-YTMDesktop+ is not affiliated with Google or YouTube.
+Forked from [ytmdesktop](https://github.com/ytmdesktop/ytmdesktop) (GPL-3.0) in August 2026. Not affiliated with Google or YouTube.
