@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- ci(release): drop duplicate CI checks and sync lint config
 - chore(lint): sync shared lint baseline and fix PS-8
 - ci: drop macOS builds due to GitHub runner capacity
 - fix(ci): grant release smoke jobs draft release access
