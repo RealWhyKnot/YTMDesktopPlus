@@ -6,13 +6,13 @@
 # config store matches migration ranges against the app version with semver
 # and a fourth part does not parse.
 #
-# Flow: validate the tag, then build every target and run the checks with a
-# read-only token. Only after both pass is a draft release created and the
-# installers uploaded. The Windows update feed files (RELEASES, the nupkg and
-# Setup.exe) go up last, once the installed Windows build and every Linux
-# package have been launched. Then the release notes are attached, the draft
-# is published, and the changelog section is promoted on main through the
-# signed-commit mutation.
+# Flow: validate the tag, wait for CI on the tagged commit, and build every
+# target with a read-only token. Only after both pass is a draft release
+# created and the installers uploaded. The Windows update feed files (RELEASES,
+# the nupkg and Setup.exe) go up last, once the installed Windows build and
+# every Linux package have been launched. Then the release notes are attached,
+# the draft is published, and the changelog section is promoted on main through
+# the signed-commit mutation.
 #
 # windows arm64 is excluded from the matrix: forge's squirrel maker produces
 # colliding artifact names for it (upstream electron/forge issue 1183 era);
@@ -93,26 +93,6 @@ jobs:
         with:
           sha: ${{ steps.commit.outputs.sha }}
           workflow: ci.yml
-
-  checks:
-    name: lint + typecheck + tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    needs: validate
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.validate.outputs.tag }}
-          persist-credentials: false
-      - uses: ./.github/actions/setup-node-deps
-      - name: Lint
-        run: yarn lint
-      - name: Typecheck
-        run: yarn typecheck
-      - name: Formatting
-        run: yarn prettier
-      - name: Unit tests
-        run: yarn test
 
   build:
     name: build (${{ matrix.os }}, ${{ matrix.arch }})
@@ -227,7 +207,7 @@ jobs:
     name: create draft release
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [validate, ci-gate, checks, build]
+    needs: [validate, ci-gate, build]
     permissions:
       contents: write
     steps:
@@ -535,13 +515,6 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: false
-      - uses: ./.github/actions/setup-node-deps
-      - name: Script self-tests
-        shell: pwsh
-        run: |
-          ./scripts/Test-Update-Changelog.ps1
-          ./scripts/Test-Generate-ReleaseNotes.ps1
-          ./scripts/Test-ReleaseAssets.ps1
       - name: Build grouped commit notes
         shell: pwsh
         env:
