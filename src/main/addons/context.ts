@@ -27,6 +27,7 @@ import type { MemoryStoreSchema, StoreSchema } from "~shared/store/schema";
 import { AddonCssHandle, cssHandleFromFile } from "./css";
 import { clampBadge, clampNumberSetting, correctNumberSetting, numberFieldBounds, type NumberBounds } from "./settings-values";
 import { isRecord } from "~shared/unknown";
+import { YtmViewUnavailableError } from "~shared/addons/errors";
 
 export const HOST_SCRIPT_NAMESPACE = "addon-host";
 
@@ -144,7 +145,9 @@ export function createAddonContext(manifest: AddonManifest, services: AddonHostS
   };
 
   const needsView = (what: string) =>
-    services.getYtmView() === null ? Promise.reject(new Error(`${what} can't run until the YouTube Music page loads; call it from ytmview.onLoaded`)) : null;
+    services.getYtmView() === null
+      ? Promise.reject(new YtmViewUnavailableError(`${what} can't run until the YouTube Music page loads; call it from ytmview.onLoaded`))
+      : null;
 
   const defaults = new Map<string, unknown>();
   let numberBounds = new Map<string, NumberBounds>();

@@ -30,6 +30,14 @@ export type ThemeManagerServices = {
 type LoadedTheme = {
   scan: ThemeScan;
   descriptor: ThemeDescriptor;
+  isPreviewLoaded: boolean;
+};
+
+type BaseLayerCache = {
+  appCss: string;
+  ytmTokensCss: string;
+  appTokens: ThemeTokens;
+  ytmTokens: ThemeTokens;
 };
 
 export function parseTokens(css: string): ThemeTokens {
@@ -64,22 +72,48 @@ export class ThemeManager {
     const bundled = scanThemes(this.services.bundledThemesDir, "bundled");
     const user = scanThemes(this.services.userThemesDir, "user");
     const seen = new Set<string>();
+    const baseLayer = this.loadBaseLayer();
 
     this.themes = [];
     for (const scan of [...bundled, ...user]) {
       const id = scan.manifest?.id ?? scan.folderName;
       if (seen.has(id)) {
-        this.themes.push({ scan, descriptor: this.describe(scan, "id conflicts with an installed theme") });
+        this.themes.push({ scan, descriptor: this.describe(scan, baseLayer, "id conflicts with an installed theme"), isPreviewLoaded: false });
         continue;
       }
       seen.add(id);
-      this.themes.push({ scan, descriptor: this.describe(scan) });
+      this.themes.push({ scan, descriptor: this.describe(scan, baseLayer), isPreviewLoaded: false });
     }
 
-    this.rebuild();
+    this.rebuild(baseLayer);
   }
 
-  private describe(scan: ThemeScan, conflict?: string): ThemeDescriptor {
+  private loadBaseLayer(): BaseLayerCache {
+    const appCss = this.baseFile("app.css");
+    const ytmTokensCss = this.baseFile("ytm-tokens.css");
+    return {
+      appCss,
+      ytmTokensCss,
+      appTokens: parseTokens(appCss),
+      ytmTokens: parseTokens(ytmTokensCss),
+    };
+  }
+
+  private bundleThemeFields(scan: ThemeScan, fields: readonly StyleField[]): { tokens: ThemeTokens; warnings: string[] } {
+    const tokens: ThemeTokens = {};
+    const warnings: string[] = [];
+    if (!scan.manifest) return { tokens, warnings };
+    for (const field of fields) {
+      for (const relative of scan.manifest[field] ?? []) {
+        const bundled = bundleThemeFile(scan.dir, relative);
+        warnings.push(...bundled.warnings);
+        Object.assign(tokens, parseTokens(bundled.css));
+      }
+    }
+    return { tokens, warnings };
+  }
+
+  private describe(scan: ThemeScan, baseLayer: BaseLayerCache, conflict?: string): ThemeDescriptor {
     const fallback: ThemeManifest = { id: scan.folderName, name: scan.folderName, version: "0.0.0", author: "", description: "" };
     const manifest = scan.manifest ?? fallback;
     const error = conflict ?? scan.error;
@@ -96,34 +130,35 @@ export class ThemeManager {
       }
     }
 
+    const appAndShared = this.bundleThemeFields(scan, ["styles", "appStyles"]);
+    let warnings = scan.warnings ?? [];
+    if (state === "ok") {
+      const ytm = this.bundleThemeFields(scan, ["ytmStyles"]);
+      warnings = this.warningsFromTokens(scan, baseLayer, [...appAndShared.warnings, ...ytm.warnings], { ...appAndShared.tokens, ...ytm.tokens });
+    }
+
     return {
       manifest,
       origin: scan.origin,
       active: false,
       state,
       error: message,
-      warnings: state === "ok" ? this.warningsFor(scan) : (scan.warnings ?? []),
-      previewDataUrl: this.previewFor(scan),
-      swatch: this.swatchFor(scan),
+      warnings,
+      previewDataUrl: undefined,
+      swatch: this.swatchFromTokens(baseLayer.appTokens, appAndShared.tokens),
       watching: false,
     };
   }
 
-  private warningsFor(scan: ThemeScan): string[] {
-    const warnings = [...(scan.warnings ?? [])];
+  private warningsFromTokens(scan: ThemeScan, baseLayer: BaseLayerCache, bundleWarnings: string[], ownTokens: ThemeTokens): string[] {
+    const warnings = [...(scan.warnings ?? []), ...bundleWarnings];
     if (!scan.manifest) return warnings;
 
     const tokens: ThemeTokens = {
-      ...parseTokens(this.baseFile("app.css")),
-      ...parseTokens(this.baseFile("ytm-tokens.css")),
+      ...baseLayer.appTokens,
+      ...baseLayer.ytmTokens,
+      ...ownTokens,
     };
-    for (const field of ["styles", "appStyles", "ytmStyles"] as const) {
-      for (const relative of scan.manifest[field] ?? []) {
-        const bundled = bundleThemeFile(scan.dir, relative);
-        warnings.push(...bundled.warnings);
-        Object.assign(tokens, parseTokens(bundled.css));
-      }
-    }
 
     for (const [foreground, background, minimum] of CONTRAST_PAIRS) {
       const front = resolveToken(tokens, foreground);
@@ -137,18 +172,7 @@ export class ThemeManager {
     return [...new Set(warnings)];
   }
 
-  private swatchFor(scan: ThemeScan): string[] {
-    const base = parseTokens(this.baseFile("app.css"));
-    const own: ThemeTokens = {};
-    for (const field of ["styles", "appStyles"] as const) {
-      for (const relative of scan.manifest?.[field] ?? []) {
-        try {
-          Object.assign(own, parseTokens(fs.readFileSync(path.resolve(scan.dir, relative), "utf8")));
-        } catch {
-          continue;
-        }
-      }
-    }
+  private swatchFromTokens(base: ThemeTokens, own: ThemeTokens): string[] {
     const pick = (token: string) => own[token] ?? base[token] ?? "transparent";
     return [pick("--bg"), pick("--bg-control"), pick("--accent")];
   }
@@ -180,7 +204,7 @@ export class ThemeManager {
     return { css: parts.join("\n"), warnings };
   }
 
-  private rebuild(): void {
+  private rebuild(baseLayer?: BaseLayerCache): void {
     const activeId = this.services.getActiveId();
     const active = this.themes.find((theme) => theme.descriptor.manifest.id === activeId && theme.descriptor.state === "ok") ?? null;
 
@@ -189,22 +213,26 @@ export class ThemeManager {
       theme.descriptor.watching = false;
     }
 
+    const base = baseLayer ?? this.loadBaseLayer();
     const shared = this.collect(active, ["styles"]);
     const app = this.collect(active, ["appStyles"]);
     const ytm = this.collect(active, ["ytmStyles"]);
 
     if (active) {
-      active.descriptor.warnings = this.warningsFor(active.scan);
+      const ownTokens: ThemeTokens = {
+        ...parseTokens(shared.css),
+        ...parseTokens(app.css),
+        ...parseTokens(ytm.css),
+      };
+      active.descriptor.warnings = this.warningsFromTokens(active.scan, base, [...shared.warnings, ...app.warnings, ...ytm.warnings], ownTokens);
       active.descriptor.watching = active.descriptor.origin === "user" || this.services.watchBundled === true;
     }
 
-    const baseTokens = this.baseFile("app.css");
-    const ytmTokens = this.baseFile("ytm-tokens.css");
     const ytmPaint = active ? this.baseFile("ytm.user.css") : "";
     this.css = {
-      app: [baseTokens, shared.css, app.css].filter(Boolean).join("\n"),
-      ytm: [baseTokens, ytmTokens, ytmPaint, shared.css, ytm.css].filter(Boolean).join("\n"),
-      addonWindow: [baseTokens, this.baseFile("addon-ui.css"), shared.css, app.css].filter(Boolean).join("\n"),
+      app: [base.appCss, shared.css, app.css].filter(Boolean).join("\n"),
+      ytm: [base.appCss, base.ytmTokensCss, ytmPaint, shared.css, ytm.css].filter(Boolean).join("\n"),
+      addonWindow: [base.appCss, this.baseFile("addon-ui.css"), shared.css, app.css].filter(Boolean).join("\n"),
     };
     this.tokens = parseTokens(this.css.app);
 
@@ -265,8 +293,18 @@ export class ThemeManager {
     return this.css;
   }
 
+  public count(): number {
+    return this.themes.length;
+  }
+
   public descriptors(): ThemeDescriptor[] {
-    return this.themes.map((theme) => theme.descriptor);
+    return this.themes.map((theme) => {
+      if (!theme.isPreviewLoaded) {
+        theme.isPreviewLoaded = true;
+        theme.descriptor.previewDataUrl = this.previewFor(theme.scan);
+      }
+      return theme.descriptor;
+    });
   }
 
   public activeTheme(): ActiveTheme {

@@ -6,6 +6,7 @@ import { isRecord } from "../src/shared/unknown";
 import { lyricsAddon, LRCLIB_URL, counterpartIds, durationFromText, lyricsCss } from "../src/addons/bundled/lyrics";
 import { fakeAddonContext, makePlayerState, makeVideoDetails } from "./helpers/fake-addon-context";
 import { RepeatMode, type PlayerQueue, type PlayerQueueItem, type VideoDetails } from "../src/shared/addons/sdk";
+import { YtmViewUnavailableError } from "../src/shared/addons/errors";
 import { partialPlayerState } from "./helpers/partial-player-state";
 
 const VERSE = ["I walked along the river", "the water running cold", "you said the night was ours", "and never let it go", "we sang until the morning"];
@@ -220,6 +221,44 @@ describe("lyrics bundled addon", () => {
     instance.destroy();
     expect(bag.captured.cssRemoved).toBe(1);
     expect(bag.captured.invocations.at(-1)).toEqual({ name: "render", arg: { disable: true } });
+  });
+
+  it("waits for ytmview.onLoaded before invoking page scripts on activate", async () => {
+    stubLrclib([]);
+    const bag = harness({ ytm: { vid: { lines: TIMED, source: "Source: Musixmatch" } } });
+    bag.ctx.player.getState = vi.fn(() => makePlayerState({ videoDetails: makeVideoDetails() }));
+
+    lyricsAddon.activate(bag.ctx);
+    expect(bag.captured.invocations).toEqual([]);
+
+    bag.fireLoaded();
+    await bag.waitForInvocation("render", (arg) => isRender(arg) && arg.videoId === "vid" && !arg.pending);
+    expect(renders(bag).at(-1)).toMatchObject({ videoId: "vid", timed: true });
+  });
+
+  it("logs debug instead of warn when destroy runs after YouTube Music unloads, but warns on unexpected errors", async () => {
+    for (const message of ["ytmview.invokeScript can't run until the YouTube Music page loads; call it from ytmview.onLoaded", "YTM view unavailable"]) {
+      const unloaded = fakeAddonContext({
+        manifest: lyricsAddon.manifest,
+        invokeScript: () => Promise.reject(new YtmViewUnavailableError(message)),
+      });
+      const unloadedInstance = lyricsAddon.activate(unloaded.ctx);
+      unloadedInstance.destroy();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(unloaded.ctx.log.warn).not.toHaveBeenCalled();
+      expect(unloaded.ctx.log.debug).toHaveBeenCalledWith("Skipped clearing synced lyrics because YouTube Music is unloaded");
+    }
+
+    const broken = fakeAddonContext({
+      manifest: lyricsAddon.manifest,
+      invokeScript: () => Promise.reject(new Error("ipc channel crashed")),
+    });
+    const brokenInstance = lyricsAddon.activate(broken.ctx);
+    brokenInstance.destroy();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(broken.ctx.log.warn).toHaveBeenCalledWith("Synced lyrics could not reach the page", expect.any(Error));
   });
 });
 

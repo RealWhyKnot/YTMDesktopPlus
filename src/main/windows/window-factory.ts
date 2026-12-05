@@ -56,6 +56,11 @@ export function createAppWindow(options: AppWindowOptions): BrowserWindow {
         webPreferences: {
           sandbox: true,
           contextIsolation: true,
+          spellcheck: false,
+          enableWebSQL: false,
+          webgl: false,
+          navigateOnDragDrop: false,
+          plugins: false,
           ...webPreferences,
         },
         ...rest,

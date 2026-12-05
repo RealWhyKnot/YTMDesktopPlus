@@ -211,7 +211,7 @@ export class ListenAlong implements Integration {
       return;
     }
 
-    this.socket = connectRealtime(host, port, token, {
+    const socket = await connectRealtime(host, port, token, {
       onState: (state) => {
         if (current()) this.onRemoteState(state);
       },
@@ -227,7 +227,13 @@ export class ListenAlong implements Integration {
         this.setStatus("failed", "The host revoked access. Pair again.");
       },
     });
+    if (!current()) {
+      socket.removeAllListeners();
+      socket.disconnect();
+      return;
+    }
 
+    this.socket = socket;
     this.socket.on("connect", () => {
       if (!current()) return;
       this.connectionAttempts = 0;

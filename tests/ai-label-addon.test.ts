@@ -68,7 +68,7 @@ function harness(options: Options = {}) {
   const player: { index: number | null; adPlaying: boolean; queue: PlayerQueue | null } = {
     index: startIndex,
     adPlaying: false,
-    queue: queueOf(songs, startIndex ?? 0),
+    queue: startIndex === null ? null : queueOf(songs, startIndex),
   };
   bag.ctx.player.getState = vi.fn(() => {
     const song = player.index === null ? undefined : songs[player.index];
@@ -98,6 +98,7 @@ function harness(options: Options = {}) {
     requireValue(bag.captured.settingsListeners[key])(value);
   };
   const instance = aiLabelAddon.activate(bag.ctx);
+  bag.fireLoaded();
   return { ...bag, player, songs, instance, play, checks, chipCalls, lastChips, answer, changeSetting, held };
 }
 

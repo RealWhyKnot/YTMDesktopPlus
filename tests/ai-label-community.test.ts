@@ -246,6 +246,7 @@ describe("AI label addon community integration", () => {
       requireValue(bag.captured.settingsListeners[key])(value);
     };
     const instance = aiLabelAddon.activate(bag.ctx);
+    bag.fireLoaded();
     return { ...bag, play, lastChips, answer, changeSetting, loaded, instance };
   }
 

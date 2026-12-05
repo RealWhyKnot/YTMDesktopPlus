@@ -29,7 +29,7 @@ export function installMainWorldHooks() {
             }
           }
         } catch (error) {
-          console.warn("main-world: operation failed", error);
+          console.debug("main-world: store probe skipped", error);
         }
       };
       Object.defineProperty(window, "PolymerFakeBaseClassWithoutHtml", {

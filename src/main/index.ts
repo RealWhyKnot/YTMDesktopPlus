@@ -76,6 +76,7 @@ import { canSelfUpdate, canShowUpdateNotice, type UpdateClient } from "./startup
 import "./startup/addons-and-updates";
 import { initializeProtocol } from "./startup/protocol";
 import { installLifecycle } from "./startup/lifecycle";
+import { configureElectronStartup } from "./startup/electron-tuning";
 import { createIntegrationRegistrations } from "./startup/integrations";
 
 function createMainContext() {
@@ -507,26 +508,22 @@ let isAppliedStartOnBoot: boolean | undefined;
 watchSettings(mainContext);
 log.info("Created electron store");
 
-if (store.get("general").disableHardwareAcceleration) {
-  app.disableHardwareAcceleration();
-}
-
-if (store.get("playback").enableSpeakerFill) {
-  app.commandLine.appendSwitch("try-supported-channel-layouts");
-}
+configureElectronStartup(app, {
+  disableHardwareAcceleration: store.get("general").disableHardwareAcceleration,
+  enableSpeakerFill: store.get("playback").enableSpeakerFill,
+});
 
 function saveState() {
   stallTasks.timeSync("saveState", () => {
-    store.set("state", { ...store.get("state"), lastUrl, lastVideoId, lastPlaylistId });
+    const current = store.get("state");
+    if (current.lastUrl === lastUrl && current.lastVideoId === lastVideoId && current.lastPlaylistId === lastPlaylistId) {
+      return;
+    }
+    store.set("state", { ...current, lastUrl, lastVideoId, lastPlaylistId });
   });
 }
 
-stateSaverInterval = setInterval(
-  () => {
-    saveState();
-  },
-  5 * 60 * 1000
-);
+stateSaverInterval = setInterval(saveState, 5 * 60 * 1000);
 
 const sendRemoteCommand = (command: string) => {
   if (ytmView) {

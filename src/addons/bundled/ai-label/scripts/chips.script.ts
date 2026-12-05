@@ -65,13 +65,15 @@ function isState(value: unknown): value is State {
 function isElementHidden(element: Element, cache: WeakMap<Element, boolean>): boolean {
   const wasHidden = cache.get(element);
   if (wasHidden !== undefined) return wasHidden;
-  let isHidden = element.hasAttribute("hidden");
-  if (!isHidden && typeof window.getComputedStyle === "function") {
-    isHidden = window.getComputedStyle(element).display === "none";
+  if (element.hasAttribute("hidden") || (element instanceof HTMLElement && (element.hidden || element.style.display === "none"))) {
+    cache.set(element, true);
+    return true;
   }
-  if (!isHidden && element.parentElement) {
-    isHidden = isElementHidden(element.parentElement, cache);
+  if (element.parentElement && isElementHidden(element.parentElement, cache)) {
+    cache.set(element, true);
+    return true;
   }
+  const isHidden = typeof window.getComputedStyle === "function" && window.getComputedStyle(element).display === "none";
   cache.set(element, isHidden);
   return isHidden;
 }
@@ -110,13 +112,20 @@ function firstNonChipChild(parent: Element): ChildNode | null {
 
 function setChipContent(chip: HTMLElement, source: AiSource, videoId: string | null, aiKey: string | null) {
   if (chip.className !== CHIP) chip.className = CHIP;
-  if (aiKey !== null) chip.dataset.aiKey = aiKey;
-  else delete chip.dataset.aiKey;
-  if (videoId) chip.dataset.videoId = videoId;
-  else delete chip.dataset.videoId;
-  chip.dataset.source = source;
-  chip.title = TOOLTIPS[source];
-  chip.setAttribute("aria-label", TOOLTIPS[source]);
+  if (aiKey !== null) {
+    if (chip.dataset.aiKey !== aiKey) chip.dataset.aiKey = aiKey;
+  } else if (chip.dataset.aiKey !== undefined) {
+    delete chip.dataset.aiKey;
+  }
+  if (videoId) {
+    if (chip.dataset.videoId !== videoId) chip.dataset.videoId = videoId;
+  } else if (chip.dataset.videoId !== undefined) {
+    delete chip.dataset.videoId;
+  }
+  if (chip.dataset.source !== source) chip.dataset.source = source;
+  const tooltip = TOOLTIPS[source];
+  if (chip.title !== tooltip) chip.title = tooltip;
+  if (chip.getAttribute("aria-label") !== tooltip) chip.setAttribute("aria-label", tooltip);
   if (chip.textContent !== "AI") chip.textContent = "AI";
 }
 
@@ -178,6 +187,7 @@ function hasMeasuredBox(element: Element): boolean {
 function selectActiveHeader(headers: Element[], visibilityCache: WeakMap<Element, boolean>): Element | null {
   const visibleHeaders = headers.filter((header) => isVisible(header, visibilityCache));
   if (visibleHeaders.length === 0) return null;
+  if (visibleHeaders.length === 1) return visibleHeaders[0] ?? null;
   const measured = visibleHeaders.filter(hasMeasuredBox);
   return measured[0] ?? visibleHeaders[0] ?? null;
 }
@@ -361,7 +371,7 @@ function render(state: State) {
       planTwoRowCard(plan, state, card, pageContext);
     }
     for (const chip of container.querySelectorAll(`.${CHIP}`)) {
-      if (!isPlayerOwnedChip(chip) && !isVisible(chip, plan.visibilityCache)) plan.removals.add(chip);
+      if (!plan.removals.has(chip) && !isPlayerOwnedChip(chip) && !isVisible(chip, plan.visibilityCache)) plan.removals.add(chip);
     }
   }
 

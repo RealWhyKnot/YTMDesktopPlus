@@ -318,4 +318,47 @@ describe("ThemeManager", () => {
     expect(descriptor?.swatch[2]).toBe("#c0392b");
     manager.dispose();
   });
+
+  it("reads base stylesheets once per refresh across multiple themes", () => {
+    const { manager, bundledThemesDir, userThemesDir } = build();
+    writeTheme(bundledThemesDir, "one");
+    writeTheme(bundledThemesDir, "two");
+    writeTheme(userThemesDir, "three", {}, ":root{--bg:#ffffff;--text:#cccccc;--accent:#c0392b}");
+
+    const readSpy = vi.spyOn(fs, "readFileSync");
+    manager.refresh();
+
+    const reads = readSpy.mock.calls.map(([filePath]) => String(filePath));
+    expect(reads.filter((filePath) => filePath.endsWith(path.join("_base", "app.css")))).toHaveLength(1);
+    expect(reads.filter((filePath) => filePath.endsWith(path.join("_base", "ytm-tokens.css")))).toHaveLength(1);
+    expect(
+      manager
+        .descriptors()
+        .find((entry) => entry.manifest.id === "three")
+        ?.warnings.join(" ")
+    ).toContain("low contrast: --text on --bg");
+    manager.dispose();
+  });
+
+  it("defers reading theme preview images until descriptors() is requested", () => {
+    const { manager, bundledThemesDir } = build();
+    writeTheme(bundledThemesDir, "pictured", { preview: "preview.png" });
+    const previewPath = path.join(bundledThemesDir, "pictured", "preview.png");
+    fs.writeFileSync(previewPath, Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+
+    const readSpy = vi.spyOn(fs, "readFileSync");
+    manager.refresh();
+
+    const readsDuringRefresh = readSpy.mock.calls.map(([filePath]) => String(filePath));
+    expect(readsDuringRefresh.some((filePath) => filePath.endsWith("preview.png"))).toBe(false);
+
+    const first = manager.descriptors().find((entry) => entry.manifest.id === "pictured");
+    expect(first?.previewDataUrl).toMatch(/^data:image\/png;base64,/);
+    expect(readSpy.mock.calls.filter(([filePath]) => String(filePath).endsWith("preview.png"))).toHaveLength(1);
+
+    const second = manager.descriptors().find((entry) => entry.manifest.id === "pictured");
+    expect(second?.previewDataUrl).toBe(first?.previewDataUrl);
+    expect(readSpy.mock.calls.filter(([filePath]) => String(filePath).endsWith("preview.png"))).toHaveLength(1);
+    manager.dispose();
+  });
 });

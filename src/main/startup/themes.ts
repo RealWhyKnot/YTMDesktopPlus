@@ -77,7 +77,9 @@ export async function initializeThemes(
     setActiveId: (id) => context.store.set("themes", { active: id }),
     onChanged: (css) => {
       broadcastTheme(css);
-      context.memoryStore.set("themesRuntime", context.requireThemeManager().descriptors());
+      if (context.settingsWindow !== null) {
+        context.memoryStore.set("themesRuntime", context.requireThemeManager().descriptors());
+      }
     },
     log,
     watchBundled: !app.isPackaged,
@@ -85,7 +87,7 @@ export async function initializeThemes(
 
   setTitleBarOverlayProvider(() => context.requireThemeManager().titleBarOverlay());
   context.themeManager.refresh();
-  log.info(`Themes loaded (${context.themeManager.descriptors().length} available, active: ${context.themeManager.activeTheme().id ?? "none"})`);
+  log.info(`Themes loaded (${context.themeManager.count()} available, active: ${context.themeManager.activeTheme().id ?? "none"})`);
 
   registerThemeIpc(ipcMain, {
     descriptors: () => context.requireThemeManager().descriptors(),

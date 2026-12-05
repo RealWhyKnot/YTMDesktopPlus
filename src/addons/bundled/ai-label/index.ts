@@ -1,6 +1,7 @@
 import path from "node:path";
 import type { BundledAddonDefinition } from "../../../main/addons/managed-addon";
 import { RepeatMode, type AddonSettingsSection, type PlayerQueue, type Unsubscribe, type VideoDetails } from "../../../shared/addons/sdk";
+import { YtmViewUnavailableError } from "~shared/addons/errors";
 import { createLabelCache } from "./cache";
 import { createChecker } from "./checker";
 import { createCommunityList, type CommunityChangeEvent } from "./community";
@@ -110,6 +111,7 @@ const aiLabelAddon = {
     const actions = new Map<string, Unsubscribe>();
     const listLimit = { marked: LIST_PAGE, allowed: LIST_PAGE };
     let isActive = true;
+    let isViewLoaded = false;
     let lastSkipped: Track | null = null;
     let queueTimer: ReturnType<typeof setTimeout> | null = null;
     let heldSkip: { track: Track; source: AiSource; at: number } | null = null;
@@ -154,6 +156,7 @@ const aiLabelAddon = {
     };
 
     const pushChips = (entries: [string, AiSource][], isOn: boolean, current: Rules) => {
+      if (!isViewLoaded) return;
       const entriesKey = JSON.stringify(entries);
       const isArtistRuleOn = isArtistRuleEnabled();
       const isCommunityOn = isCommunityListOn();
@@ -243,7 +246,7 @@ const aiLabelAddon = {
     });
 
     const prefetch = () => {
-      if (!isActive) return;
+      if (!isActive || !isViewLoaded) return;
       if (mode() === "off") {
         checker.want([]);
         return;
@@ -406,6 +409,7 @@ const aiLabelAddon = {
         ctx.settings.onDidChange(key, onSettingChanged)
       ),
       ctx.ytmview.onLoaded(() => {
+        isViewLoaded = true;
         shownChips = "";
         shownDirectory = "";
         refresh();
@@ -479,7 +483,10 @@ const aiLabelAddon = {
         checker.dispose();
         ctx.titlebar.setBadge(null);
         void css.remove().catch((error: unknown) => ctx.log.warn("Removing AI chip styles failed", error));
-        void ctx.ytmview.invokeScript("chips", { disable: true }).catch((error: unknown) => ctx.log.warn("Removing AI chips failed", error));
+        void ctx.ytmview.invokeScript("chips", { disable: true }).catch((error: unknown) => {
+          if (error instanceof YtmViewUnavailableError) ctx.log.debug("Skipped removing AI chips because YouTube Music is unloaded");
+          else ctx.log.warn("Removing AI chips failed", error);
+        });
         await store.flush();
       },
     };

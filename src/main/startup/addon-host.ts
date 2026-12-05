@@ -15,6 +15,7 @@ import { createAppWindow, loadWindowEntry } from "../windows/window-factory";
 
 import type { MainContext } from "../index";
 import { isRecord } from "~shared/unknown";
+import { YtmViewUnavailableError } from "~shared/addons/errors";
 
 export function createAddonHost(context: MainContext): AddonManager {
   return new AddonManager({
@@ -39,7 +40,7 @@ export function createAddonHost(context: MainContext): AddonManager {
       new Promise((resolve, reject) => {
         const view = context.ytmView;
         if (!view?.webContents || view.webContents.isDestroyed()) {
-          reject(new Error("YTM view unavailable"));
+          reject(new YtmViewUnavailableError("YTM view unavailable"));
           return;
         }
         const requestId = randomUUID();

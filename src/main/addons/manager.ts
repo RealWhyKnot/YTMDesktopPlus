@@ -17,6 +17,7 @@ type PersistedAddonState = StoreSchema["addons"]["states"][string];
 
 export class AddonManager {
   private addons: ManagedAddon[] = [];
+  private isBootStarted = false;
   private isBooted = false;
   private isShutdownStarted = false;
   private titlebarBadges = new Map<string, AddonTitlebarBadge>();
@@ -30,7 +31,7 @@ export class AddonManager {
   }
 
   public registerBundled(definitions: BundledAddonDefinition[]) {
-    if (this.isBooted) throw new Error("Addons must be registered before boot");
+    if (this.isBootStarted) throw new Error("Addons must be registered before boot");
     for (const definition of definitions) {
       if (this.addons.some((addon) => addon.definition.manifest.id === definition.manifest.id)) {
         throw new Error(`Duplicate addon id: ${definition.manifest.id}`);
@@ -54,7 +55,7 @@ export class AddonManager {
   }
 
   public registerExternal(scans: ExternalAddonScan[]) {
-    if (this.isBooted) throw new Error("Addons must be registered before boot");
+    if (this.isBootStarted) throw new Error("Addons must be registered before boot");
     for (const scan of scans) {
       for (const warning of scan.warnings ?? []) {
         log.warn(`Addon manifest warning (${scan.folderName}): ${warning}`);
@@ -138,14 +139,15 @@ export class AddonManager {
   }
 
   public async boot() {
-    this.isBooted = true;
+    this.isBootStarted = true;
 
     this.services.registerYtmScript(HOST_SCRIPT_NAMESPACE, "innertubeRequest", innertubeRequestScript);
     this.pruneUninstalled();
     for (const addon of this.addons) {
       await this.activateOne(addon);
-      this.publishRuntime();
     }
+    this.isBooted = true;
+    this.publishRuntime();
   }
 
   private async activateOne(addon: ManagedAddon) {

@@ -4,6 +4,7 @@ import type { BundledAddonDefinition } from "../../../main/addons/managed-addon"
 import type { PlayerQueue, VideoDetails } from "../../../shared/addons/sdk";
 import { cleanArtist, cleanTitle, fromYtmTimed, pickLrclib, type Lyrics, DURATION_TOLERANCE_SECONDS } from "./lyrics-data";
 import { isRecord } from "~shared/unknown";
+import { YtmViewUnavailableError } from "~shared/addons/errors";
 
 import fetchScript from "./scripts/fetch.script?raw";
 import lyricsScript from "./scripts/lyrics.script?raw";
@@ -101,7 +102,11 @@ const lyricsAddon = {
       try {
         await ctx.ytmview.invokeScript("render", payload);
       } catch (error) {
-        ctx.log.warn("Synced lyrics could not reach the page", error);
+        if ("disable" in payload && error instanceof YtmViewUnavailableError) {
+          ctx.log.debug("Skipped clearing synced lyrics because YouTube Music is unloaded");
+        } else {
+          ctx.log.warn("Synced lyrics could not reach the page", error);
+        }
       }
     };
 
@@ -197,7 +202,6 @@ const lyricsAddon = {
       cache.clear();
       void show(ctx.player.getState().videoDetails).catch((error: unknown) => console.warn("activate failed", error));
     });
-    void show(ctx.player.getState().videoDetails).catch((error: unknown) => console.warn("activate failed", error));
 
     return {
       destroy() {

@@ -15,6 +15,11 @@ function directoryExists(dirPath: string): boolean {
   }
 }
 
+function isExpectedProbeError(error: unknown): boolean {
+  const code = error instanceof Error && "code" in error ? error.code : isRecord(error) ? error.code : undefined;
+  return code === "ENOENT" || code === "ECONNREFUSED";
+}
+
 const IPC_ID_COUNT = 10;
 
 export function getIPCPaths(): string[] {
@@ -66,8 +71,12 @@ export class DiscordClient extends EventEmitter {
                 log.debug("dipc: failed to connect to discord at", ipcPath);
                 ipcReject(new Error("Discord IPC connection closed"));
               });
-              this.ipcClient.once("error", (error) => {
-                log.error("dipc: socket error connecting to discord", error);
+              this.ipcClient.once("error", (error: unknown) => {
+                if (isExpectedProbeError(error)) {
+                  log.debug("dipc: discord ipc unavailable at", ipcPath, error);
+                } else {
+                  log.error("dipc: socket error connecting to discord", error);
+                }
               });
               this.ipcClient.once("connect", () => {
                 log.debug("dipc: connected to discord at", ipcPath);

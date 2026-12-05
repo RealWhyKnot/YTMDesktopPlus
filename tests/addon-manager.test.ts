@@ -228,6 +228,35 @@ describe("AddonManager", () => {
     await manager.shutdown();
     expect(destroy).toHaveBeenCalledOnce();
   });
+
+  it("publishes addonsRuntime once after the boot loop finishes", async () => {
+    const { services, memory } = fakeServices();
+    const setSpy = vi.spyOn(memory, "set");
+    const manager = new AddonManager(services);
+    manager.registerBundled([
+      {
+        manifest: manifest({ id: "first-addon", defaultEnabled: true }),
+        activate: (ctx) => {
+          ctx.settings.registerSettingsUI([{ fields: [{ key: "flag", type: "toggle", label: "Flag" }] }]);
+        },
+      },
+      {
+        manifest: manifest({ id: "second-addon", defaultEnabled: true }),
+        activate: (ctx) => {
+          ctx.settings.registerSettingsUI([{ fields: [{ key: "other", type: "toggle", label: "Other" }] }]);
+        },
+      },
+      { manifest: manifest({ id: "third-addon" }), activate: () => undefined },
+    ]);
+    await manager.boot();
+
+    const runtimeSets = setSpy.mock.calls.filter(([key]) => key === "addonsRuntime");
+    expect(runtimeSets).toHaveLength(1);
+    const runtime = readMemory(memory, "addonsRuntime");
+    expect(runtime).toHaveLength(3);
+    expect(requireValue(runtime.find((d) => d.manifest.id === "first-addon")).settingsSections).toHaveLength(1);
+    expect(requireValue(runtime.find((d) => d.manifest.id === "second-addon")).settingsSections).toHaveLength(1);
+  });
 });
 
 describe("dev reload", () => {

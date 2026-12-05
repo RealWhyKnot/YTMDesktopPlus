@@ -14,6 +14,7 @@ export function runScript(payload: unknown) {
     timer: ReturnType<typeof setInterval> | 0;
     holdUntil: number;
     tab: Element | null;
+    video: HTMLVideoElement | null;
     layout: string;
     snapNext: boolean;
     apply?: (next: unknown) => unknown;
@@ -76,6 +77,7 @@ export function runScript(payload: unknown) {
     timer: 0,
     holdUntil: 0,
     tab: null,
+    video: null,
     layout: "",
     snapNext: true,
   };
@@ -117,6 +119,39 @@ export function runScript(payload: unknown) {
 
   const holdOnScrollbar = (event: Event) => {
     if (event.target === event.currentTarget) hold();
+  };
+
+  const kick = () => {
+    if (!state.frame && state.tab && state.root?.isConnected && state.data?.timed && state.tab.getClientRects().length > 0) {
+      state.frame = requestAnimationFrame(tick);
+    }
+  };
+
+  const detachVideo = () => {
+    if (!state.video) return;
+    state.video.removeEventListener("play", kick);
+    state.video.removeEventListener("seeked", kick);
+    state.video = null;
+  };
+
+  const bindVideo = (video: HTMLVideoElement | null) => {
+    if (video === state.video) return;
+    detachVideo();
+    state.video = video;
+    if (video) {
+      video.addEventListener("play", kick);
+      video.addEventListener("seeked", kick);
+    }
+  };
+
+  const detachTab = () => {
+    if (!state.tab) return;
+    state.tab.classList.remove("ytmd-lyrics-on");
+    state.tab.removeEventListener("wheel", hold);
+    state.tab.removeEventListener("touchmove", hold);
+    state.tab.removeEventListener("keydown", hold);
+    state.tab.removeEventListener("pointerdown", holdOnScrollbar);
+    state.tab = null;
   };
 
   const build = () => {
@@ -227,6 +262,7 @@ export function runScript(payload: unknown) {
     if (!tab || !state.root || !state.root.isConnected || !state.data || !state.data.timed || tab.getClientRects().length === 0) return;
 
     const video = document.querySelector("video");
+    bindVideo(video);
     const time = video && !adPlaying() ? video.currentTime * 1000 + leadMs : -1;
     const spot = time < 0 ? { passed: -1, active: -1 } : locate(time);
 
@@ -269,13 +305,15 @@ export function runScript(payload: unknown) {
       }
     }
 
-    state.frame = requestAnimationFrame(tick);
+    if ((video !== null && !video.paused) || state.snapNext || state.holdUntil > 0) {
+      state.frame = requestAnimationFrame(tick);
+    }
   };
 
   const sync = () => {
     const tab = document.querySelector(TAB);
     if (tab !== state.tab) {
-      if (state.tab) state.tab.classList.remove("ytmd-lyrics-on");
+      detachTab();
       state.tab = tab;
       state.snapNext = true;
       if (tab) {
@@ -302,21 +340,29 @@ export function runScript(payload: unknown) {
     }
     tab.classList.add("ytmd-lyrics-on");
     const isVisible = tab.getClientRects().length > 0;
-    if (!isVisible) state.snapNext = true;
+    if (!isVisible) {
+      state.snapNext = true;
+      return;
+    }
     const layout = `${tab.clientHeight}x${state.root.clientWidth}x${getComputedStyle(state.root).fontSize}`;
     if (layout !== state.layout) {
       state.layout = layout;
       state.snapNext = true;
+      state.root.style.setProperty("--ytmd-lyrics-tail", `${Math.round(tab.clientHeight * (1 - ANCHOR))}px`);
     }
-    state.root.style.setProperty("--ytmd-lyrics-tail", `${Math.round(tab.clientHeight * (1 - ANCHOR))}px`);
-    if (isVisible && data.timed && !state.frame) state.frame = requestAnimationFrame(tick);
+    const video = document.querySelector("video");
+    bindVideo(video);
+    if (data.timed && !state.frame && ((video !== null && !video.paused) || state.snapNext || state.holdUntil > 0)) {
+      state.frame = requestAnimationFrame(tick);
+    }
   };
 
   state.apply = (next: unknown) => {
     if (isRecord(next) && next.disable) {
       clearInterval(state.timer);
       if (state.frame) cancelAnimationFrame(state.frame);
-      if (state.tab) state.tab.classList.remove("ytmd-lyrics-on");
+      detachVideo();
+      detachTab();
       if (state.root) state.root.remove();
       delete pageWindow.__ytmdLyrics;
       return true;

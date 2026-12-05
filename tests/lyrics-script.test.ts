@@ -12,7 +12,9 @@ let page: Window;
 let frames: (() => void)[];
 let videoId: string;
 let seekTo: ReturnType<typeof vi.fn>;
-let video: { currentTime: number };
+let video: HTMLElement;
+let videoTime: number;
+let isVideoPaused: boolean;
 let tab: HTMLElement;
 let scrollTo: ReturnType<typeof vi.fn<HTMLElement["scrollTo"]>>;
 
@@ -43,7 +45,7 @@ function run(payload: unknown) {
 }
 
 function frame(atMs: number) {
-  video.currentTime = atMs / 1000;
+  videoTime = atMs / 1000;
   const pending = frames;
   frames = [];
   for (const callback of pending) callback();
@@ -66,8 +68,22 @@ beforeEach(() => {
   page.document.body.innerHTML = `<ytmusic-app-layout><ytmusic-player-bar></ytmusic-player-bar></ytmusic-app-layout><ytmusic-player-page><ytmusic-tab-renderer page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"><ytmusic-section-list-renderer>native</ytmusic-section-list-renderer></ytmusic-tab-renderer></ytmusic-player-page><video></video>`;
   const bar = htmlElement(page.document.querySelector("ytmusic-player-bar"));
   Object.assign(bar, { playerApi: { getVideoData: () => ({ video_id: videoId }), seekTo } });
-  video = requireValue(page.document.querySelector("video"));
-  Object.defineProperty(video, "currentTime", { value: 0, writable: true });
+  video = htmlElement(page.document.querySelector("video"));
+  videoTime = 0;
+  isVideoPaused = false;
+  Object.defineProperties(video, {
+    currentTime: {
+      get: () => videoTime,
+      set: (value: number) => {
+        videoTime = value;
+      },
+      configurable: true,
+    },
+    paused: {
+      get: () => isVideoPaused,
+      configurable: true,
+    },
+  });
   tab = htmlElement(page.document.querySelector(TAB));
   scrollTo = vi.fn();
   tab.scrollTo = scrollTo;
@@ -213,5 +229,68 @@ describe("lyrics page script", () => {
     expect(Reflect.get(page, "__ytmdLyrics")).toBeUndefined();
     run({ videoId: "vid", lines: TIMED, timed: true });
     expect(tab.classList.contains("ytmd-lyrics-on")).toBe(true);
+  });
+
+  it("stops scheduling animation frames while paused and resumes on play or seeked", () => {
+    isVideoPaused = true;
+    run({ videoId: "vid", lines: TIMED, timed: true });
+    expect(frames).toHaveLength(1);
+
+    frame(1000);
+    expect(active()).toBe(0);
+    expect(frames).toHaveLength(0);
+
+    vi.advanceTimersByTime(800);
+    expect(frames).toHaveLength(0);
+
+    videoTime = 5.5;
+    video.dispatchEvent(new page.Event("seeked"));
+    expect(frames).toHaveLength(1);
+    frame(5500);
+    expect(active()).toBe(2);
+    expect(frames).toHaveLength(0);
+
+    isVideoPaused = false;
+    video.dispatchEvent(new page.Event("play"));
+    expect(frames).toHaveLength(1);
+    frame(8000);
+    expect(active()).toBe(3);
+    expect(frames).toHaveLength(1);
+  });
+
+  it("skips style queries while the lyrics tab is hidden", () => {
+    const styleSpy = vi.spyOn(page, "getComputedStyle");
+    vi.stubGlobal("getComputedStyle", styleSpy);
+    Object.defineProperty(tab, "getClientRects", { value: () => [], configurable: true });
+
+    run({ videoId: "vid", lines: TIMED, timed: true });
+    expect(styleSpy).not.toHaveBeenCalled();
+    expect(frames).toHaveLength(0);
+  });
+
+  it("detaches video listeners on disable", () => {
+    const addSpy = vi.spyOn(video, "addEventListener");
+    const removeSpy = vi.spyOn(video, "removeEventListener");
+
+    isVideoPaused = true;
+    run({ videoId: "vid", lines: TIMED, timed: true });
+    expect(frames).toHaveLength(1);
+
+    frame(1000);
+    expect(frames).toHaveLength(0);
+
+    const playListener = addSpy.mock.calls.find(([event]) => event === "play")?.[1];
+    const seekedListener = addSpy.mock.calls.find(([event]) => event === "seeked")?.[1];
+    expect(playListener).toBeTypeOf("function");
+    expect(seekedListener).toBeTypeOf("function");
+
+    video.dispatchEvent(new page.Event("seeked"));
+    expect(frames).toHaveLength(1);
+    frame(1000);
+    expect(frames).toHaveLength(0);
+
+    run({ disable: true });
+    expect(removeSpy).toHaveBeenCalledWith("play", playListener);
+    expect(removeSpy).toHaveBeenCalledWith("seeked", seekedListener);
   });
 });

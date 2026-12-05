@@ -6,13 +6,15 @@ import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import Settings from "../../src/renderer/windows/settings/Settings.vue";
 import { addonDescriptor, settingsState } from "./fixtures";
 import type { AddonDescriptor } from "~shared/addons/sdk";
+import type { ThemeDescriptor } from "~shared/themes/sdk";
 
-type Listener = (state: Record<string, unknown>) => void;
+type Listener = (state: Record<string, unknown>, oldState?: Record<string, unknown>) => void;
 
 function createYtmd(
   options: {
     decrypt?: () => Promise<string>;
     addons?: AddonDescriptor[];
+    themes?: ThemeDescriptor[];
     state?: Record<string, Record<string, unknown>>;
     memory?: Record<string, unknown>;
   } = {}
@@ -31,12 +33,24 @@ function createYtmd(
       get: vi.fn((key: string) => Promise.resolve(state[key])),
       set: vi.fn(),
       setMany: vi.fn(),
-      onDidAnyChange: (listener: Listener) => storeListeners.push(listener),
+      onDidAnyChange: (listener: Listener) => {
+        storeListeners.push(listener);
+        return () => {
+          const index = storeListeners.indexOf(listener);
+          if (index !== -1) storeListeners.splice(index, 1);
+        };
+      },
     },
     memoryStore: {
       get: vi.fn((key: string) => Promise.resolve(memory.get(key))),
       set: vi.fn(),
-      onStateChanged: (listener: Listener) => memoryListeners.push(listener),
+      onStateChanged: (listener: Listener) => {
+        memoryListeners.push(listener);
+        return () => {
+          const index = memoryListeners.indexOf(listener);
+          if (index !== -1) memoryListeners.splice(index, 1);
+        };
+      },
     },
     safeStorage: {
       decryptString: vi.fn(options.decrypt ?? (() => Promise.resolve("[]"))),
@@ -50,6 +64,20 @@ function createYtmd(
       openHomepage: vi.fn(),
       getRecentLog: vi.fn(() => Promise.resolve([])),
     },
+    ...(options.themes
+      ? {
+          themes: {
+            getAll: vi.fn(() => Promise.resolve(options.themes ?? [])),
+            setActive: vi.fn(() => Promise.resolve({ ok: true })),
+            rescan: vi.fn(() => Promise.resolve(options.themes ?? [])),
+            create: vi.fn(() => Promise.resolve({ ok: true })),
+            duplicate: vi.fn(() => Promise.resolve({ ok: true })),
+            exportTheme: vi.fn(() => Promise.resolve({ ok: true })),
+            installFromFile: vi.fn(() => Promise.resolve({ ok: true })),
+            openFolder: vi.fn(),
+          },
+        }
+      : {}),
     restartApplication: vi.fn(),
     restartApplicationForUpdate: vi.fn(),
     checkForUpdates: vi.fn(),
@@ -339,5 +367,75 @@ describe("Settings window", () => {
         .find((tab) => tab.text().includes("Integrations"))
     ).trigger("click");
     expect(requireValue(wrapper).find(".discord-failure").text()).toBe("Can't connect to Discord. Still trying.");
+  });
+
+  it("skips redundant decryptString calls when encrypted auth tokens are unchanged", async () => {
+    const decrypt = vi.fn(() => Promise.resolve("[]"));
+    const { ytmd, state, storeListeners } = createYtmd({
+      decrypt,
+      state: { integrations: { companionServerEnabled: true, companionServerAuthTokens: "cipher-v1" } },
+    });
+    await mountSettings(ytmd);
+    expect(decrypt).toHaveBeenCalledTimes(1);
+    expect(decrypt).toHaveBeenCalledWith("cipher-v1");
+
+    for (const listener of storeListeners) listener({ ...state });
+    await flushPromises();
+    expect(decrypt).toHaveBeenCalledTimes(1);
+
+    const updated = { ...state, integrations: { ...state.integrations, companionServerAuthTokens: "cipher-v2" } };
+    for (const listener of storeListeners) listener(updated);
+    await flushPromises();
+    expect(decrypt).toHaveBeenCalledTimes(2);
+    expect(decrypt).toHaveBeenLastCalledWith("cipher-v2");
+  });
+
+  it("unsubscribes store and memoryStore listeners when unmounted", async () => {
+    const { ytmd, storeListeners, memoryListeners } = createYtmd();
+    await mountSettings(ytmd);
+    expect(storeListeners).toHaveLength(1);
+    expect(memoryListeners).toHaveLength(1);
+
+    requireValue(wrapper).unmount();
+    wrapper = null;
+    expect(storeListeners).toHaveLength(0);
+    expect(memoryListeners).toHaveLength(0);
+  });
+
+  it("ignores unchanged themesRuntime on unrelated memoryStore updates and applies real theme changes", async () => {
+    const makeTheme = (id: string, name: string): ThemeDescriptor => ({
+      manifest: { id, name, version: "1.0.0", author: "tester", description: "" },
+      origin: "user",
+      active: false,
+      state: "ok",
+      warnings: [],
+      swatch: ["#111", "#222", "#333"],
+      watching: false,
+    });
+    const freshTheme = makeTheme("sample", "Fresh Theme");
+    const staleRuntime = [makeTheme("sample", "Stale Theme")];
+    const updatedRuntime = [makeTheme("sample", "Live Updated Theme")];
+
+    const { ytmd, memoryListeners } = createYtmd({ themes: [freshTheme] });
+    await mountSettings(ytmd);
+    await requireValue(
+      requireValue(wrapper)
+        .findAll("[role='tab']")
+        .find((tab) => tab.text().includes("Themes"))
+    ).trigger("click");
+    expect(requireValue(wrapper).text()).toContain("Fresh Theme");
+
+    for (const listener of memoryListeners) {
+      listener({ themesRuntime: staleRuntime, discordPresenceConnectionFailed: true }, { themesRuntime: staleRuntime, discordPresenceConnectionFailed: false });
+    }
+    await flushPromises();
+    expect(requireValue(wrapper).text()).toContain("Fresh Theme");
+    expect(requireValue(wrapper).text()).not.toContain("Stale Theme");
+
+    for (const listener of memoryListeners) {
+      listener({ themesRuntime: updatedRuntime }, { themesRuntime: staleRuntime });
+    }
+    await flushPromises();
+    expect(requireValue(wrapper).text()).toContain("Live Updated Theme");
   });
 });

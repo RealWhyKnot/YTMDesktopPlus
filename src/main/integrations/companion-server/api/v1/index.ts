@@ -317,6 +317,7 @@ const CompanionServerAPIv1: FastifyPluginAsync<CompanionServerAPIv1Options> = as
         webPreferences: {
           preload: path.join(__dirname, `../renderer/windows/authorize-companion/preload.js`),
           additionalArguments: [requestId],
+          devTools: options.getStore().get("developer").enableDevTools,
         },
       });
       loadWindowEntry(authorizationWindow, "authorize-companion", ALL_WINDOWS_VITE_DEV_SERVER_URL);
@@ -502,32 +503,41 @@ const CompanionServerAPIv1: FastifyPluginAsync<CompanionServerAPIv1Options> = as
     }
   );
 
+  let isClosed = false;
+  let cleanupRealtime: (() => void) | null = null;
+  fastify.addHook("onClose", () => {
+    isClosed = true;
+    cleanupRealtime?.();
+    cleanupRealtime = null;
+  });
+
   void Promise.resolve(fastify.ready())
     .then(() => {
-      socketServer(fastify)
-        .of("/api/v1/realtime")
-        .use((socket, next) => {
-          const address = socket.handshake.address;
-          if (isAuthLockedOut(address)) {
-            next(new UnauthenticatedError());
-            return;
-          }
+      if (isClosed) return;
+      const realtimeNamespace = socketServer(fastify).of("/api/v1/realtime");
+      realtimeNamespace.use((socket, next) => {
+        const address = socket.handshake.address;
+        if (isAuthLockedOut(address)) {
+          next(new UnauthenticatedError());
+          return;
+        }
 
-          const token: unknown = socket.handshake.auth.token;
-          const [isValidSession, tokenId] = isAuthValid(options.getStore(), typeof token === "string" ? token : undefined);
-          if (isValidSession) {
-            const socketData: unknown = socket.data;
-            if (!isRecord(socketData)) throw new TypeError("Companion socket metadata is unavailable");
-            socketData.tokenId = tokenId;
-            next();
-          } else {
-            recordFailedAuth(address);
-            next(new UnauthenticatedError());
-          }
-        });
+        const token: unknown = socket.handshake.auth.token;
+        const [isValidSession, tokenId] = isAuthValid(options.getStore(), typeof token === "string" ? token : undefined);
+        if (isValidSession) {
+          const socketData: unknown = socket.data;
+          if (!isRecord(socketData)) throw new TypeError("Companion socket metadata is unavailable");
+          socketData.tokenId = tokenId;
+          next();
+        } else {
+          recordFailedAuth(address);
+          next(new UnauthenticatedError());
+        }
+      });
 
       const stateStoreListener = (state: PlayerState) => {
-        socketServer(fastify).of("/api/v1/realtime").emit("state-update", transformPlayerState(state));
+        if (realtimeNamespace.sockets.size === 0) return;
+        realtimeNamespace.emit("state-update", transformPlayerState(state));
       };
       playerStateStore.addEventListener(stateStoreListener);
 
@@ -538,27 +548,27 @@ const CompanionServerAPIv1: FastifyPluginAsync<CompanionServerAPIv1Options> = as
         const playlist = toObservedPlaylist(value);
         if (!playlist) return;
 
-        socketServer(fastify).of("/api/v1/realtime").emit("playlist-created", playlist);
+        realtimeNamespace.emit("playlist-created", playlist);
       };
       ipcMain.on("ytmView:createPlaylistObserved", createPlaylistObservedListener);
 
       const deletePlaylistObservedListener = (event: Electron.IpcMainEvent, playlistId: unknown) => {
         if (!isYtmViewPage(event) || !isPlaylistId(playlistId)) return;
 
-        socketServer(fastify).of("/api/v1/realtime").emit("playlist-deleted", playlistId);
+        realtimeNamespace.emit("playlist-deleted", playlistId);
       };
       ipcMain.on("ytmView:deletePlaylistObserved", deletePlaylistObservedListener);
 
-      fastify.addHook("onClose", () => {
+      cleanupRealtime = () => {
         void socketServer(fastify)
           .close()
-          .catch((error: unknown) => console.warn("Companion socket server could not close", error));
+          .catch((error: unknown) => log.warn("Companion socket server could not close", error));
         playerStateStore.removeEventListener(stateStoreListener);
         ipcMain.off("ytmView:createPlaylistObserved", createPlaylistObservedListener);
         ipcMain.off("ytmView:deletePlaylistObserved", deletePlaylistObservedListener);
-      });
+      };
     })
-    .catch((error: unknown) => console.warn("index: operation failed", error));
+    .catch((error: unknown) => log.warn("Companion realtime setup failed", error));
 };
 
 export { CompanionServerAPIv1 };

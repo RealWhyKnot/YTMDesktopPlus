@@ -5,13 +5,11 @@ import { makeTempDir } from "./helpers/temp-dir";
 import { callMethod } from "./helpers/call-method";
 import { requireValue } from "./helpers/require-value";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { Socket } from "node:net";
-import { tmpdir } from "node:os";
-import path from "node:path";
+import log from "electron-log";
 import { DiscordPresence, connectionRetryDelay, getHighestResThumbnail, type PresenceButtonsProvider } from "../src/main/integrations/discord-presence";
 import type { RemoteTrackActivity } from "~shared/addons/sdk";
-import { getIPCPaths } from "../src/main/integrations/discord-presence/minimal-discord-client";
+import { DiscordClient } from "../src/main/integrations/discord-presence/minimal-discord-client";
 import { IPCClient, OPCode } from "../src/main/integrations/discord-presence/minimal-discord-client/ipc";
 import { VideoState, type PlayerState } from "../src/main/player-state-store";
 import { makePlayerState, makeVideoDetails } from "./helpers/fake-addon-context";
@@ -496,62 +494,48 @@ describe("ipc frames", () => {
     expect(() => socket.emit("error", new Error("EPIPE"))).not.toThrow();
     ipc.destroy();
   });
-});
 
-function withPlatform<T>(platform: string, run: () => T): T {
-  const original = requireValue(Object.getOwnPropertyDescriptor(process, "platform"));
-  Object.defineProperty(process, "platform", { value: platform, configurable: true });
-  try {
-    return run();
-  } finally {
-    Object.defineProperty(process, "platform", original);
-  }
-}
+  it("destroys a non-writable socket without swapping in an unconnected replacement", () => {
+    const { ipc, socket } = client();
+    vi.spyOn(socket, "writable", "get").mockReturnValue(false);
+    const destroySpy = vi.spyOn(socket, "destroy");
 
-describe("getIPCPaths", () => {
-  let runtimeDir = "";
-  const originalRuntimeDir = process.env.XDG_RUNTIME_DIR;
+    ipc.send({ hello: true });
 
-  function runtimeDirContaining(...subdirectories: string[]): string {
-    runtimeDir = mkdtempSync(path.join(tmpdir(), "ytmd-ipc-"));
-    for (const subdirectory of subdirectories) {
-      mkdirSync(path.join(runtimeDir, subdirectory), { recursive: true });
+    expect(destroySpy).toHaveBeenCalledOnce();
+    expect(Reflect.get(ipc, "socket")).toBe(socket);
+    expect(socket.destroyed).toBe(true);
+    ipc.destroy();
+  });
+
+  it("logs ENOENT and ECONNREFUSED probe errors at debug and unexpected errors at error", async () => {
+    const debugSpy = vi.spyOn(log, "debug").mockImplementation(() => undefined);
+    const errorSpy = vi.spyOn(log, "error").mockImplementation(() => undefined);
+    let callCount = 0;
+    const connectSpy = vi.spyOn(IPCClient.prototype, "connect").mockImplementation(function (this: IPCClient) {
+      callCount++;
+      const code = callCount === 1 ? "ENOENT" : callCount === 2 ? "ECONNREFUSED" : "EACCES";
+      const err = Object.assign(new Error(`connect ${code}`), { code });
+      queueMicrotask(() => {
+        this.emit("error", err);
+        this.emit("close");
+      });
+    });
+
+    const discord = new DiscordClient("client-id");
+    try {
+      await expect(discord.connect()).rejects.toThrow("Could not connect to Discord");
+      expect(debugSpy).toHaveBeenCalledWith("dipc: discord ipc unavailable at", expect.any(String), expect.objectContaining({ code: "ENOENT" }));
+      expect(debugSpy).toHaveBeenCalledWith("dipc: discord ipc unavailable at", expect.any(String), expect.objectContaining({ code: "ECONNREFUSED" }));
+      expect(errorSpy).toHaveBeenCalledWith("dipc: socket error connecting to discord", expect.objectContaining({ code: "EACCES" }));
+      expect(errorSpy.mock.calls.some((args) => args.some((arg) => arg instanceof Error && "code" in arg && arg.code === "ENOENT"))).toBe(false);
+      expect(errorSpy.mock.calls.some((args) => args.some((arg) => arg instanceof Error && "code" in arg && arg.code === "ECONNREFUSED"))).toBe(false);
+    } finally {
+      connectSpy.mockRestore();
+      debugSpy.mockRestore();
+      errorSpy.mockRestore();
+      discord.destroy();
     }
-    process.env.XDG_RUNTIME_DIR = runtimeDir;
-    return runtimeDir;
-  }
-
-  afterEach(() => {
-    if (originalRuntimeDir === undefined) delete process.env.XDG_RUNTIME_DIR;
-    else process.env.XDG_RUNTIME_DIR = originalRuntimeDir;
-    if (runtimeDir) rmSync(runtimeDir, { recursive: true, force: true });
-    runtimeDir = "";
-  });
-
-  it("reaches a flatpak discord and skips layouts that are not installed", () => {
-    const dir = runtimeDirContaining(path.join("app", "com.discordapp.Discord"));
-
-    const paths = withPlatform("linux", getIPCPaths);
-
-    expect(paths.slice(0, 2)).toEqual([`${dir}/discord-ipc-0`, `${dir}/app/com.discordapp.Discord/discord-ipc-0`]);
-    expect(paths.some((candidate) => candidate.includes("snap.discord"))).toBe(false);
-    expect(paths).toHaveLength(20);
-  });
-
-  it("reaches a snap discord", () => {
-    const dir = runtimeDirContaining("snap.discord");
-
-    expect(withPlatform("linux", getIPCPaths).slice(0, 2)).toEqual([`${dir}/discord-ipc-0`, `${dir}/snap.discord/discord-ipc-0`]);
-  });
-
-  it("falls back to the shared runtime dir alone", () => {
-    const dir = runtimeDirContaining();
-
-    expect(withPlatform("linux", getIPCPaths)).toEqual(Array.from({ length: 10 }, (_unused, id) => `${dir}/discord-ipc-${id}`));
-  });
-
-  it("uses named pipes on windows", () => {
-    expect(withPlatform("win32", getIPCPaths)).toEqual(Array.from({ length: 10 }, (_unused, id) => String.raw`\\?\pipe\discord-ipc-${id}`));
   });
 });
 
@@ -560,16 +544,6 @@ describe("test clients", () => {
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
     vi.useRealTimers();
-  });
-
-  it.each([
-    ["YTMD_TEST", "1"],
-    ["YTMD_TEST_PROFILE", String.raw`C:\profiles\smoke`],
-  ])("offer no discord socket when %s is set", (variable, value) => {
-    vi.stubEnv(variable, value);
-
-    expect(withPlatform("win32", getIPCPaths)).toEqual([]);
-    expect(withPlatform("linux", getIPCPaths)).toEqual([]);
   });
 
   it("never open a socket with presence enabled", async () => {

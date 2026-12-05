@@ -31,7 +31,7 @@ vi.mock("../src/main/integrations/listen-along/client", async (importOriginal) =
         },
       });
       lan.sockets.push({ socket, handlers });
-      return socket;
+      return Promise.resolve(socket);
     }),
   };
 });

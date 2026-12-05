@@ -2,7 +2,7 @@
 import type { AppWindow } from "../../app-window";
 declare const window: AppWindow;
 defineOptions({ name: "ApplicationSettings" });
-import { computed, nextTick, provide, ref, type Component } from "vue";
+import { computed, nextTick, onUnmounted, provide, ref, type Component } from "vue";
 import { type MemoryStoreSchema, type StoreSchema } from "~shared/store/schema";
 import { type AuthToken } from "~shared/integrations/companion-server/types";
 import { type AddonDescriptor } from "~shared/addons/sdk";
@@ -24,35 +24,75 @@ import { arrayOf } from "~shared/validation";
 declare const YTMD_GIT_COMMIT_HASH: string;
 declare const YTMD_GIT_BRANCH: string;
 
-const ytmdVersion = await window.ytmd.getAppVersion();
 const ytmdCommitHash = YTMD_GIT_COMMIT_HASH.substring(0, 7);
 const ytmdBranch = YTMD_GIT_BRANCH;
 
 const isDarwin = window.ytmd.isDarwin;
 const isLinux = window.ytmd.isLinux;
 
-const checkingForUpdate = ref(false);
-const updateAvailable = ref(await window.ytmd.isAppUpdateAvailable());
-const updateNotAvailable = ref(false);
-const updateDownloaded = ref(await window.ytmd.isAppUpdateDownloaded());
-
 const store = window.ytmd.store;
 const memoryStore = window.ytmd.memoryStore;
 const safeStorage = window.ytmd.safeStorage;
 
-const safeStorageAvailable = ref<boolean | undefined>(await memoryStore.get("safeStorageAvailable"));
+const [
+  [ytmdVersion, isUpdateAvailable, isUpdateDownloaded, initialAddons, initialThemes],
+  [general, developer, appearance, playback, integrations, shortcuts, lastFM, updates, addonsSection],
+  [
+    isSafeStorageAvailable,
+    isDiscordPresenceConnectionFailed,
+    isPlayPauseFailed,
+    isNextFailed,
+    isPreviousFailed,
+    isThumbsUpFailed,
+    isThumbsDownFailed,
+    isVolumeUpFailed,
+    isVolumeDownFailed,
+    isCompanionServerAuthWindowEnabled,
+    isAutoUpdaterDisabled,
+    initialUpdateLatestVersion,
+  ],
+] = await Promise.all([
+  Promise.all([
+    window.ytmd.getAppVersion(),
+    window.ytmd.isAppUpdateAvailable(),
+    window.ytmd.isAppUpdateDownloaded(),
+    window.ytmd.addons ? window.ytmd.addons.getAll() : Promise.resolve<AddonDescriptor[]>([]),
+    window.ytmd.themes ? window.ytmd.themes.getAll() : Promise.resolve<ThemeDescriptor[]>([]),
+  ]),
+  Promise.all([
+    store.get("general"),
+    store.get("developer"),
+    store.get("appearance"),
+    store.get("playback"),
+    store.get("integrations"),
+    store.get("shortcuts"),
+    store.get("lastfm"),
+    store.get("updates"),
+    store.get("addons"),
+  ]),
+  Promise.all([
+    memoryStore.get("safeStorageAvailable"),
+    memoryStore.get("discordPresenceConnectionFailed"),
+    memoryStore.get("shortcutsPlayPauseRegisterFailed"),
+    memoryStore.get("shortcutsNextRegisterFailed"),
+    memoryStore.get("shortcutsPreviousRegisterFailed"),
+    memoryStore.get("shortcutsThumbsUpRegisterFailed"),
+    memoryStore.get("shortcutsThumbsDownRegisterFailed"),
+    memoryStore.get("shortcutsVolumeUpRegisterFailed"),
+    memoryStore.get("shortcutsVolumeDownRegisterFailed"),
+    memoryStore.get("companionServerAuthWindowEnabled"),
+    memoryStore.get("autoUpdaterDisabled"),
+    memoryStore.get("appUpdateLatestVersion"),
+  ]),
+]);
 
-const general: StoreSchema["general"] = await store.get("general");
-const developer: StoreSchema["developer"] = await store.get("developer");
-const appearance: StoreSchema["appearance"] = await store.get("appearance");
-const playback: StoreSchema["playback"] = await store.get("playback");
-const integrations: StoreSchema["integrations"] = await store.get("integrations");
-const shortcuts: StoreSchema["shortcuts"] = await store.get("shortcuts");
-const lastFM: StoreSchema["lastfm"] = await store.get("lastfm");
-const updates: StoreSchema["updates"] = await store.get("updates");
-const addonsSection: StoreSchema["addons"] = await store.get("addons");
+const checkingForUpdate = ref(false);
+const updateAvailable = ref(isUpdateAvailable);
+const updateNotAvailable = ref(false);
+const updateDownloaded = ref(isUpdateDownloaded);
 
-const initialAddons: AddonDescriptor[] = window.ytmd.addons ? await window.ytmd.addons.getAll() : [];
+const safeStorageAvailable = ref<boolean | undefined>(isSafeStorageAvailable);
+
 const addonSettingKeys: string[] = [];
 for (const addon of initialAddons) {
   for (const section of addon.settingsSections) {
@@ -83,38 +123,48 @@ async function decryptAuthTokens(encrypted: string | null): Promise<AuthToken[]>
   }
 }
 
-const companionServerAuthTokens = ref<AuthToken[]>(await decryptAuthTokens(integrations.companionServerAuthTokens));
+let lastEncryptedAuthTokens: string | null = integrations.companionServerAuthTokens;
+let decryptGeneration = 0;
+const companionServerAuthTokens = ref<AuthToken[]>(await decryptAuthTokens(lastEncryptedAuthTokens));
 const companionServerSavedEnabled = ref<boolean>(integrations.companionServerEnabled);
 const lastFMSessionKey = ref<string | null>(lastFM.sessionKey);
 
 async function applyStoreState(newState: StoreSchema) {
   staged.applyExternalState(newState);
   companionServerSavedEnabled.value = newState.integrations.companionServerEnabled;
-
-  companionServerAuthTokens.value = await decryptAuthTokens(newState.integrations.companionServerAuthTokens);
   lastFMSessionKey.value = newState.lastfm.sessionKey;
+
+  if (newState.integrations.companionServerAuthTokens !== lastEncryptedAuthTokens) {
+    const encrypted = newState.integrations.companionServerAuthTokens;
+    lastEncryptedAuthTokens = encrypted;
+    const generation = ++decryptGeneration;
+    const tokens = await decryptAuthTokens(encrypted);
+    if (generation === decryptGeneration) {
+      companionServerAuthTokens.value = tokens;
+    }
+  }
 }
 
-store.onDidAnyChange((newState) => {
+const unsubscribeStore = store.onDidAnyChange((newState) => {
   void applyStoreState(newState).catch((error: unknown) => console.error("Settings could not be refreshed", error));
 });
 
-const discordPresenceConnectionFailed = ref<boolean | undefined>(await memoryStore.get("discordPresenceConnectionFailed"));
+const discordPresenceConnectionFailed = ref<boolean | undefined>(isDiscordPresenceConnectionFailed);
 
 const shortcutRegisterFailed = {
-  playPause: ref<boolean | undefined>(await memoryStore.get("shortcutsPlayPauseRegisterFailed")),
-  next: ref<boolean | undefined>(await memoryStore.get("shortcutsNextRegisterFailed")),
-  previous: ref<boolean | undefined>(await memoryStore.get("shortcutsPreviousRegisterFailed")),
-  thumbsUp: ref<boolean | undefined>(await memoryStore.get("shortcutsThumbsUpRegisterFailed")),
-  thumbsDown: ref<boolean | undefined>(await memoryStore.get("shortcutsThumbsDownRegisterFailed")),
-  volumeUp: ref<boolean | undefined>(await memoryStore.get("shortcutsVolumeUpRegisterFailed")),
-  volumeDown: ref<boolean | undefined>(await memoryStore.get("shortcutsVolumeDownRegisterFailed")),
+  playPause: ref<boolean | undefined>(isPlayPauseFailed),
+  next: ref<boolean | undefined>(isNextFailed),
+  previous: ref<boolean | undefined>(isPreviousFailed),
+  thumbsUp: ref<boolean | undefined>(isThumbsUpFailed),
+  thumbsDown: ref<boolean | undefined>(isThumbsDownFailed),
+  volumeUp: ref<boolean | undefined>(isVolumeUpFailed),
+  volumeDown: ref<boolean | undefined>(isVolumeDownFailed),
 };
 
-const companionServerAuthWindowEnabled = ref<boolean | undefined>(await memoryStore.get("companionServerAuthWindowEnabled"));
+const companionServerAuthWindowEnabled = ref<boolean | undefined>(isCompanionServerAuthWindowEnabled);
 
-const autoUpdaterDisabled = ref<boolean | undefined>(await memoryStore.get("autoUpdaterDisabled"));
-const updateLatestVersion = ref<string | undefined>(await memoryStore.get("appUpdateLatestVersion"));
+const autoUpdaterDisabled = ref<boolean | undefined>(isAutoUpdaterDisabled);
+const updateLatestVersion = ref<string | undefined>(initialUpdateLatestVersion);
 
 const hasAddonsSupport = window.ytmd.addons !== undefined;
 const addons = ref<AddonDescriptor[]>(initialAddons);
@@ -130,7 +180,7 @@ function openAddonsFolder() {
 }
 
 const hasThemesSupport = window.ytmd.themes !== undefined;
-const themes = ref<ThemeDescriptor[]>(window.ytmd.themes ? await window.ytmd.themes.getAll() : []);
+const themes = ref<ThemeDescriptor[]>(initialThemes);
 const themeError = ref<string | null>(null);
 
 async function runThemeAction(action: () => Promise<{ ok: boolean; reason?: string }>) {
@@ -173,7 +223,7 @@ function openThemesFolder() {
   window.ytmd.themes?.openFolder();
 }
 
-async function applyMemoryState(newState: Partial<MemoryStoreSchema>) {
+async function applyMemoryState(newState: Partial<MemoryStoreSchema>, oldState?: Partial<MemoryStoreSchema>) {
   discordPresenceConnectionFailed.value = newState.discordPresenceConnectionFailed;
 
   shortcutRegisterFailed.playPause.value = newState.shortcutsPlayPauseRegisterFailed;
@@ -191,7 +241,7 @@ async function applyMemoryState(newState: Partial<MemoryStoreSchema>) {
   autoUpdaterDisabled.value = newState.autoUpdaterDisabled;
   updateLatestVersion.value = newState.appUpdateLatestVersion;
 
-  if (newState.themesRuntime) {
+  if (newState.themesRuntime && newState.themesRuntime !== oldState?.themesRuntime) {
     themes.value = newState.themesRuntime;
   }
 
@@ -214,8 +264,13 @@ async function applyMemoryState(newState: Partial<MemoryStoreSchema>) {
   }
 }
 
-memoryStore.onStateChanged((newState) => {
-  void applyMemoryState(newState).catch((error: unknown) => console.error("Settings status could not be refreshed", error));
+const unsubscribeMemoryStore = memoryStore.onStateChanged((newState, oldState) => {
+  void applyMemoryState(newState, oldState).catch((error: unknown) => console.error("Settings status could not be refreshed", error));
+});
+
+onUnmounted(() => {
+  unsubscribeStore();
+  unsubscribeMemoryStore();
 });
 
 function memorySettingsChanged() {
@@ -473,8 +528,7 @@ function saveAndClose() {
             @click="currentTab = tab.id"
             @keydown="tabKeyDown($event, index)"
           >
-            <span class="material-symbols-outlined" aria-hidden="true">{{ tab.icon }}</span
-            ><span class="label">{{ tab.label }}</span>
+            <span class="material-symbols-outlined" aria-hidden="true">{{ tab.icon }}</span><span class="label">{{ tab.label }}</span>
           </button>
         </template>
       </div>

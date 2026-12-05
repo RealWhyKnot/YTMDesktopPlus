@@ -6,6 +6,7 @@ import { EventEmitter } from "node:events";
 import crypto from "node:crypto";
 import type { FastifyInstance, FastifyListenOptions } from "fastify";
 import Conf from "conf";
+import log from "electron-log";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StoreSchema } from "../src/shared/store/schema";
 import { CompanionServer } from "../src/main/integrations/companion-server";
@@ -117,7 +118,10 @@ vi.mock("../src/main/windows/window-factory", () => ({
   },
 }));
 
-const player = vi.hoisted(() => ({ queue: null as null | { items: unknown[]; automixItems: unknown[] } }));
+const player = vi.hoisted(() => ({
+  queue: null as null | { items: unknown[]; automixItems: unknown[] },
+  listeners: new Set<(state: unknown) => void>(),
+}));
 
 vi.mock("../src/main/player-state-store", async (importOriginal) => {
   const original = await importOriginal<typeof import("../src/main/player-state-store")>();
@@ -125,11 +129,11 @@ vi.mock("../src/main/player-state-store", async (importOriginal) => {
     ...original,
     playerStateStore: {
       getState: () => ({ queue: player.queue, videoDetails: null }),
-      addEventListener: () => {
-        return undefined;
+      addEventListener: (listener: (state: unknown) => void) => {
+        player.listeners.add(listener);
       },
-      removeEventListener: () => {
-        return undefined;
+      removeEventListener: (listener: (state: unknown) => void) => {
+        player.listeners.delete(listener);
       },
     },
   };
@@ -151,6 +155,7 @@ function makeStore(integrations: Partial<StoreSchema["integrations"]> = {}) {
     listenAlongToken: null,
     ...integrations,
   });
+  store.set("developer", { enableDevTools: false, debugLogging: false });
   return store;
 }
 
@@ -204,6 +209,7 @@ beforeEach(() => {
   transport.bindings.length = 0;
   transport.instances.length = 0;
   player.queue = null;
+  player.listeners.clear();
 });
 
 afterEach(async () => {
@@ -491,5 +497,91 @@ describe("observed playlist events", () => {
     const emit = await realtimeEmits();
     electron.ipcMain.emit("ytmView:deletePlaylistObserved", { sender: ytmView.webContents, senderFrame: mainFrame }, "PL1");
     expect(emit).toHaveBeenCalledWith("playlist-deleted", "PL1");
+  });
+});
+
+describe("companion server lifecycle and realtime ticks", () => {
+  it("skips state-update emits when no realtime sockets are connected and emits when a socket is present", async () => {
+    const fastify = await start();
+    const namespace = socketServer(fastify).of("/api/v1/realtime");
+    const emit = vi.spyOn(namespace, "emit");
+    const listener = requireValue([...player.listeners][0]);
+
+    const state = {
+      videoDetails: null,
+      playlistId: null,
+      trackState: -1,
+      queue: null,
+      videoProgress: 12,
+      volume: 50,
+      muted: false,
+      adPlaying: false,
+      hasFullMetadata: false,
+    };
+
+    listener(state);
+    expect(emit).not.toHaveBeenCalled();
+
+    const sockets = namespace.sockets;
+    const sizeSpy = vi.spyOn(sockets, "size", "get").mockReturnValue(1);
+    try {
+      listener(state);
+      expect(emit).toHaveBeenCalledTimes(1);
+      const call: unknown[] = requireValue(emit.mock.calls[0]);
+      const [eventName, payload] = call;
+      expect(eventName).toBe("state-update");
+      expect(requireRecord(requireRecord(payload).player).videoProgress).toBe(12);
+    } finally {
+      sizeSpy.mockRestore();
+    }
+  });
+
+  it("resets server references and removes playerStateStore listeners on disable", async () => {
+    await start();
+    expect(player.listeners.size).toBe(1);
+
+    await requireValue(server).disable();
+    expect(Reflect.get(requireValue(server), "fastifyServerValue")).toBeNull();
+    expect(Reflect.get(requireValue(server), "storeListener")).toBeNull();
+    expect(player.listeners.size).toBe(0);
+
+    await requireValue(server).enable();
+    expect(player.listeners.size).toBe(1);
+  });
+
+  it("aborts cleanly when disable is called while enable is in flight", async () => {
+    const warnSpy = vi.spyOn(log, "warn").mockImplementation(() => undefined);
+    store = makeStore();
+    memoryStore = new MemoryStore();
+    memoryStore.set("safeStorageAvailable", true);
+    ytmView = makeYtmView();
+    server = new CompanionServer(0);
+    server.provide(store, memoryStore, ytmView);
+
+    const enabling = server.enable();
+    await server.disable();
+    await enabling;
+
+    expect(Reflect.get(server, "fastifyServerValue")).toBeNull();
+    expect(Reflect.get(server, "storeListener")).toBeNull();
+    expect(player.listeners.size).toBe(0);
+    expect(warnSpy).not.toHaveBeenCalled();
+  });
+
+  it("ignores stale revokeSockets results when disable runs while fetchSockets is in flight", async () => {
+    const fastify = await start();
+    const errorSpy = vi.spyOn(log, "error").mockImplementation(() => undefined);
+    const pendingFetch = Promise.withResolvers<Awaited<ReturnType<ReturnType<typeof socketServer>["fetchSockets"]>>>();
+    for (const namespace of socketServer(fastify)._nsps.values()) {
+      vi.spyOn(namespace, "fetchSockets").mockImplementation(() => pendingFetch.promise);
+    }
+
+    createAuthToken(store, "app", "1.0.0", "App");
+    await requireValue(server).disable();
+    pendingFetch.resolve([]);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(errorSpy).not.toHaveBeenCalled();
   });
 });

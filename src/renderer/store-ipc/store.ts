@@ -32,9 +32,13 @@ export class Store<TSchema extends Record<string, unknown>> {
 
   public onDidAnyChange(callback: (newState: TSchema, oldState: TSchema) => void) {
     const isState = objectOf(this.guards);
-    return ipcRenderer.on("settings:stateChanged", (_event, newState: unknown, oldState: unknown) => {
+    const listener = (_event: Electron.IpcRendererEvent, newState: unknown, oldState: unknown) => {
       if (!isState(newState) || !isState(oldState)) throw new TypeError("Invalid settings state");
       callback(newState, oldState);
-    });
+    };
+    ipcRenderer.on("settings:stateChanged", listener);
+    return () => {
+      ipcRenderer.removeListener("settings:stateChanged", listener);
+    };
   }
 }

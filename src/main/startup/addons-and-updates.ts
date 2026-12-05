@@ -11,6 +11,43 @@ import { mediaHost } from "../media/media-host";
 
 import type { MainContext } from "../index";
 
+export const LAUNCH_UPDATE_POLL_MS = 250;
+export const LAUNCH_UPDATE_TIMEOUT_MS = 15_000;
+
+export function waitForLaunchUpdateCheck(
+  context: Pick<MainContext, "isAppLaunchUpdateCheck">,
+  checkForUpdates: () => void = () => autoUpdater.checkForUpdates()
+): Promise<void> {
+  try {
+    checkForUpdates();
+  } catch (error) {
+    log.warn("Auto-update check failed to start", error);
+    context.isAppLaunchUpdateCheck = false;
+    return Promise.resolve();
+  }
+  if (!context.isAppLaunchUpdateCheck) return Promise.resolve();
+  return new Promise<void>((resolve) => {
+    let isSettled = false;
+    const finish = () => {
+      if (isSettled) return;
+      isSettled = true;
+      clearInterval(pollTimer);
+      clearTimeout(timeoutTimer);
+      resolve();
+    };
+    const pollTimer = setInterval(() => {
+      if (!context.isAppLaunchUpdateCheck) finish();
+    }, LAUNCH_UPDATE_POLL_MS);
+    const timeoutTimer = setTimeout(() => {
+      if (context.isAppLaunchUpdateCheck) {
+        log.warn("Launch update check timed out; continuing startup");
+        context.isAppLaunchUpdateCheck = false;
+      }
+      finish();
+    }, LAUNCH_UPDATE_TIMEOUT_MS);
+  });
+}
+
 export async function startAddonsAndUpdates(context: MainContext, externalAddonScans: ReturnType<typeof scanExternalAddons>): Promise<void> {
   mediaHost.provide(() => {
     const window = createAppWindow({
@@ -21,6 +58,7 @@ export async function startAddonsAndUpdates(context: MainContext, externalAddonS
       focusable: false,
       webPreferences: {
         preload: path.join(__dirname, "../renderer/windows/media-host/preload.js"),
+        devTools: context.store.get("developer").enableDevTools,
         backgroundThrottling: false,
       },
     });
@@ -60,12 +98,7 @@ export async function startAddonsAndUpdates(context: MainContext, externalAddonS
     }
 
     if (context.store.get("updates").autoUpdateEnabled) {
-      autoUpdater.checkForUpdates();
-      await new Promise<void>((resolve) => {
-        setInterval(() => {
-          if (!context.isAppLaunchUpdateCheck) resolve();
-        }, 250);
-      });
+      await waitForLaunchUpdateCheck(context);
     } else {
       context.isAppLaunchUpdateCheck = false;
     }

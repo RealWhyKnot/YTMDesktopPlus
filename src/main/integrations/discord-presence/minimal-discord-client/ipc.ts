@@ -86,25 +86,28 @@ export class IPCClient extends EventEmitter {
   }
 
   public send(data: unknown, op: OPCode = OPCode.FRAME) {
+    if (!this.socket.writable) {
+      if (!this.socket.destroyed) this.socket.destroy();
+      return;
+    }
+
     const json = JSON.stringify(data);
     const length = Buffer.byteLength(json);
     const buffer = Buffer.alloc(8 + length);
     buffer.writeInt32LE(op, 0);
     buffer.writeInt32LE(length, 4);
     buffer.write(json, 8, length);
-
-    if (this.socket.writable) {
-      this.socket.write(buffer);
-    } else {
-      this.socket.end();
-      this.socket = this.createSocket();
-    }
+    this.socket.write(buffer);
   }
 
   public close() {
     if (!this.socket.closed) {
-      this.send({}, OPCode.CLOSE);
-      this.socket.end();
+      if (this.socket.writable) {
+        this.send({}, OPCode.CLOSE);
+        this.socket.end();
+      } else if (!this.socket.destroyed) {
+        this.socket.destroy();
+      }
     }
   }
 

@@ -1,4 +1,4 @@
-import { io, type Socket } from "socket.io-client";
+import type { Socket } from "socket.io-client";
 
 import { VideoState } from "../../player-state-store";
 import type { Sample } from "./types";
@@ -151,7 +151,20 @@ export type RealtimeHandlers = {
   onAuthFailure: () => void;
 };
 
-export function connectRealtime(host: string, port: number, token: string, handlers: RealtimeHandlers): Socket {
+type SocketIoClientModule = typeof import("socket.io-client");
+
+let socketIoClientPromise: Promise<SocketIoClientModule> | null = null;
+
+function loadSocketIoClient(): Promise<SocketIoClientModule> {
+  socketIoClientPromise ??= import("socket.io-client").catch((error: unknown) => {
+    socketIoClientPromise = null;
+    throw error;
+  });
+  return socketIoClientPromise;
+}
+
+export async function connectRealtime(host: string, port: number, token: string, handlers: RealtimeHandlers): Promise<Socket> {
+  const { io } = await loadSocketIoClient();
   const socket = io(`${baseUrl(host, port)}/api/v1/realtime`, {
     transports: ["websocket"],
     auth: { token },

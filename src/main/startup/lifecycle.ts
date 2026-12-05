@@ -17,12 +17,17 @@ import { installApplicationIpc } from "../startup/ipc";
 import { initializeThemes } from "../startup/themes";
 
 import { startAddonsAndUpdates } from "../startup/addons-and-updates";
+import { tuneSession } from "./electron-tuning";
 import type { MainContext } from "../index";
 
 export function installLifecycle(context: MainContext): void {
   const onReady = async () => {
     log.info("Application ready");
     markSystemEvents({ screen, powerMonitor }, stallTasks, (label) => log.info(`System event: ${label}`));
+
+    const ytmSession = session.fromPartition(app.isPackaged ? "persist:ytmview" : "persist:ytmview-dev");
+    tuneSession(session.defaultSession);
+    tuneSession(ytmSession, { preconnectUrl: "https://music.youtube.com", preconnectSockets: 4 });
 
     await migrateV1Settings(context);
 
@@ -34,11 +39,7 @@ export function installLifecycle(context: MainContext): void {
 
     const { isSettingsSender, addonsDirPath } = installApplicationIpc(context);
 
-    context.adBlocker.provide(
-      session.fromPartition(app.isPackaged ? "persist:ytmview" : "persist:ytmview-dev"),
-
-      path.join(app.getPath("userData"), "adblocker-engine-network.bin")
-    );
+    context.adBlocker.provide(ytmSession, path.join(app.getPath("userData"), "adblocker-engine-network.bin"));
     if (context.store.get("playback").adBlockerEnabled) {
       context.adBlocker.enable();
     }

@@ -510,4 +510,37 @@ describe("AI chips page script views and lifecycle", () => {
     for (const observer of initialObservers) expect(harness.watching.has(observer)).toBe(true);
     expect(harness.chips()).toEqual([QUEUED]);
   });
+
+  it("skips computed style lookups on hidden subtrees and layout reads for a single visible header", () => {
+    harness.contentEl().innerHTML = `
+      <ytmusic-browse-response id="hidden-page" style="display: none">
+        <ytmusic-responsive-list-item-renderer id="hidden-item">
+          <div class="title-column"><yt-formatted-string class="title">Hidden</yt-formatted-string></div>
+        </ytmusic-responsive-list-item-renderer>
+      </ytmusic-browse-response>
+      <ytmusic-browse-response id="single-header-page">
+        <ytmusic-immersive-header-renderer id="only-header">
+          <h1><yt-formatted-string class="title">The Velvet Sundown</yt-formatted-string></h1>
+        </ytmusic-immersive-header-renderer>
+      </ytmusic-browse-response>`;
+
+    const hiddenPage = requireEl(harness.contentEl().querySelector("#hidden-page"), "hiddenPage");
+    const hiddenItem = requireEl(harness.contentEl().querySelector("#hidden-item"), "hiddenItem");
+    const onlyHeader = requireEl(harness.contentEl().querySelector("#only-header"), "onlyHeader");
+    Object.assign(onlyHeader, {
+      data: { title: { runs: [{ text: "The Velvet Sundown" }] }, subscriptionButton: { subscribeButtonRenderer: { channelId: AI_CHANNEL } } },
+    });
+
+    const rectSpy = vi.spyOn(onlyHeader, "getBoundingClientRect");
+    const styleSpy = vi.spyOn(harness.page, "getComputedStyle");
+
+    runPageScript(source, {
+      entries: [],
+      directory: emptyDir({ communityChannelIds: [AI_CHANNEL] }),
+    });
+
+    expect(onlyHeader.querySelector("h1 > .ytmd-ai-chip")?.getAttribute("data-source")).toBe("community");
+    expect(rectSpy).not.toHaveBeenCalled();
+    expect(styleSpy.mock.calls.some(([el]) => el === hiddenPage || el === hiddenItem)).toBe(false);
+  });
 });

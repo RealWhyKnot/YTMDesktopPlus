@@ -1,30 +1,19 @@
 import type { Integration } from "../integration";
-import Fastify, { type FastifyInstance } from "fastify";
-import FastifyIO from "fastify-socket.io/dist/index";
-import { CompanionServerAPIv1, type CompanionYtmView } from "./api/v1";
+import type { FastifyInstance } from "fastify";
+import type { CompanionYtmView } from "./api/v1";
 import { type MemoryStoreSchema, type StoreSchema } from "~shared/store/schema";
 import Conf from "conf";
 import { type TypeBoxTypeProvider } from "@fastify/type-provider-typebox";
 import { type RemoteSocket, type DefaultEventsMap } from "socket.io";
-import { WebSocketServer } from "ws";
-import cors from "@fastify/cors";
 import { MemoryStore } from "../../memory-store";
 import log from "electron-log";
 import { isDefinedAPIError } from "./api-shared/errors";
 import { getAuthTokens } from "./api-shared/auth";
-import { socketServer } from "./api-shared/socket-server";
 import { isAllowedHost, isAllowedOrigin } from "./host-check";
 
 export class CompanionServer implements Integration {
-  private fastifyServerValue: FastifyInstance | undefined;
-  private get fastifyServer(): FastifyInstance {
-    const value = this.fastifyServerValue;
-    if (value === undefined) throw new Error("Integration fastifyServer has not been provided");
-    return value;
-  }
-  private set fastifyServer(value: FastifyInstance) {
-    this.fastifyServerValue = value;
-  }
+  private fastifyServerValue: FastifyInstance | null = null;
+  private enableGeneration = 0;
   private storeValue: Conf<StoreSchema> | undefined;
   private get store(): Conf<StoreSchema> {
     const value = this.storeValue;
@@ -55,20 +44,37 @@ export class CompanionServer implements Integration {
     return this.store.get("integrations.companionServerLANEnabled", false);
   }
 
-  private createServer(isAllowLan: boolean) {
+  private isActiveServer(server: FastifyInstance): boolean {
+    return this.fastifyServerValue === server && server.server.listening;
+  }
+
+  private async createServer(isAllowLan: boolean, generation: number) {
+    const [{ default: Fastify }, { default: cors }, { default: FastifyIO }, { CompanionServerAPIv1 }, { socketServer }, { WebSocketServer }] =
+      await Promise.all([
+        import("fastify"),
+        import("@fastify/cors"),
+        import("fastify-socket.io/dist/index"),
+        import("./api/v1"),
+        import("./api-shared/socket-server"),
+        import("ws"),
+      ]);
+
+    if (this.enableGeneration !== generation) return null;
+
     const isCorsWildcard = this.store.get("integrations.companionServerCORSWildcardEnabled", false);
-    this.fastifyServer = Fastify().withTypeProvider<TypeBoxTypeProvider>();
-    this.fastifyServer.addHook("onRequest", async (request, reply) => {
+    const server: FastifyInstance = Fastify().withTypeProvider<TypeBoxTypeProvider>();
+    this.fastifyServerValue = server;
+    server.addHook("onRequest", async (request, reply) => {
       if (!isAllowedHost(request.headers.host, isAllowLan)) {
         return reply.code(403).send({
           error: "INVALID_HOST",
         });
       }
     });
-    this.fastifyServer.register(cors, {
+    server.register(cors, {
       origin: isCorsWildcard ? "*" : false,
     });
-    this.fastifyServer.register(FastifyIO, {
+    server.register(FastifyIO, {
       transports: ["websocket"],
       allowUpgrades: false,
 
@@ -81,7 +87,7 @@ export class CompanionServer implements Integration {
         origin: isCorsWildcard ? "*" : false,
       },
     });
-    this.fastifyServer.register(CompanionServerAPIv1, {
+    server.register(CompanionServerAPIv1, {
       prefix: "/api/v1",
       getYtmView: () => {
         return this.ytmView;
@@ -93,7 +99,7 @@ export class CompanionServer implements Integration {
         return this.memoryStore;
       },
     });
-    this.fastifyServer.setErrorHandler((error, _request, reply) => {
+    server.setErrorHandler((error, _request, reply) => {
       if (!isDefinedAPIError(error)) {
         const statusCode = error instanceof Error && "statusCode" in error && typeof error.statusCode === "number" ? error.statusCode : undefined;
         if (!statusCode || statusCode >= 500) {
@@ -105,17 +111,20 @@ export class CompanionServer implements Integration {
 
       reply.send(error);
     });
-    this.fastifyServer.get("/metadata", (_request, reply) => {
+    server.get("/metadata", (_request, reply) => {
       reply.send({
         apiVersions: ["v1"],
       });
     });
 
-    void Promise.resolve(this.fastifyServer.ready())
+    void Promise.resolve(server.ready())
       .then(() => {
-        socketServer(this.fastifyServer).on("connection", (socket) => socket.disconnect());
+        if (this.fastifyServerValue !== server) return;
+        socketServer(server).on("connection", (socket) => socket.disconnect());
       })
       .catch((error: unknown) => log.warn("createServer failed", error));
+
+    return { server, socketServer };
   }
 
   public provide(store: Conf<StoreSchema>, memoryStore: MemoryStore<MemoryStoreSchema>, ytmView: CompanionYtmView | null): void {
@@ -131,27 +140,36 @@ export class CompanionServer implements Integration {
     }
 
     if (!this.fastifyServerValue?.server.listening) {
+      const generation = ++this.enableGeneration;
       const isAllowLan = this.lanEnabled();
-      this.createServer(isAllowLan);
-      await this.fastifyServer.listen({
+      const created = await this.createServer(isAllowLan, generation);
+      if (!created) return;
+      const { server, socketServer } = created;
+      await server.listen({
         host: isAllowLan ? "0.0.0.0" : "127.0.0.1",
         port: this.listenPort,
       });
+      if (this.enableGeneration !== generation || this.fastifyServerValue !== server) {
+        await server.close();
+        return;
+      }
       const revokeSockets = async () => {
+        const currentServer = this.fastifyServerValue;
+        if (!currentServer?.server.listening) return;
         const validTokenIds = getAuthTokens(this.store).map((authToken) => authToken.id);
-        if (this.fastifyServer.server.listening) {
-          const namespaces = socketServer(this.fastifyServer)._nsps.keys();
-          let sockets: RemoteSocket<DefaultEventsMap, { tokenId: string }>[] = [];
+        const namespaces = socketServer(currentServer)._nsps.keys();
+        let sockets: RemoteSocket<DefaultEventsMap, { tokenId: string }>[] = [];
 
-          for (const namespace of namespaces) {
-            const namespacedSockets = await socketServer(this.fastifyServer).of(namespace).fetchSockets();
-            sockets = sockets.concat(namespacedSockets);
-          }
+        for (const namespace of namespaces) {
+          if (!this.isActiveServer(currentServer)) return;
+          const namespacedSockets = await socketServer(currentServer).of(namespace).fetchSockets();
+          sockets = sockets.concat(namespacedSockets);
+        }
 
-          for (const socket of sockets) {
-            if (!validTokenIds.includes(socket.data.tokenId)) {
-              socket.disconnect(true);
-            }
+        if (!this.isActiveServer(currentServer)) return;
+        for (const socket of sockets) {
+          if (!validTokenIds.includes(socket.data.tokenId)) {
+            socket.disconnect(true);
           }
         }
       };
@@ -162,11 +180,16 @@ export class CompanionServer implements Integration {
   }
 
   public async disable() {
-    if (this.fastifyServerValue) {
-      await this.fastifyServer.close();
-      if (this.storeListener) {
-        this.storeListener();
-      }
+    this.enableGeneration++;
+    const server = this.fastifyServerValue;
+    this.fastifyServerValue = null;
+    const unsubscribe = this.storeListener;
+    this.storeListener = null;
+    if (unsubscribe) {
+      unsubscribe();
+    }
+    if (server) {
+      await server.close();
     }
   }
 }

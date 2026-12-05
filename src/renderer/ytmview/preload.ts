@@ -111,13 +111,7 @@ const startHooking = async () => {
     return;
   }
 
-  let isMaterialSymbolsLoaded = false;
-
-  const materialSymbols = createMaterialSymbolsLink();
-  materialSymbols.onload = () => {
-    isMaterialSymbolsLoaded = true;
-  };
-  document.head.appendChild(materialSymbols);
+  document.head.appendChild(createMaterialSymbolsLink());
 
   const playerBar = await pollUntil<PlayerBarProbeSnapshot>(
     () => readPageValue(brokenHookStage === "player-api" ? failingPlayerBarProbeSource : playerBarProbeSource, isPlayerBarProbeSnapshot),
@@ -176,13 +170,6 @@ const startHooking = async () => {
       respond({ ok: false, error: String(error) });
     }
   });
-
-  await pollUntil<boolean>(
-    () => Promise.resolve(isMaterialSymbolsLoaded),
-    (isLoaded) => isLoaded,
-    HOOK_POLL_INTERVAL,
-    40
-  );
 
   await optionalModule("style-sheet", () => createStyleSheet());
   await optionalModule("theme", () => createThemeStyleSheet());

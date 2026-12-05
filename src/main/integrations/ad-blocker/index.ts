@@ -3,7 +3,7 @@ import log from "electron-log";
 import fs from "fs/promises";
 import path from "path";
 
-import { ElectronBlocker, adsAndTrackingLists } from "@ghostery/adblocker-electron";
+import type { ElectronBlocker } from "@ghostery/adblocker-electron";
 
 import type { Integration } from "../integration";
 import { ENGINE_CONFIG, isCacheStale, LEGACY_CACHE_FILES } from "./cache";
@@ -12,6 +12,18 @@ import enableScript from "./script/enable.script?raw";
 import disableScript from "./script/disable.script?raw";
 
 export const ENGINE_RETRY_MS = 30 * 60 * 1000;
+
+type AdBlockerModule = typeof import("@ghostery/adblocker-electron");
+
+let adBlockerModulePromise: Promise<AdBlockerModule> | null = null;
+
+function loadAdBlockerModule(): Promise<AdBlockerModule> {
+  adBlockerModulePromise ??= import("@ghostery/adblocker-electron").catch((error: unknown) => {
+    adBlockerModulePromise = null;
+    throw error;
+  });
+  return adBlockerModulePromise;
+}
 
 export class AdBlocker implements Integration {
   private session: Session | null = null;
@@ -154,6 +166,7 @@ export class AdBlocker implements Integration {
 
   private async download(): Promise<ElectronBlocker | null> {
     try {
+      const { ElectronBlocker, adsAndTrackingLists } = await loadAdBlockerModule();
       const blocker = await ElectronBlocker.fromLists(fetch, adsAndTrackingLists, ENGINE_CONFIG);
       try {
         if (this.cachePath === null) throw new Error("Ad blocker cache path has not been provided");
@@ -193,6 +206,7 @@ export class AdBlocker implements Integration {
 
     if (cache === "fresh") {
       try {
+        const { ElectronBlocker, adsAndTrackingLists } = await loadAdBlockerModule();
         const blocker = await ElectronBlocker.fromLists(fetch, adsAndTrackingLists, ENGINE_CONFIG, {
           path: cachePath,
           read: fs.readFile,
@@ -212,6 +226,7 @@ export class AdBlocker implements Integration {
 
     if (cache === "stale") {
       try {
+        const { ElectronBlocker } = await loadAdBlockerModule();
         return this.adopt(ElectronBlocker.deserialize(await fs.readFile(cachePath)), "stale cache");
       } catch (error) {
         log.warn("Ad blocker stale filter cache could not be read", error);

@@ -30,6 +30,11 @@ export function createYtmView(context: MainContext): void {
         autoplayPolicy: "no-user-gesture-required",
 
         backgroundThrottling: false,
+        spellcheck: false,
+        enableWebSQL: false,
+        navigateOnDragDrop: false,
+        plugins: false,
+        devTools: context.store.get("developer").enableDevTools,
         additionalArguments: isTestRun() ? ["--ytmd-test"] : [],
       },
     })
