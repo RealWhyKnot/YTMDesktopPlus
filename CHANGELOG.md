@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- chore(hooks): run repo checks in husky and sync lint
 - ci(release): drop duplicate CI checks and sync lint config
 - chore(lint): sync shared lint baseline and fix PS-8
 - ci: drop macOS builds due to GitHub runner capacity
