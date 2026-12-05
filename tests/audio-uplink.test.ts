@@ -1,8 +1,7 @@
 import { requireValue } from "./helpers/require-value";
-import { fakeMessagePort } from "./helpers/fake-message-port";
+import { fakeMessagePort, type FakeMessagePort } from "./helpers/fake-message-port";
 import { EventEmitter } from "node:events";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { MessagePortMain } from "electron";
 
 import {
   AudioUplink,
@@ -207,12 +206,12 @@ describe("cleanAudioPackets", () => {
 });
 
 function fakeProcess() {
-  const posted: { message: UplinkCommand; transfer?: MessagePortMain[] }[] = [];
+  const posted: { message: UplinkCommand; transfer?: FakeMessagePort[] }[] = [];
   const events = new EventEmitter();
   const child = Object.assign(events, {
-    postMessage: (message: UplinkCommand, transfer?: MessagePortMain[]) => posted.push({ message, transfer }),
+    postMessage: (message: UplinkCommand, transfer?: FakeMessagePort[]) => posted.push({ message, transfer }),
     kill: vi.fn(() => true),
-  }) satisfies UplinkProcess;
+  }) satisfies UplinkProcess<FakeMessagePort>;
   return {
     child,
     posted,
@@ -225,21 +224,21 @@ function fakeProcess() {
 function proxy() {
   let nowMs = 0;
   const processes: ReturnType<typeof fakeProcess>[] = [];
-  const sinks: ((port: MessagePortMain) => void)[] = [];
+  const sinks: ((port: FakeMessagePort) => void)[] = [];
   const deps = {
     fork: vi.fn(() => {
       const created = fakeProcess();
       processes.push(created);
       return created.child;
     }),
-    connectMediaHost: vi.fn((send: Parameters<AudioUplinkDeps["connectMediaHost"]>[0]) => sinks.push(send)),
-    setCapture: vi.fn<AudioUplinkDeps["setCapture"]>(),
-    onUpdate: vi.fn<AudioUplinkDeps["onUpdate"]>(),
-    log: vi.fn<AudioUplinkDeps["log"]>(),
+    connectMediaHost: vi.fn((send: Parameters<AudioUplinkDeps<FakeMessagePort>["connectMediaHost"]>[0]) => sinks.push(send)),
+    setCapture: vi.fn<AudioUplinkDeps<FakeMessagePort>["setCapture"]>(),
+    onUpdate: vi.fn<AudioUplinkDeps<FakeMessagePort>["onUpdate"]>(),
+    log: vi.fn<AudioUplinkDeps<FakeMessagePort>["log"]>(),
     now: () => nowMs,
-  } satisfies AudioUplinkDeps;
+  } satisfies AudioUplinkDeps<FakeMessagePort>;
   return {
-    uplink: new AudioUplink(deps),
+    uplink: new AudioUplink<FakeMessagePort>(deps),
     deps,
     processes,
     sinks,

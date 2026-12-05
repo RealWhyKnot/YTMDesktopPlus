@@ -13,11 +13,11 @@ export function serveMediaScheme(request: { url: string }): Response {
   return new Response(workletSource, { headers: { "content-type": "text/javascript", "access-control-allow-origin": "*" } });
 }
 
-export type MediaHostWindow = {
+export type MediaHostWindow<TPort = MessagePortMain> = {
   isDestroyed(): boolean;
   destroy(): void;
   webContents: {
-    postMessage(channel: string, message: unknown, transfer?: MessagePortMain[]): void;
+    postMessage(channel: string, message: unknown, transfer?: TPort[]): void;
     once(event: "did-finish-load", listener: () => void): unknown;
     on(event: "render-process-gone", listener: () => void): unknown;
   };
@@ -27,20 +27,20 @@ export type MediaHostConsumer = {
   onStatus(status: { error: string }): void;
 };
 
-export class MediaHost {
-  private createWindow: (() => MediaHostWindow) | null = null;
-  private window: MediaHostWindow | null = null;
+export class MediaHost<TPort extends { close(): void } = MessagePortMain> {
+  private createWindow: (() => MediaHostWindow<TPort>) | null = null;
+  private window: MediaHostWindow<TPort> | null = null;
   private isLoaded = false;
-  private pendingPort: MessagePortMain | null = null;
+  private pendingPort: TPort | null = null;
   private consumer: MediaHostConsumer | null = null;
-  private uplink: ((port: MessagePortMain) => void) | null = null;
+  private uplink: ((port: TPort) => void) | null = null;
 
-  private readonly createChannel: () => { port1: MessagePortMain; port2: MessagePortMain };
-  constructor(createChannel: () => { port1: MessagePortMain; port2: MessagePortMain }) {
+  private readonly createChannel: () => { port1: TPort; port2: TPort };
+  constructor(createChannel: () => { port1: TPort; port2: TPort }) {
     this.createChannel = createChannel;
   }
 
-  provide(createWindow: () => MediaHostWindow) {
+  provide(createWindow: () => MediaHostWindow<TPort>) {
     this.createWindow = createWindow;
   }
 
@@ -74,7 +74,7 @@ export class MediaHost {
     if (window && !window.isDestroyed()) window.destroy();
   }
 
-  acceptPagePort(port: MessagePortMain) {
+  acceptPagePort(port: TPort) {
     if (!this.window) {
       port.close();
       return;
@@ -87,7 +87,7 @@ export class MediaHost {
     this.pendingPort = port;
   }
 
-  connectUplink(send: (port: MessagePortMain) => void) {
+  connectUplink(send: (port: TPort) => void) {
     this.uplink = send;
     this.pairUplink();
   }
@@ -99,7 +99,7 @@ export class MediaHost {
     this.uplink(port2);
   }
 
-  private deliver(port: MessagePortMain) {
+  private deliver(port: TPort) {
     this.window?.webContents.postMessage("mediaHost:capturePort", null, [port]);
   }
 }

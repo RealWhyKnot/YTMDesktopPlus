@@ -1,10 +1,12 @@
-import { fakeMessagePort } from "./helpers/fake-message-port";
+import { fakeMessagePort, type FakeMessagePort } from "./helpers/fake-message-port";
 import { requireValue } from "./helpers/require-value";
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { MediaHost, serveMediaScheme, type MediaHostWindow } from "../src/main/media/media-host";
 
-function fakePort(name: string) {
+type NamedFakePort = FakeMessagePort & { name: string };
+
+function fakePort(name: string): NamedFakePort {
   return Object.assign(fakeMessagePort(), { name });
 }
 
@@ -12,7 +14,7 @@ function fakeWindow() {
   const handlers = new Map<string, () => void>();
   const posted: { channel: string; ports: unknown[] }[] = [];
   let isDestroyed = false;
-  const window: MediaHostWindow = {
+  const window: MediaHostWindow<NamedFakePort> = {
     isDestroyed: () => isDestroyed,
     destroy: () => {
       isDestroyed = true;
@@ -28,8 +30,8 @@ function fakeWindow() {
 
 function host() {
   const windows: ReturnType<typeof fakeWindow>[] = [];
-  const channels: { port1: ReturnType<typeof fakePort>; port2: ReturnType<typeof fakePort> }[] = [];
-  const mediaHost = new MediaHost(() => {
+  const channels: { port1: NamedFakePort; port2: NamedFakePort }[] = [];
+  const mediaHost = new MediaHost<NamedFakePort>(() => {
     const channel = { port1: fakePort(`host end ${channels.length}`), port2: fakePort(`uplink end ${channels.length}`) };
     channels.push(channel);
     return channel;

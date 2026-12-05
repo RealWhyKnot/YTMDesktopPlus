@@ -183,8 +183,7 @@ function memberLabel(name: string | null, id: string) {
         </div>
         <div class="link-buttons">
           <button class="subtle small" title="Opens the room in a browser" @click="copyShareLink">
-            <span class="material-symbols-outlined">{{ copied ? "check" : "link" }}</span
-            >{{ copied ? "Copied" : "Copy web link" }}
+            <span class="material-symbols-outlined">{{ copied ? "check" : "link" }}</span>{{ copied ? "Copied" : "Copy web link" }}
           </button>
         </div>
         <p class="room-subtitle">

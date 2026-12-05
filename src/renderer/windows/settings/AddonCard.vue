@@ -110,12 +110,10 @@ async function copyRecentLog() {
     </p>
     <div class="card-actions">
       <button v-if="hasSettings" class="expander" @click="expanded = !expanded">
-        <span class="material-symbols-outlined">{{ expanded ? "expand_less" : "expand_more" }}</span
-        >{{ expanded ? "Hide settings" : "Settings" }}
+        <span class="material-symbols-outlined">{{ expanded ? "expand_less" : "expand_more" }}</span>{{ expanded ? "Hide settings" : "Settings" }}
       </button>
       <button v-if="addon.state === 'active' || addon.state === 'error'" class="expander" @click="copyRecentLog">
-        <span class="material-symbols-outlined">{{ logCopied ? "check" : "content_copy" }}</span
-        >{{ logCopied ? "Copied" : "Copy recent log" }}
+        <span class="material-symbols-outlined">{{ logCopied ? "check" : "content_copy" }}</span>{{ logCopied ? "Copied" : "Copy recent log" }}
       </button>
     </div>
     <div v-if="expanded && hasSettings" class="addon-settings">

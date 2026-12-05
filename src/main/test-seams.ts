@@ -69,13 +69,33 @@ export function initializeTestSeams() {
 
 type DisplayBounds = { x: number; y: number; width: number; height: number };
 
+type OffscreenWindow = Pick<
+  BrowserWindow,
+  | "getSize"
+  | "getBounds"
+  | "setBounds"
+  | "setSkipTaskbar"
+  | "setFocusable"
+  | "setPosition"
+  | "center"
+  | "maximize"
+  | "setFullScreen"
+  | "focus"
+  | "moveTop"
+  | "setAlwaysOnTop"
+  | "flashFrame"
+  | "show"
+  | "showInactive"
+  | "on"
+>;
+
 export function offscreenOrigin(displays: DisplayBounds[], windowWidth: number): { x: number; y: number } {
   const left = Math.min(0, ...displays.map((bounds) => bounds.x));
   const top = Math.min(0, ...displays.map((bounds) => bounds.y));
   return { x: left - windowWidth - 400, y: top };
 }
 
-export function keepOffscreen(window: BrowserWindow, displays: () => DisplayBounds[] = () => screen.getAllDisplays().map((display) => display.bounds)) {
+export function keepOffscreen(window: OffscreenWindow, displays: () => DisplayBounds[] = () => screen.getAllDisplays().map((display) => display.bounds)) {
   const park = () => {
     const [width, height] = window.getSize();
     if (width === undefined || height === undefined) throw new Error("Window dimensions are unavailable");

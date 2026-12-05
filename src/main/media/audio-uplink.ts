@@ -13,17 +13,17 @@ export const MAX_CAPTURE_RETRIES = 8;
 export const HEALTHY_STREAM_MS = 60_000;
 export const RELAY_REARM_MS = 120_000;
 
-export type UplinkProcess = {
-  postMessage(message: UplinkCommand, transfer?: MessagePortMain[]): void;
+export type UplinkProcess<TPort = MessagePortMain> = {
+  postMessage(message: UplinkCommand, transfer?: TPort[]): void;
   kill(): boolean;
   on(event: "message", listener: (event: UplinkEvent) => void): unknown;
   on(event: "exit", listener: (code: number) => void): unknown;
   on(event: "error", listener: (type: string) => void): unknown;
 };
 
-export type AudioUplinkDeps = {
-  fork(): UplinkProcess;
-  connectMediaHost(send: (port: MessagePortMain) => void): void;
+export type AudioUplinkDeps<TPort = MessagePortMain> = {
+  fork(): UplinkProcess<TPort>;
+  connectMediaHost(send: (port: TPort) => void): void;
   setCapture(on: boolean): void;
   onUpdate(update: { streaming: boolean; webListeners: number; issue: AudioIssue | null }): void;
   log(message: string, ...args: unknown[]): void;
@@ -57,8 +57,8 @@ function sameCreds(a: AudioCredentials | null, b: AudioCredentials | null) {
   return a.roomId === b.roomId && a.hostKey === b.hostKey;
 }
 
-export class AudioUplink {
-  private child: UplinkProcess | null = null;
+export class AudioUplink<TPort extends { close(): void } = MessagePortMain> {
+  private child: UplinkProcess<TPort> | null = null;
   private creds: AudioCredentials | null = null;
   private state: UplinkState | null = null;
   private isMuted: boolean | undefined;
@@ -71,8 +71,8 @@ export class AudioUplink {
   private captureFailures = 0;
   private retryTimer: NodeJS.Timeout | null = null;
 
-  private readonly deps: AudioUplinkDeps;
-  constructor(deps: AudioUplinkDeps) {
+  private readonly deps: AudioUplinkDeps<TPort>;
+  constructor(deps: AudioUplinkDeps<TPort>) {
     this.deps = deps;
   }
 
@@ -104,7 +104,7 @@ export class AudioUplink {
     if (this.issue === "retrying") this.retryNow();
   }
 
-  private retire(child: UplinkProcess) {
+  private retire(child: UplinkProcess<TPort>) {
     setTimeout(() => {
       if (this.creds || this.child !== child) return;
       this.child = null;
@@ -211,7 +211,7 @@ export class AudioUplink {
     this.deps.onUpdate({ streaming: this.isStreaming, webListeners: this.webListeners, issue: this.issue });
   }
 
-  private onExit(child: UplinkProcess, code: number) {
+  private onExit(child: UplinkProcess<TPort>, code: number) {
     if (this.child !== child) return;
     this.child = null;
     if (!this.creds) return;

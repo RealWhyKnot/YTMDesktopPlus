@@ -1,41 +1,23 @@
 import { requireValue } from "./helpers/require-value";
 import { describe, expect, it } from "vitest";
-import type { NativeImage } from "electron";
-import { createTaskbarUpdater, progressBarFrame, type TaskbarIcons, type TaskbarWindow } from "../src/main/taskbar";
+import { createTaskbarUpdater, progressBarFrame, type TaskbarButton, type TaskbarIcons, type TaskbarWindow } from "../src/main/taskbar";
 import { VideoState } from "../src/shared/addons/sdk";
 import { makePlayerState, makeVideoDetails } from "./helpers/fake-addon-context";
 
-function icon(): NativeImage {
-  const unused = () => {
-    throw new Error("Unexpected image operation");
-  };
-  const image = {
-    addRepresentation: unused,
-    crop: unused,
-    getAspectRatio: unused,
-    getBitmap: unused,
-    getNativeHandle: unused,
-    getScaleFactors: unused,
-    getSize: unused,
-    isEmpty: unused,
-    isTemplateImage: unused,
-    resize: unused,
-    setTemplateImage: unused,
-    toBitmap: unused,
-    toDataURL: unused,
-    toJPEG: unused,
-    toPNG: unused,
-    isMacTemplateImage: false,
-  };
-  return image;
-}
-const ICONS: TaskbarIcons = { previous: icon(), play: icon(), pause: icon(), next: icon() };
+type FakeIcon = { id: string };
+
+const ICONS: TaskbarIcons<FakeIcon> = {
+  previous: { id: "previous" },
+  play: { id: "play" },
+  pause: { id: "pause" },
+  next: { id: "next" },
+};
 
 function fakeWindow(isVisible = true) {
-  const buttons: Electron.ThumbarButton[][] = [];
+  const buttons: TaskbarButton<FakeIcon>[][] = [];
   const progress: [number, string | undefined][] = [];
   const showListeners: (() => void)[] = [];
-  const window: TaskbarWindow & { visible: boolean } = {
+  const window: TaskbarWindow<FakeIcon> & { visible: boolean } = {
     visible: isVisible,
     isVisible: () => window.visible,
     setThumbarButtons: (next) => {
@@ -103,7 +85,7 @@ describe("taskbar updater", () => {
 
   it("skips the buttons entirely where the platform has none", () => {
     const { window, buttons } = fakeWindow();
-    const updater = createTaskbarUpdater({ icons: null, sendRemoteCommand: () => undefined, progressEnabled: () => false });
+    const updater = createTaskbarUpdater<FakeIcon>({ icons: null, sendRemoteCommand: () => undefined, progressEnabled: () => false });
 
     updater.update(window, playing(1));
 
@@ -112,7 +94,7 @@ describe("taskbar updater", () => {
 
   it("moves the progress bar only when it crosses a visible step", () => {
     const { window, progress } = fakeWindow();
-    const updater = createTaskbarUpdater({ icons: null, sendRemoteCommand: () => undefined, progressEnabled: () => true });
+    const updater = createTaskbarUpdater<FakeIcon>({ icons: null, sendRemoteCommand: () => undefined, progressEnabled: () => true });
 
     for (let tick = 0; tick <= 16; tick++) updater.update(window, playing(tick * 0.25));
 
@@ -128,7 +110,7 @@ describe("taskbar updater", () => {
   it("does not touch the progress bar while the setting is off, and clears it on request", () => {
     const { window, progress } = fakeWindow();
     let isEnabled = false;
-    const updater = createTaskbarUpdater({ icons: null, sendRemoteCommand: () => undefined, progressEnabled: () => isEnabled });
+    const updater = createTaskbarUpdater<FakeIcon>({ icons: null, sendRemoteCommand: () => undefined, progressEnabled: () => isEnabled });
 
     updater.update(window, playing(50));
     expect(progress).toEqual([]);

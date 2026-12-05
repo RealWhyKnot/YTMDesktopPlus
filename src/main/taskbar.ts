@@ -11,19 +11,21 @@ export type TaskbarDeps = {
   getControlsIconPath: (icon: string) => string;
 };
 
-export type TaskbarIcons = { previous: NativeImage; play: NativeImage; pause: NativeImage; next: NativeImage };
+export type TaskbarButton<TIcon = NativeImage> = Omit<Electron.ThumbarButton, "icon"> & { icon: TIcon };
+
+export type TaskbarIcons<TIcon = NativeImage> = { previous: TIcon; play: TIcon; pause: TIcon; next: TIcon };
 
 type ProgressBarMode = "normal" | "paused";
 
-export type TaskbarWindow = {
+export type TaskbarWindow<TIcon = NativeImage> = {
   isVisible(): boolean;
-  setThumbarButtons(buttons: Electron.ThumbarButton[]): boolean;
+  setThumbarButtons(buttons: TaskbarButton<TIcon>[]): boolean;
   setProgressBar(progress: number, options?: { mode: ProgressBarMode }): void;
   on(event: "show", listener: () => void): unknown;
 };
 
-export type TaskbarUpdaterDeps = {
-  icons: TaskbarIcons | null;
+export type TaskbarUpdaterDeps<TIcon = NativeImage> = {
+  icons: TaskbarIcons<TIcon> | null;
   sendRemoteCommand(command: string): void;
   progressEnabled(): boolean;
 };
@@ -38,13 +40,13 @@ export function progressBarFrame(state: PlayerState): { value: number; mode: Pro
   return { value: Math.round(fraction * PROGRESS_STEPS) / PROGRESS_STEPS, mode };
 }
 
-export function createTaskbarUpdater(deps: TaskbarUpdaterDeps) {
-  let window: TaskbarWindow | null = null;
+export function createTaskbarUpdater<TIcon = NativeImage>(deps: TaskbarUpdaterDeps<TIcon>) {
+  let window: TaskbarWindow<TIcon> | null = null;
   let appliedButtons: string | null = null;
   let appliedProgress: string | null = null;
   let lastState: PlayerState | null = null;
 
-  const buttons = (hasVideo: boolean, isPlaying: boolean, icons: TaskbarIcons): Electron.ThumbarButton[] => {
+  const buttons = (hasVideo: boolean, isPlaying: boolean, icons: TaskbarIcons<TIcon>): TaskbarButton<TIcon>[] => {
     const flags: Electron.ThumbarButton["flags"] = hasVideo ? [] : ["disabled"];
     return [
       { tooltip: "Previous", icon: icons.previous, flags, click: () => deps.sendRemoteCommand("previous") },
@@ -53,7 +55,7 @@ export function createTaskbarUpdater(deps: TaskbarUpdaterDeps) {
     ];
   };
 
-  const update = (target: TaskbarWindow | null, state: PlayerState) => {
+  const update = (target: TaskbarWindow<TIcon> | null, state: PlayerState) => {
     lastState = state;
     if (!target) return;
     if (target !== window) {
