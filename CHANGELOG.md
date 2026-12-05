@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- perf: tune Electron, lazy-load integrations, fix bugs
+- chore(deps): upgrade dependencies and fix ws advisory
 - chore(hooks): run repo checks in husky and sync lint
 - ci(release): drop duplicate CI checks and sync lint config
 - chore(lint): sync shared lint baseline and fix PS-8
