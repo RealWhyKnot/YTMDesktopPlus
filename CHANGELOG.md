@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [v2026.1206.0-beta](https://github.com/RealWhyKnot/YTMDesktopPlus/releases/tag/v2026.1206.0-beta) - 2026-12-06
+
 - perf: tune Electron, lazy-load integrations, fix bugs
 - chore(deps): upgrade dependencies and fix ws advisory
 - chore(hooks): run repo checks in husky and sync lint
