@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- docs: put the record on the README
+
 ## [v2026.1206.0-beta](https://github.com/RealWhyKnot/YTMDesktopPlus/releases/tag/v2026.1206.0-beta) - 2026-12-06
 
 - perf: tune Electron, lazy-load integrations, fix bugs
