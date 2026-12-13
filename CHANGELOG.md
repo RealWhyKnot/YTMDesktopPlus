@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [v2026.1213.0](https://github.com/RealWhyKnot/YTMDesktopPlus/releases/tag/v2026.1213.0) - 2026-12-13
+
 - chore: move tests and lint tooling out of repo (2026.12.13.0-B9D2)
 - perf: skip redundant style queries in page scripts (2026.12.13.0-B9D2)
 - perf: defer inactive theme font reads (2026.12.13.0-B9D2)
