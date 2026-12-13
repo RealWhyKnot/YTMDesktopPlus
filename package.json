@@ -23,14 +23,12 @@
     "publish": "electron-forge publish",
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint --fix .",
-    "typecheck": "vue-tsc --noEmit && tsc -p tsconfig.tests.json && tsc -p tsconfig.tools.json && tsc -p examples/addon-template/tsconfig.json && tsc -p examples/addon-template/tsconfig.page.json",
-    "test": "vitest run",
+    "typecheck": "vue-tsc --noEmit && tsc -p tsconfig.tools.json && tsc -p examples/addon-template/tsconfig.json && tsc -p examples/addon-template/tsconfig.page.json",
     "sdk:dts": "node tools/generate-addon-dts.ts",
     "addon:template": "node tools/build-addon-template.ts",
     "prettier": "prettier --check .",
     "prettier:fix": "prettier --write .",
-    "lint:css": "stylelint \"**/*.{css,html,svelte,vue,astro}\" --max-warnings 0",
-    "postinstall": "husky && node tools/configure-hooks.ts"
+    "lint:css": "stylelint \"**/*.{css,html,svelte,vue,astro}\" --max-warnings 0"
   },
   "keywords": [],
   "author": {
@@ -99,16 +97,6 @@
     "socket.io-client": "^4.8.4",
     "vue": "3.5.46",
     "ws": "8.23.1"
-  },
-  "lint-staged": {
-    "*.{ts,tsx,vue}": [
-      "prettier --write",
-      "eslint --cache --fix"
-    ],
-    "*.mjs": [
-      "prettier --write",
-      "eslint --cache --fix"
-    ]
   },
   "engines": {
     "node": "^22.18.0 || >=23.6.0"

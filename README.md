@@ -110,8 +110,6 @@ Beta builds enable debug logging by default. Stable builds leave it off.
 
 ## Building
 
-<a href="https://github.com/RealWhyKnot/YTMDesktopPlus/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/RealWhyKnot/YTMDesktopPlus/ci.yml?branch=main&amp;label=build&amp;style=flat&amp;labelColor=202024"></a>
-
 Requires Git and Node.js 22.18+ (or 23.6+ on Node 23).
 
 ```bash

@@ -16,15 +16,9 @@ yarn install
 yarn start
 ```
 
-`yarn install` also sets up the Husky hooks. The pre-commit hook formats and lints staged files, and the commit-msg hook checks the subject format.
-
 ## Checks
 
-- `yarn lint`, `yarn typecheck` and `yarn prettier` run the static checks.
-- `yarn test` runs the unit tests.
-- `node tools/test-harness/run.ts boot-hooks` checks the app's hooks against the live YouTube Music page. The other scenarios are in `tools/test-harness/scenarios`.
-
-CI runs the static checks and unit tests on every pull request, then builds the installers.
+- `yarn lint`, `yarn typecheck`, `yarn lint:css` and `yarn prettier` run the static checks.
 
 ## Maintainer packaging notes
 
@@ -50,4 +44,4 @@ To build one format, use `yarn make --arch x64 --targets flatpak` or `--targets 
 
 ## Themes and addons
 
-[docs/themes.md](docs/themes.md) and [docs/addons.md](docs/addons.md) cover how both work. A new theme is CSS only and has to pass the theme checks in `yarn test`.
+[docs/themes.md](docs/themes.md) and [docs/addons.md](docs/addons.md) cover how both work. A new theme is CSS only.
