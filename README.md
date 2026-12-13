@@ -2,44 +2,51 @@
   <img src=".github/assets/banner.png" alt="YTMDesktop+" width="100%">
 </p>
 
+<p align="center">For Windows, Linux, and Steam Deck.</p>
+
 <p align="center">
-  <a href="https://github.com/RealWhyKnot/YTMDesktopPlus/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/RealWhyKnot/YTMDesktopPlus/ci.yml?branch=main&label=ci&style=flat-square&labelColor=212121"></a>
-  <a href="https://github.com/RealWhyKnot/YTMDesktopPlus/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/RealWhyKnot/YTMDesktopPlus?label=release&style=flat-square&labelColor=212121&color=ff0033"></a>
-  <a href="https://github.com/RealWhyKnot/YTMDesktopPlus/releases"><img alt="Downloads" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fytmdesktopplus.com%2Fdownload%2Fbadge.json&style=flat-square&labelColor=212121&color=ff0033"></a>
-  <a href="https://ytmdesktopplus.com"><img alt="ytmdesktopplus.com status" src="https://img.shields.io/website?url=https%3A%2F%2Fytmdesktopplus.com%2Fhealth&label=ytmdesktopplus.com&up_message=online&down_message=offline&style=flat-square&labelColor=212121"></a>
-  <img alt="Windows and Linux" src="https://img.shields.io/badge/platform-windows%20%7C%20linux-ff0033?style=flat-square&labelColor=212121">
-  <a href="LICENSE"><img alt="License: GPL-3.0-only" src="https://img.shields.io/badge/license-GPL--3.0--only-ff0033?style=flat-square&labelColor=212121"></a>
+  <a href="https://github.com/RealWhyKnot/YTMDesktopPlus/releases/latest"><img src=".github/assets/download.svg" alt="Download YTMDesktop+"></a>
+  <a href="https://ytmdesktopplus.com"><img src=".github/assets/website.svg" alt="YTMDesktop+ website"></a>
+  <a href="docs/themes.md"><img src=".github/assets/themes.svg" alt="Themes guide"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/RealWhyKnot/YTMDesktopPlus/releases/latest">Download</a> ·
-  <a href="https://ytmdesktopplus.com">Website</a> ·
-  <a href="https://github.com/RealWhyKnot/YTMDesktopPlus/issues/new">Report a bug</a> ·
-  <a href="CHANGELOG.md">Changelog</a> ·
-  <a href=".github/SECURITY.md">Security</a>
+  <a href="https://github.com/RealWhyKnot/YTMDesktopPlus/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/RealWhyKnot/YTMDesktopPlus?label=&amp;style=flat&amp;labelColor=202024&amp;color=ba2143"></a>
+  <a href="https://github.com/RealWhyKnot/YTMDesktopPlus/releases"><img alt="Downloads" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fytmdesktopplus.com%2Fdownload%2Fbadge.json&amp;style=flat&amp;labelColor=202024&amp;color=4b484f"></a>
+  <a href="https://ytmdesktopplus.com"><img alt="ytmdesktopplus.com status" src="https://img.shields.io/website?url=https%3A%2F%2Fytmdesktopplus.com%2Fhealth&amp;label=site&amp;up_message=online&amp;down_message=offline&amp;style=flat&amp;labelColor=202024&amp;up_color=16705a&amp;down_color=af2842"></a>
 </p>
 
-YTMDesktop+ is a desktop app for YouTube Music (`music.youtube.com`) on Windows, Linux, and Steam Deck. It adds AI song labels, synced lyrics, crossfades, Listen Along rooms, live themes, Discord presence, Last.fm scrobbling, and desktop controls to YouTube Music. Sign in with your normal YouTube Music account; if you're coming from an older YouTube Music Desktop App install, your settings and login carry over automatically.
+YTMDesktop+ adds synced lyrics, crossfades, Listen Along rooms, and AI song labels to YouTube Music. You can also change themes, share what you’re playing on Discord, and scrobble to Last.fm.
 
-![YTMDesktop+](.github/images/readme_main_app.png)
+Sign in with your usual YouTube Music account. If you already use YouTube Music Desktop App, your settings and login carry over automatically.
+
+![YTMDesktop+ player](.github/images/readme_main_app.png)
 
 ## What you get
 
 ### Spot and skip AI music anywhere in YouTube Music
 
-Turn on AI song labels in Settings to tag AI-generated tracks before you even hit play. You'll see a subtle `AI` chip on Home, Explore, Search results, Artist pages, Album tracklists, the player bar, and your queue. It pairs YouTube Music's own AI disclosures with community AI artist lists (Zoundhub, loved.music, and Soul Over AI) and checks upcoming queue tracks in the background. Leave it on label-only mode to see what's in your feed, or turn on auto-skip with "Play anyway" and "Always allow" recovery plus your own allow and mark lists for songs and artists.
+Turn on **AI song labels** in **Settings** to tag AI-generated tracks before you even hit play. You'll see a subtle `AI` chip on Home, Explore, Search results, Artist pages, Album tracklists, the player bar, and your queue. It pairs YouTube Music's own AI disclosures with community AI artist lists (Zoundhub, loved.music, and Soul Over AI) and checks upcoming queue tracks in the background.
+
+Choose **label-only** to see the tags without changing playback. If you turn on **auto-skip**, use **Play anyway** or **Always allow** to override a skip. You can also keep your own lists of songs and artists to allow or mark.
 
 ### Listen together in synced rooms
 
-Start a Listen Along room from the tray menu and share a link, an 8-letter code, or a Discord presence button. Friends hear your playback in sync inside YTMDesktop+ or through the anonymous web player with nothing to install, and your volume changes won't affect them unless you mute. You can promote listeners so they can change tracks, pause, and seek for the room. Discord presence can start a room automatically (or you can turn automatic rooms off in settings). You pick your own display name when hosting or joining, nothing is pulled from your Google account, and room data is discarded once closed. Turn Listen Along off and the app won't connect to the room server.
+Start a **Listen Along** room from the tray menu. Share a link, an eight-letter code, or a button on your Discord profile.
+
+Friends hear your playback in sync inside YTMDesktop+ or through the anonymous web player with nothing to install, and your volume changes won't affect them unless you mute. You can promote listeners so they can change tracks, pause, and seek for the room. Discord presence can start a room automatically (or you can turn automatic rooms off in settings).
+
+You pick your own display name. The room doesn't use your Google account details, and its data disappears when it closes. Turn **Listen Along** off to stop the app from connecting to the room server.
 
 ### Synced lyrics you can click through
 
-Open the Lyrics tab for large, clean lyrics that follow along line by line as the track plays. Click any line to jump straight to that moment in the song, choose your preferred text size, and fall back to LRCLIB automatically when YouTube Music doesn't have synced timings.
+Open the **Lyrics** tab for large, clean lyrics that follow along line by line as the track plays. Click any line to jump straight to that moment in the song, choose your preferred text size, and fall back to LRCLIB automatically when YouTube Music doesn't have synced timings.
 
 ### Smoother audio and nonstop playback
 
-Blend overlaps the end of one track with the start of the next (from 1 to 12 seconds), with an option to crossfade manual skips too. Volume boost pushes your volume slider past 100% up to 500% with an optional peak limiter to stop clipping. You also get a built-in sleep timer right in the player bar, Keep playing when idle to dismiss "Continue watching" prompts, ratio volume, multi-channel speaker fill, continue where you left off, and an optional ad blocker (off by default).
+**Blend** overlaps the end of one track with the start of the next (from 1 to 12 seconds), with an option to crossfade manual skips too.
+
+**Volume boost** pushes your volume slider past 100% up to 500% with an optional peak limiter to stop clipping. You also get a built-in sleep timer right in the player bar, Keep playing when idle to dismiss "Continue watching" prompts, ratio volume, multi-channel speaker fill, continue where you left off, and an optional ad blocker (off by default).
 
 ### Live themes and addons
 
@@ -67,10 +74,25 @@ macOS isn't supported. GitHub Actions macOS runner capacity limits stop us from 
 
 ### Linux and Steam Deck
 
-- Debian / Ubuntu: `.deb`
-- Fedora: `.rpm`
-- Steam Deck (Flatpak, uses Flathub): install via Discover or run `flatpak install --user ./YTMDesktopPlus-x86_64.flatpak`
-- AppImage (`x86_64` and `aarch64`): mark executable and run. On Ubuntu 24.04 / Debian 13, install the [AppArmor profile](packaging/apparmor/ytmdesktop-plus) with the AppImage placed at `/opt/YTMDesktopPlus`:
+| System               | Package                                   |
+| -------------------- | ----------------------------------------- |
+| Debian or Ubuntu     | `.deb`                                    |
+| Fedora               | `.rpm`                                    |
+| Steam Deck           | Flatpak via Discover or the command below |
+| Portable Linux build | AppImage for `x86_64` or `aarch64`        |
+
+On **Steam Deck**, install from Flathub in Discover or run this command with the downloaded Flatpak.
+
+```bash
+flatpak install --user ./YTMDesktopPlus-x86_64.flatpak
+```
+
+**AppImage** users need to mark the file as executable.
+
+<details>
+<summary>Ubuntu 24.04 and Debian 13 · Install the AppArmor profile</summary>
+
+Install the [AppArmor profile](packaging/apparmor/ytmdesktop-plus) with the AppImage at `/opt/YTMDesktopPlus`.
 
 ```bash
 sudo install -D -m 755 YTMDesktopPlus-<version>-<arch>.AppImage /opt/YTMDesktopPlus/YTMDesktopPlus.AppImage
@@ -78,11 +100,17 @@ sudo cp packaging/apparmor/ytmdesktop-plus /etc/apparmor.d/ytmdesktop-plus
 sudo apparmor_parser -r /etc/apparmor.d/ytmdesktop-plus
 ```
 
+</details>
+
 ## Troubleshooting
 
-Beta builds enable debug logging by default; stable builds leave it off.
+Beta builds enable debug logging by default. Stable builds leave it off.
+
+[Report a bug](https://github.com/RealWhyKnot/YTMDesktopPlus/issues/new) · [Changelog](CHANGELOG.md) · [Security](.github/SECURITY.md)
 
 ## Building
+
+<a href="https://github.com/RealWhyKnot/YTMDesktopPlus/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/RealWhyKnot/YTMDesktopPlus/ci.yml?branch=main&amp;label=build&amp;style=flat&amp;labelColor=202024"></a>
 
 Requires Git and Node.js 22.18+ (or 23.6+ on Node 23).
 

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="84" height="38" viewBox="0 0 84 38" role="img" aria-labelledby="title">
+  <title id="title">Website</title>
+  <rect x=".75" y=".75" width="82.5" height="36.5" rx="18.25" fill="#18181c" stroke="#535358" stroke-width="1.5"/>
+  <g transform="translate(7 10) scale(.03515625)">
+    <defs>
+      <linearGradient id="disc" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#f44663" />
+        <stop offset="1" stop-color="#e2273d" />
+      </linearGradient>
+    </defs>
+    <circle cx="255.5" cy="255.5" r="234" fill="url(#disc)" />
+    <path d="M216 176 L330 255.5 L216 335 Z" fill="#fff" stroke="#fff" stroke-width="30" stroke-linejoin="round" />
+  </g>
+  <text x="27" y="24" fill="#fff" font-family="Arial, Helvetica, sans-serif" font-size="13" letter-spacing="-.22" font-weight="bold">Website</text>
+</svg>

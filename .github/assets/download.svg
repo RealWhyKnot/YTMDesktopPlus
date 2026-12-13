@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="110" height="38" viewBox="0 0 110 38" role="img" aria-labelledby="title">
+  <title id="title">Download</title>
+  <rect x=".75" y=".75" width="108.5" height="36.5" rx="18.25" fill="#c51d40" stroke="#f83756" stroke-width="1.5"/>
+  <circle cx="19" cy="19" r="15" fill="#111114"/>
+  <g fill="none" stroke="#48484c" stroke-width=".8">
+    <circle cx="19" cy="19" r="12.5"/>
+    <circle cx="19" cy="19" r="10.5"/>
+  </g>
+  <circle cx="19" cy="19" r="8.5" fill="#ea304e"/>
+  <path d="M19 14.5v8m-3.5-3.4 3.5 3.5 3.5-3.5" fill="none" stroke="white" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <text x="38" y="24" fill="#fff" font-family="Arial, Helvetica, sans-serif" font-size="13" letter-spacing="-.22" font-weight="bold">Download</text>
+</svg>

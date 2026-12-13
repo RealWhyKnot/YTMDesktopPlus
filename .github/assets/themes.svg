@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="82" height="38" viewBox="0 0 82 38" role="img" aria-labelledby="title">
+  <title id="title">Themes</title>
+  <rect x=".75" y=".75" width="80.5" height="36.5" rx="18.25" fill="#18181c" stroke="#535358" stroke-width="1.5"/>
+  <g stroke-width="3.5" stroke-linecap="round">
+    <path stroke="#f44561" d="M9 16v6"/>
+    <path stroke="#feac62" d="M14 12v14"/>
+    <path stroke="#c79bff" d="M19 15v8"/>
+  </g>
+  <text x="25" y="24" fill="#fff" font-family="Arial, Helvetica, sans-serif" font-size="13" letter-spacing="-.22" font-weight="bold">Themes</text>
+</svg>
