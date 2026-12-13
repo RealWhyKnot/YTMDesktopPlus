@@ -1,8 +1,12 @@
-.app-root .titlebar {
-  background-image: linear-gradient(var(--bg-control), var(--bg));
+.settings-container .header-actions button {
+  box-shadow:
+    inset 0 1px var(--border-strong),
+    0 3px var(--bg);
 }
 
-.title-text {
-  font-family: var(--font-title);
-  letter-spacing: 0.035em;
+.settings-container .sidebar .tab[aria-selected="true"] {
+  color: var(--accent);
+  box-shadow:
+    inset 4px 0 var(--accent),
+    inset 8px 0 var(--ytmd-highlight);
 }

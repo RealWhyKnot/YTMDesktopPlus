@@ -6,29 +6,41 @@
 }
 
 :root {
-  --bg: #eaf2fe;
-  --bg-raised: #f7fbff;
-  --bg-control: #dbe8fc;
-  --bg-control-hover: #ccdff9;
-  --border: #ccdff9;
-  --border-strong: #445e7a;
-  --text: #102c53;
-  --text-muted: #354f74;
-  --text-faint: #445e7a;
-  --accent: #124bbc;
+  --bg: #e9f3ff;
+  --bg-raised: #f6fbff;
+  --bg-control: #d6e8fc;
+  --bg-control-hover: #b9d5f4;
+  --border: #b9d5f4;
+  --border-strong: #415c7b;
+  --text: #0a2955;
+  --text-muted: #1d426a;
+  --text-faint: #2f4c6f;
+  --accent: #084abb;
   --on-accent: #fff;
-  --success: #136541;
-  --danger: #bc2727;
-  --danger-hover: #902111;
+  --success: #11633f;
+  --danger: #ac2137;
+  --danger-hover: #811737;
   --knob: #fff;
   --overlay: rgb(15 19 26 / 45%);
-  --scrollbar-thumb: #354f74;
-  --titlebar-symbol: #354f74;
-  --titlebar-separator: #ccdff9;
-  --radius: 3px;
-  --radius-lg: 5px;
-  --ytmd-highlight: #006875;
+  --scrollbar-thumb: #415c7b;
+  --titlebar-symbol: #1d426a;
+  --titlebar-separator: #b9d5f4;
+  --radius: 2px;
+  --radius-lg: 2px;
   --ytmd-scheme: light;
   --font-title: "IBM Plex Mono", monospace;
   --font-mono: "IBM Plex Mono", monospace;
+  --ytmd-highlight: #007477;
+  --ytmd-key: 2px;
+  --ytmd-scene:
+    linear-gradient(90deg, color-mix(in srgb, var(--accent) 8%, transparent) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(color-mix(in srgb, var(--accent) 8%, transparent) 1px, transparent 1px) 0 0 / 24px 24px,
+    radial-gradient(color-mix(in srgb, var(--ytmd-highlight) 34%, transparent) 0.8px, transparent 1px) 24px 24px / 48px 48px, var(--bg);
+  --ytmd-mark:
+    radial-gradient(circle, var(--accent) 0 8%, transparent 9% 24%, var(--ytmd-highlight) 25% 27%, transparent 28% 51%, var(--accent) 52% 56%, transparent 57%),
+    linear-gradient(90deg, transparent 48%, var(--accent) 49% 51%, transparent 52%), linear-gradient(transparent 48%, var(--accent) 49% 51%, transparent 52%);
+  --ytmd-cut: circle(50%);
+  --ytmd-deck:
+    repeating-linear-gradient(90deg, var(--accent) 0 1px, transparent 1px 48px) left bottom / 100% 9px no-repeat,
+    repeating-linear-gradient(90deg, var(--accent) 0 1px, transparent 1px 8px) left bottom / 100% 4px no-repeat, var(--bg-raised);
 }

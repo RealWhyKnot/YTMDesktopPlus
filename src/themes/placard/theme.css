@@ -5,28 +5,36 @@
 }
 
 :root {
-  --bg: #f6f5ef;
-  --bg-raised: #fffffb;
-  --bg-control: #e6e4db;
-  --bg-control-hover: #dad8d0;
-  --border: #dad8d0;
-  --border-strong: #4d504b;
-  --text: #161615;
-  --text-muted: #393a36;
-  --text-faint: #4d504b;
-  --accent: #191a18;
+  --bg: #f6f4e9;
+  --bg-raised: #fffef7;
+  --bg-control: #e7e3d5;
+  --bg-control-hover: #d8d1bf;
+  --border: #d8d1bf;
+  --border-strong: #58564c;
+  --text: #171714;
+  --text-muted: #32302b;
+  --text-faint: #43423a;
+  --accent: #181713;
   --on-accent: #fff;
-  --success: #136541;
-  --danger: #bc2727;
-  --danger-hover: #902111;
+  --success: #11633f;
+  --danger: #ac2137;
+  --danger-hover: #811737;
   --knob: #fff;
   --overlay: rgb(15 19 26 / 45%);
-  --scrollbar-thumb: #393a36;
-  --titlebar-symbol: #393a36;
-  --titlebar-separator: #dad8d0;
+  --scrollbar-thumb: #58564c;
+  --titlebar-symbol: #32302b;
+  --titlebar-separator: #d8d1bf;
   --radius: 0px;
   --radius-lg: 0px;
-  --ytmd-highlight: #a73815;
   --ytmd-scheme: light;
-  --font-title: "Archivo Black", sans-serif;
+  --font-title: "Archivo Black", impact, sans-serif;
+  --ytmd-highlight: #b43118;
+  --ytmd-key: 0px;
+  --ytmd-scene: linear-gradient(100deg, color-mix(in srgb, var(--ytmd-highlight) 6%, var(--bg)), var(--bg) 75%);
+  --ytmd-mark:
+    repeating-linear-gradient(0deg, transparent 0 10%, var(--bg) 10% 13%) 73% 50% / 3% 100% no-repeat,
+    linear-gradient(var(--bg), var(--bg)) 27% 38% / 49% 12% no-repeat, linear-gradient(var(--bg), var(--bg)) 21% 61% / 34% 8% no-repeat,
+    linear-gradient(90deg, var(--accent) 0 71%, var(--ytmd-highlight) 71%);
+  --ytmd-cut: polygon(0 19%, 100% 19%, 100% 40%, 92% 50%, 100% 60%, 100% 81%, 0 81%, 0 60%, 8% 50%, 0 40%);
+  --ytmd-deck: linear-gradient(var(--text), var(--text)) left bottom / 100% 4px no-repeat, var(--bg-raised);
 }

@@ -1,9 +1,39 @@
-ytmusic-player-bar {
+ytmusic-player-bar :is(.previous-button, .next-button),
+ytmusic-chip-cloud-chip-renderer a[aria-selected="false"] {
+  background-color: var(--bg-control);
   box-shadow:
-    inset 0 2px var(--bg-raised),
-    inset 0 -2px var(--border-strong) !important;
+    inset 2px 2px var(--bg-raised),
+    inset -2px -2px var(--border-strong);
 }
 
-ytmusic-player-bar .title {
-  font-family: var(--font-title) !important;
+ytmusic-player-bar #play-pause-button {
+  box-shadow:
+    inset 2px 2px var(--bg-control-hover),
+    inset -2px -2px var(--text);
+}
+
+ytmusic-player-bar :is(#play-pause-button, .previous-button, .next-button):active,
+ytmusic-chip-cloud-chip-renderer a:active {
+  box-shadow:
+    inset 2px 2px var(--text),
+    inset -2px -2px var(--bg-raised);
+  scale: 1;
+}
+
+ytmusic-player-bar .time-info.ytmusic-player-bar {
+  background: var(--ytmd-highlight);
+  box-shadow:
+    inset 2px 2px var(--text),
+    inset -1px -1px var(--bg-raised);
+  color: var(--bg-raised) !important;
+  padding: var(--space-xs) var(--space-sm);
+  font: 600 1.4rem/1.2 var(--font-mono) !important;
+}
+
+ytmusic-guide-entry-renderer[active] #item {
+  background: var(--accent) !important;
+}
+
+ytmusic-guide-entry-renderer[active] #item :is(.title, .guide-icon) {
+  color: var(--on-accent) !important;
 }

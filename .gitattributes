@@ -10,5 +10,6 @@
 /.yarn/releases/** binary
 /.yarn/plugins/** binary
 /src/assets/** binary
+/src/themes/*/fonts/*.woff2 binary
 /.github/images/** binary
 /.github/assets/** binary

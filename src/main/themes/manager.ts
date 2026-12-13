@@ -13,6 +13,7 @@ export const DEFAULT_TITLE_BAR_OVERLAY = { color: "#000000", symbolColor: "#BBBB
 const ROOT_BLOCK = /:root\s*\{([^}]*)\}/g;
 const TOKEN_DECLARATION = /--([a-zA-Z0-9-]+)\s*:\s*([^;]+)/g;
 const WATCH_DEBOUNCE_MS = 120;
+const PREVIEW_TOKENS = new Set(["--bg", "--bg-raised", "--bg-control", "--text", "--accent", "--ytmd-highlight", "--ytmd-scene", "--ytmd-mark", "--ytmd-cut"]);
 
 type StyleField = "styles" | "appStyles" | "ytmStyles";
 
@@ -53,6 +54,17 @@ export function parseTokens(css: string): ThemeTokens {
     }
   }
   return tokens;
+}
+
+function defaultPageTokens(base: BaseLayerCache): string {
+  const tokens = { ...base.appTokens, ...base.ytmTokens };
+  const declarations: string[] = [];
+  for (const name of Object.keys(base.ytmTokens)) {
+    if (!name.startsWith("--ytmd-")) continue;
+    const value = resolveToken(tokens, name);
+    if (value !== null) declarations.push(`${name}: ${value};`);
+  }
+  return `:root { ${declarations.join(" ")} }`;
 }
 
 export class ThemeManager {
@@ -146,6 +158,10 @@ export class ThemeManager {
       warnings,
       previewDataUrl: undefined,
       swatch: this.swatchFromTokens(baseLayer.appTokens, appAndShared.tokens),
+      previewTokens:
+        scan.origin === "bundled" && appAndShared.tokens["--ytmd-mark"]
+          ? Object.fromEntries(Object.entries(appAndShared.tokens).filter(([name]) => PREVIEW_TOKENS.has(name)))
+          : undefined,
       watching: false,
     };
   }
@@ -228,10 +244,9 @@ export class ThemeManager {
       active.descriptor.watching = active.descriptor.origin === "user" || this.services.watchBundled === true;
     }
 
-    const ytmPaint = active ? this.baseFile("ytm.user.css") : "";
     this.css = {
       app: [base.appCss, shared.css, app.css].filter(Boolean).join("\n"),
-      ytm: [base.appCss, base.ytmTokensCss, ytmPaint, shared.css, ytm.css].filter(Boolean).join("\n"),
+      ytm: active ? [base.appCss, base.ytmTokensCss, this.baseFile("ytm.user.css"), shared.css, ytm.css].filter(Boolean).join("\n") : defaultPageTokens(base),
       addonWindow: [base.appCss, this.baseFile("addon-ui.css"), shared.css, app.css].filter(Boolean).join("\n"),
     };
     this.tokens = parseTokens(this.css.app);

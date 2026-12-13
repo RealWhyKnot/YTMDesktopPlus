@@ -1,6 +1,6 @@
 import type { ThemeActionResult, ThemeCss, ThemeDescriptor, ThemeManifest } from "./sdk";
 import { isRecord } from "../unknown";
-import { arrayOf, isBoolean, isNumber, isString, objectOf, optional } from "../validation";
+import { arrayOf, isBoolean, isNumber, isString, objectOf, optional, recordOf } from "../validation";
 
 export const isThemeManifestData = objectOf<ThemeManifest>({
   id: isString,
@@ -27,6 +27,7 @@ export const isThemeDescriptor = objectOf<ThemeDescriptor>({
   warnings: arrayOf(isString),
   previewDataUrl: optional(isString),
   swatch: arrayOf(isString),
+  previewTokens: optional(recordOf(isString)),
   watching: isBoolean,
 });
 

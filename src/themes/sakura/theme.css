@@ -7,28 +7,40 @@
 
 :root {
   --bg: #fff3f6;
-  --bg-raised: #fffafc;
-  --bg-control: #f7e2ec;
-  --bg-control-hover: #eed2df;
-  --border: #eed2df;
-  --border-strong: #7b465f;
-  --text: #421d34;
-  --text-muted: #72435a;
-  --text-faint: #7b465f;
-  --accent: #9f235d;
+  --bg-raised: #fffbfc;
+  --bg-control: #f9deea;
+  --bg-control-hover: #eecce0;
+  --border: #eecce0;
+  --border-strong: #834769;
+  --text: #40152e;
+  --text-muted: #652d4b;
+  --text-faint: #6e3756;
+  --accent: #98225b;
   --on-accent: #fff;
-  --success: #136541;
-  --danger: #ad3600;
-  --danger-hover: #902111;
+  --success: #11633f;
+  --danger: #a33700;
+  --danger-hover: #811737;
   --knob: #fff;
   --overlay: rgb(15 19 26 / 45%);
-  --scrollbar-thumb: #72435a;
-  --titlebar-symbol: #72435a;
-  --titlebar-separator: #eed2df;
-  --radius: 11px;
-  --radius-lg: 18px;
-  --ytmd-highlight: #674090;
+  --scrollbar-thumb: #834769;
+  --titlebar-symbol: #652d4b;
+  --titlebar-separator: #eecce0;
+  --radius: 18px;
+  --radius-lg: 20px;
   --ytmd-scheme: light;
+  --font-title: "M PLUS Rounded 1c", "Trebuchet MS", sans-serif;
   --font-ui: "M PLUS Rounded 1c", sans-serif;
-  --font-title: "M PLUS Rounded 1c", sans-serif;
+  --ytmd-highlight: #773ca1;
+  --ytmd-key: 50% 50% 50% 16%;
+  --ytmd-scene:
+    radial-gradient(ellipse 65% 350px at 100% 0%, color-mix(in srgb, var(--ytmd-highlight) 13%, transparent), transparent),
+    radial-gradient(ellipse 60% 410px at 0 0, var(--bg-control), transparent), var(--bg);
+  --ytmd-mark:
+    radial-gradient(circle, var(--bg) 0 7%, transparent 8%), radial-gradient(ellipse 16% 27% at 50% 26%, var(--accent) 96%, transparent 100%),
+    radial-gradient(ellipse 27% 16% at 75% 44%, var(--accent) 96%, transparent 100%),
+    radial-gradient(ellipse 27% 16% at 25% 44%, var(--accent) 96%, transparent 100%),
+    radial-gradient(ellipse 17% 24% at 66% 72%, var(--ytmd-highlight) 96%, transparent 100%),
+    radial-gradient(ellipse 17% 24% at 34% 72%, var(--ytmd-highlight) 96%, transparent 100%);
+  --ytmd-cut: circle(49%);
+  --ytmd-deck: radial-gradient(ellipse at 12% 140%, var(--bg-control), transparent 60%), var(--bg-raised);
 }

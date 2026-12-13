@@ -1,24 +1,36 @@
 :root {
-  --bg: #101422;
-  --bg-raised: #191f33;
-  --bg-control: #252d47;
-  --bg-control-hover: #333e5e;
-  --border: #333e5e;
-  --border-strong: #a4b1d4;
-  --text: #eff6ff;
-  --text-muted: #c6cbeb;
-  --text-faint: #a4b1d4;
-  --accent: #8dffd2;
-  --on-accent: #101422;
+  --bg: #0b1125;
+  --bg-raised: #121e36;
+  --bg-control: #202c48;
+  --bg-control-hover: #354263;
+  --border: #354263;
+  --border-strong: #9fafd7;
+  --text: #efffff;
+  --text-muted: #d0e2f7;
+  --text-faint: #b9c9e4;
+  --accent: #90ffcf;
+  --on-accent: #0b1125;
   --success: #76e4a4;
-  --danger: #ff6e79;
+  --danger: #ff626d;
   --danger-hover: #ff8794;
-  --knob: #101422;
-  --overlay: rgb(0 0 0 / 68%);
-  --scrollbar-thumb: #c6cbeb;
-  --titlebar-symbol: #c6cbeb;
-  --titlebar-separator: #333e5e;
-  --radius: 8px;
+  --knob: #0b1125;
+  --overlay: rgb(0 0 0 / 65%);
+  --scrollbar-thumb: #9fafd7;
+  --titlebar-symbol: #d0e2f7;
+  --titlebar-separator: #354263;
+  --radius: 16px;
   --radius-lg: 14px;
-  --ytmd-highlight: #b8abff;
+  --ytmd-scheme: dark;
+  --font-title: "Segoe UI", sans-serif;
+  --ytmd-highlight: #c6adff;
+  --ytmd-key: 50% 24%;
+  --ytmd-scene:
+    linear-gradient(180deg, transparent, var(--bg) 380px),
+    radial-gradient(ellipse 85% 390px at 27% -90px, transparent 36%, color-mix(in srgb, var(--accent) 24%, transparent) 53%, transparent 75%),
+    radial-gradient(ellipse 70% 330px at 81% -90px, transparent 23%, color-mix(in srgb, var(--ytmd-highlight) 32%, transparent) 53%, transparent 78%), var(--bg);
+  --ytmd-mark:
+    repeating-linear-gradient(102deg, transparent 0 6%, var(--bg) 6% 8%),
+    linear-gradient(130deg, var(--text), var(--accent) 34%, var(--ytmd-highlight) 72%, var(--text));
+  --ytmd-cut: polygon(1% 41%, 22% 14%, 38% 12%, 60% 35%, 73% 36%, 100% 8%, 97% 55%, 79% 77%, 65% 80%, 42% 61%, 27% 62%, 1% 92%);
+  --ytmd-deck: linear-gradient(112deg, var(--bg-control), var(--bg) 45%, color-mix(in srgb, var(--ytmd-highlight) 21%, var(--bg)));
 }

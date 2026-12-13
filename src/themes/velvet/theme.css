@@ -6,27 +6,38 @@
 }
 
 :root {
-  --bg: #1a1015;
-  --bg-raised: #29191f;
-  --bg-control: #3b252b;
-  --bg-control-hover: #513039;
-  --border: #513039;
-  --border-strong: #c7a99e;
-  --text: #fcf0e5;
-  --text-muted: #e0c1b3;
-  --text-faint: #c7a99e;
-  --accent: #f3c574;
-  --on-accent: #1a1015;
+  --bg: #1f101a;
+  --bg-raised: #301522;
+  --bg-control: #422033;
+  --bg-control-hover: #59324a;
+  --border: #59324a;
+  --border-strong: #c99f94;
+  --text: #fff0d9;
+  --text-muted: #efd2be;
+  --text-faint: #dab9aa;
+  --accent: #f7c671;
+  --on-accent: #1f101a;
   --success: #76e4a4;
-  --danger: #ff6e79;
+  --danger: #ff626d;
   --danger-hover: #ff8794;
-  --knob: #1a1015;
-  --overlay: rgb(0 0 0 / 68%);
-  --scrollbar-thumb: #e0c1b3;
-  --titlebar-symbol: #e0c1b3;
-  --titlebar-separator: #513039;
-  --radius: 7px;
-  --radius-lg: 11px;
-  --ytmd-highlight: #d78c9c;
-  --font-title: "Cormorant Garamond", serif;
+  --knob: #1f101a;
+  --overlay: rgb(0 0 0 / 65%);
+  --scrollbar-thumb: #c99f94;
+  --titlebar-symbol: #efd2be;
+  --titlebar-separator: #59324a;
+  --radius: 6px;
+  --radius-lg: 4px;
+  --ytmd-scheme: dark;
+  --font-title: "Cormorant Garamond", georgia, serif;
+  --ytmd-highlight: #d5929d;
+  --ytmd-key: 50%;
+  --ytmd-scene:
+    linear-gradient(180deg, transparent, var(--bg) 520px),
+    repeating-linear-gradient(93deg, var(--bg-raised), var(--bg-control) 8%, var(--bg) 15%, var(--bg-raised) 19%);
+  --ytmd-mark:
+    radial-gradient(circle, var(--bg) 0 5%, var(--accent) 6% 23%, transparent 24% 65%, var(--accent) 66% 69%, transparent 70%),
+    repeating-radial-gradient(circle, transparent 0 5%, color-mix(in srgb, var(--text) 30%, transparent) 6% 7%),
+    conic-gradient(from 45deg, var(--bg), var(--ytmd-highlight) 14%, var(--bg) 26% 50%, var(--ytmd-highlight) 64%, var(--bg) 76%);
+  --ytmd-cut: circle(49%);
+  --ytmd-deck: linear-gradient(90deg, var(--bg-raised), var(--bg), var(--bg-raised));
 }

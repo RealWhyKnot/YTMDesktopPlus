@@ -1,24 +1,48 @@
 :root {
   --bg: #161718;
-  --bg-raised: #202122;
-  --bg-control: #2e3031;
-  --bg-control-hover: #3e4041;
-  --border: #3e4041;
-  --border-strong: #b1b3b2;
-  --text: #f6f6f4;
-  --text-muted: #c9cbca;
-  --text-faint: #b1b3b2;
-  --accent: #e9eceb;
+  --bg-raised: #202224;
+  --bg-control: #2b2e30;
+  --bg-control-hover: #3d4143;
+  --border: #3d4143;
+  --border-strong: #aeb5b7;
+  --text: #f9fbfb;
+  --text-muted: #dadddd;
+  --text-faint: #c6cbcd;
+  --accent: #e8ebea;
   --on-accent: #161718;
   --success: #76e4a4;
-  --danger: #ff6e79;
+  --danger: #ff626d;
   --danger-hover: #ff8794;
   --knob: #161718;
-  --overlay: rgb(0 0 0 / 68%);
-  --scrollbar-thumb: #c9cbca;
-  --titlebar-symbol: #c9cbca;
-  --titlebar-separator: #3e4041;
+  --overlay: rgb(0 0 0 / 65%);
+  --scrollbar-thumb: #aeb5b7;
+  --titlebar-symbol: #dadddd;
+  --titlebar-separator: #3d4143;
   --radius: 4px;
-  --radius-lg: 7px;
-  --ytmd-highlight: #a2aaa8;
+  --radius-lg: 4px;
+  --ytmd-scheme: dark;
+  --font-title: "Arial Narrow", "Segoe UI", sans-serif;
+  --ytmd-highlight: #98aaac;
+  --ytmd-key: 7px;
+  --ytmd-scene:
+    linear-gradient(180deg, transparent, var(--bg) 290px), radial-gradient(var(--bg) 1.25px, transparent 1.6px) 0 0 / 6px 6px,
+    linear-gradient(105deg, var(--bg-control), var(--bg-raised));
+  --ytmd-mark:
+    radial-gradient(
+      circle,
+      var(--bg) 0 8%,
+      var(--accent) 9% 18%,
+      var(--bg-control) 19% 23%,
+      transparent 24% 48%,
+      var(--bg) 49% 52%,
+      var(--ytmd-highlight) 53% 60%,
+      var(--bg) 61% 64%,
+      var(--accent) 65% 68%,
+      transparent 69%
+    ),
+    conic-gradient(var(--bg), var(--ytmd-highlight), var(--bg-control), var(--accent), var(--bg));
+  --ytmd-cut: circle(49%);
+  --ytmd-deck:
+    repeating-linear-gradient(transparent 0 1px, color-mix(in srgb, var(--text) 3%, transparent) 1px 2px),
+    linear-gradient(100deg, var(--bg-control), var(--bg) 63%, var(--bg-raised));
 }

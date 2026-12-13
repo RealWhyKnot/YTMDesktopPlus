@@ -4,6 +4,8 @@
   --ytmd-elevated: var(--bg-control);
   --ytmd-hover: var(--bg-control-hover);
   --ytmd-border: var(--border);
+  --ytmd-radius: var(--radius);
+  --ytmd-radius-lg: var(--radius-lg);
   --ytmd-text: var(--text);
   --ytmd-text-muted: var(--text-muted);
   --ytmd-text-faint: var(--text-faint);

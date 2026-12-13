@@ -2,15 +2,15 @@
   "apiVersion": 1,
   "appStyles": ["app.css"],
   "author": "WhyKnot",
-  "description": "Green phosphor with a soft black surround.",
+  "description": "Green phosphor, a pixel spectrum and a scanline display for the current track.",
   "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
   "id": "cathode",
   "name": "Cathode",
   "styles": ["theme.css"],
   "titleBarOverlay": {
-    "color": "#08130f",
-    "symbolColor": "#b0d7bf"
+    "color": "#07110e",
+    "symbolColor": "#b7e3c1"
   },
-  "version": "2.0.0",
+  "version": "3.0.0",
   "ytmStyles": ["ytm.user.css"]
 }

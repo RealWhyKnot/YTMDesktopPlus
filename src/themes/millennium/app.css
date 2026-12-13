@@ -1,14 +1,16 @@
-.sidebar .tab[aria-selected="true"] {
-  background: var(--accent);
+.settings-container .sidebar .tab[aria-selected="true"] {
   color: var(--on-accent);
+  background: linear-gradient(100deg, var(--accent), var(--ytmd-highlight));
 }
 
 .settings-container .header-actions button {
   box-shadow:
-    inset 1px 1px var(--bg-raised),
-    inset -1px -1px var(--border-strong);
+    inset 2px 2px var(--bg-raised),
+    inset -2px -2px var(--border-strong);
 }
 
 .settings-container .header-actions button:active {
-  box-shadow: inset 1px 1px var(--border-strong);
+  box-shadow:
+    inset 2px 2px var(--border-strong),
+    inset -2px -2px var(--bg-raised);
 }

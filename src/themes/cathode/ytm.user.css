@@ -1,9 +1,23 @@
-ytmusic-player-bar .title,
-ytmusic-player-bar .time-info {
-  font-family: var(--font-title) !important;
-  letter-spacing: 0.04em;
+ytmusic-player-bar .time-info.ytmusic-player-bar {
+  font: 600 1.4rem/1.2 var(--font-mono) !important;
+  color: var(--accent) !important;
 }
 
-ytmusic-player-bar {
-  background-image: repeating-linear-gradient(transparent 0 3px, color-mix(in srgb, var(--accent) 4%, transparent) 3px 4px) !important;
+ytmusic-player-queue-item[selected] .song-title::before {
+  content: "";
+  display: inline-block;
+  width: 0.55em;
+  height: 0.8em;
+  background: var(--accent);
+  margin-inline-end: var(--space-sm);
+  vertical-align: middle;
+}
+
+ytmusic-player-bar #progress-bar #primaryProgress {
+  mask-image: repeating-linear-gradient(90deg, var(--text) 0 4px, transparent 4px 6px);
+}
+
+ytmusic-carousel-shelf-basic-header-renderer .title {
+  letter-spacing: 0.04em;
+  font-weight: 400 !important;
 }

@@ -1,16 +1,15 @@
 {
   "apiVersion": 1,
-  "appStyles": ["app.css"],
   "author": "WhyKnot",
-  "description": "Mint and lilac over polar blue.",
+  "description": "Mint and lilac curtains above polar blue, with a ribbon of light on the playing track.",
   "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
   "id": "aurora",
   "name": "Aurora",
   "styles": ["theme.css"],
   "titleBarOverlay": {
-    "color": "#101422",
-    "symbolColor": "#c6cbeb"
+    "color": "#0b1125",
+    "symbolColor": "#d0e2f7"
   },
-  "version": "2.0.0",
+  "version": "3.0.0",
   "ytmStyles": ["ytm.user.css"]
 }

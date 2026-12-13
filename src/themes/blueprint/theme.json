@@ -2,15 +2,15 @@
   "apiVersion": 1,
   "appStyles": ["app.css"],
   "author": "WhyKnot",
-  "description": "Cobalt ink on a pale drafting grid.",
+  "description": "Drafting paper with registration marks, cobalt linework and a ruler along the player.",
   "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
   "id": "blueprint",
   "name": "Blueprint",
   "styles": ["theme.css"],
   "titleBarOverlay": {
-    "color": "#eaf2fe",
-    "symbolColor": "#354f74"
+    "color": "#e9f3ff",
+    "symbolColor": "#1d426a"
   },
-  "version": "2.0.0",
+  "version": "3.0.0",
   "ytmStyles": ["ytm.user.css"]
 }

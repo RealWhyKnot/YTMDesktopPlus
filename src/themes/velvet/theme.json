@@ -2,15 +2,15 @@
   "apiVersion": 1,
   "appStyles": ["app.css"],
   "author": "WhyKnot",
-  "description": "Brass, burgundy and record grooves.",
+  "description": "A brass turntable on burgundy velvet. Hover over a sleeve to reveal the record.",
   "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
   "id": "velvet",
   "name": "Velvet",
   "styles": ["theme.css"],
   "titleBarOverlay": {
-    "color": "#1a1015",
-    "symbolColor": "#e0c1b3"
+    "color": "#1f101a",
+    "symbolColor": "#efd2be"
   },
-  "version": "2.0.0",
+  "version": "3.0.0",
   "ytmStyles": ["ytm.user.css"]
 }

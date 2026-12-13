@@ -36,6 +36,7 @@ export type ThemeDescriptor = {
   warnings: string[];
   previewDataUrl?: string;
   swatch: string[];
+  previewTokens?: ThemeTokens;
   watching: boolean;
 };
 

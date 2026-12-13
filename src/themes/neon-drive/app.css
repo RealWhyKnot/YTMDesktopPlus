@@ -1,7 +1,9 @@
-.title-text {
-  font-family: var(--font-title);
+.settings-container .sidebar .tab[aria-selected="true"] {
+  box-shadow:
+    inset 4px 0 var(--ytmd-highlight),
+    inset 7px 0 var(--accent);
 }
 
-.sidebar .tab[aria-selected="true"] .material-symbols-outlined {
-  color: var(--ytmd-highlight);
+.app-root .titlebar {
+  background: linear-gradient(105deg, var(--bg-control), var(--bg) 70%);
 }

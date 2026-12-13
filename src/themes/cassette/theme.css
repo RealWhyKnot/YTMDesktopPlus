@@ -6,27 +6,42 @@
 }
 
 :root {
-  --bg: #1c1917;
-  --bg-raised: #282320;
-  --bg-control: #372e28;
-  --bg-control-hover: #4a3d33;
-  --border: #4a3d33;
-  --border-strong: #bbaa96;
-  --text: #fff2de;
-  --text-muted: #d8c4ae;
-  --text-faint: #bbaa96;
-  --accent: #ffb74c;
-  --on-accent: #1c1917;
+  --bg: #1b1612;
+  --bg-raised: #2a211a;
+  --bg-control: #392d24;
+  --bg-control-hover: #514031;
+  --border: #514031;
+  --border-strong: #c0a787;
+  --text: #fff2d6;
+  --text-muted: #f0dab8;
+  --text-faint: #d4bfa0;
+  --accent: #ffc061;
+  --on-accent: #1b1612;
   --success: #76e4a4;
-  --danger: #ff5157;
+  --danger: #ff626d;
   --danger-hover: #ff8794;
-  --knob: #1c1917;
-  --overlay: rgb(0 0 0 / 68%);
-  --scrollbar-thumb: #d8c4ae;
-  --titlebar-symbol: #d8c4ae;
-  --titlebar-separator: #4a3d33;
+  --knob: #1b1612;
+  --overlay: rgb(0 0 0 / 65%);
+  --scrollbar-thumb: #c0a787;
+  --titlebar-symbol: #f0dab8;
+  --titlebar-separator: #514031;
   --radius: 3px;
   --radius-lg: 5px;
-  --ytmd-highlight: #ff875a;
+  --ytmd-scheme: dark;
   --font-title: "Oswald", "Arial Narrow", sans-serif;
+  --ytmd-highlight: #ff8256;
+  --ytmd-key: 6px;
+  --ytmd-scene:
+    linear-gradient(180deg, transparent, var(--bg) 390px),
+    repeating-linear-gradient(92deg, transparent 0 3px, color-mix(in srgb, var(--accent) 3%, transparent) 4px, transparent 6px),
+    linear-gradient(120deg, var(--bg-control), var(--bg) 75%);
+  --ytmd-mark:
+    radial-gradient(circle at 26% 49%, var(--bg) 0 6%, var(--text) 7% 11%, var(--bg) 12% 16%, transparent 17%),
+    radial-gradient(circle at 74% 49%, var(--bg) 0 6%, var(--text) 7% 11%, var(--bg) 12% 16%, transparent 17%),
+    linear-gradient(var(--bg), var(--bg)) center 49% / 48% 15% no-repeat, linear-gradient(var(--bg-control), var(--bg-control)) center 77% / 66% 8% no-repeat,
+    linear-gradient(transparent 0 21%, var(--text) 21% 37%, var(--accent) 37% 54%, var(--ytmd-highlight) 54% 65%, var(--accent) 65% 83%, transparent 83%);
+  --ytmd-cut: inset(17% 0 round 6%);
+  --ytmd-deck:
+    linear-gradient(var(--accent) 0 2px, var(--ytmd-highlight) 2px 4px, transparent 4px) bottom / 100% 4px no-repeat,
+    linear-gradient(var(--bg-control), var(--bg-raised) 50%, var(--bg));
 }

@@ -1,8 +1,5 @@
-.settings-container .sidebar {
-  background-image: radial-gradient(color-mix(in srgb, var(--accent) 14%, transparent) 1px, transparent 1px);
-  background-size: 12px 12px;
-}
-
-.title-text {
-  font-family: var(--font-title);
+.settings-container .sidebar .tab[aria-selected="true"] {
+  outline: 1px dashed var(--accent);
+  outline-offset: -4px;
+  font-family: var(--font-mono);
 }

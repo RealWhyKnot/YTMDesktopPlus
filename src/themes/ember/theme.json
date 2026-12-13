@@ -1,14 +1,15 @@
 {
   "apiVersion": 1,
   "author": "WhyKnot",
-  "description": "Mulberry shadows and peach highlights.",
+  "description": "A copper amplifier dial and a warm amber clock against dark plum.",
   "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
   "id": "ember",
   "name": "Ember",
   "styles": ["theme.css"],
   "titleBarOverlay": {
-    "color": "#21141c",
-    "symbolColor": "#ebc1cb"
+    "color": "#251019",
+    "symbolColor": "#f6ccbb"
   },
-  "version": "2.0.0"
+  "version": "3.0.0",
+  "ytmStyles": ["ytm.user.css"]
 }

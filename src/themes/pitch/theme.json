@@ -2,15 +2,15 @@
   "apiVersion": 1,
   "appStyles": ["app.css"],
   "author": "WhyKnot",
-  "description": "Pure black with an ice-blue playhead.",
+  "description": "Pure black with an eclipse, a fine blue play ring and borderless track lists.",
   "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
   "id": "pitch",
   "name": "Pitch",
   "styles": ["theme.css"],
   "titleBarOverlay": {
-    "color": "#000000",
-    "symbolColor": "#cacad2"
+    "color": "#000",
+    "symbolColor": "#d4d8e1"
   },
-  "version": "2.0.0",
+  "version": "3.0.0",
   "ytmStyles": ["ytm.user.css"]
 }
