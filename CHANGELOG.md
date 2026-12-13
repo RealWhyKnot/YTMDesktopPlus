@@ -4,14 +4,14 @@
 
 ## [v2026.1213.0](https://github.com/RealWhyKnot/YTMDesktopPlus/releases/tag/v2026.1213.0) - 2026-12-13
 
-- chore: move tests and lint tooling out of repo (2026.12.13.0-B9D2)
-- perf: skip redundant style queries in page scripts (2026.12.13.0-B9D2)
-- perf: defer inactive theme font reads (2026.12.13.0-B9D2)
-- fix: bound notification fetches and server restarts (2026.12.13.0-B9D2)
-- fix: stage ad-blocker cache and css migration writes (2026.12.13.0-B9D2)
-- fix: clear timers and guard view bounds on quit (2026.12.13.0-B9D2)
-- feat: rebuild desktop themes (2026.12.12.0-69BC)
-- feat: refresh desktop themes (2026.12.11.0-2077)
+- chore: move tests and lint tooling out of repo
+- perf: skip redundant style queries in page scripts
+- perf: defer inactive theme font reads
+- fix: bound notification fetches and server restarts
+- fix: stage ad-blocker cache and css migration writes
+- fix: clear timers and guard view bounds on quit
+- feat: rebuild desktop themes
+- feat: refresh desktop themes
 - docs: style the player links
 - docs: put the record on the README
 

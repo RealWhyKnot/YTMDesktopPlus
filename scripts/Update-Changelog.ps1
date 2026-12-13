@@ -35,6 +35,15 @@ function New-ChangelogSection {
     "$Heading`n`n$trimmed"
 }
 
+function Remove-BuildStamp {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([AllowNull()][AllowEmptyString()][string]$Subject)
+
+    if (-not $Subject) { return '' }
+    return ($Subject -replace '\s*\(\d{4}\.\d+\.\d+\.\d+(?:-(?:[A-Fa-f0-9]{4,8}|beta))?\)\s*$', '').Trim()
+}
+
 if (-not (Test-Path -LiteralPath $Path)) {
     throw "Changelog not found at $Path"
 }
@@ -58,9 +67,11 @@ switch ($Mode) {
         if ($next.Success) { $bodyEnd = $insertAt + $next.Index }
         $bullets = [Text.StringBuilder]::new()
         foreach ($subject in $Subjects) {
-            $clean = $subject.Trim()
+            if (-not $subject) { continue }
+            $clean = Remove-BuildStamp -Subject $subject
             if ($clean.Length -gt 0) { $null = $bullets.Append("- $clean`n") }
         }
+        if ($bullets.Length -eq 0) { break }
         $body = $bullets.ToString() + $content.Substring($insertAt, $bodyEnd - $insertAt).Trim("`r", "`n")
         $replacement = New-ChangelogSection -Heading $marker -Body $body
         $tail = $content.Substring($bodyEnd).TrimStart("`r", "`n")
@@ -86,7 +97,9 @@ switch ($Mode) {
         }
         $pending = New-Object System.Collections.Generic.List[string]
         foreach ($subject in @($KeepSubjects)) {
-            if ($subject -and $subject.Trim().Length -gt 0) { $pending.Add($subject.Trim()) }
+            if (-not $subject) { continue }
+            $clean = Remove-BuildStamp -Subject $subject
+            if ($clean.Length -gt 0) { $pending.Add($clean) }
         }
         $bodyStart = $index + $marker.Length
         $next = [regex]::Match($content.Substring($bodyStart), '(?m)^## ')
@@ -96,10 +109,17 @@ switch ($Mode) {
         $released = [Collections.Generic.List[string]]::new()
         foreach ($line in ($content.Substring($bodyStart, $bodyEnd - $bodyStart) -split "`n")) {
             $entry = $line.TrimEnd("`r")
-            if ($entry.StartsWith('- ') -and $pending.Remove($entry.Substring(2).Trim())) {
-                $kept.Add($entry)
+            if ($entry.StartsWith('- ')) {
+                $cleanEntry = Remove-BuildStamp -Subject $entry.Substring(2)
+                if ($cleanEntry.Length -eq 0) { continue }
+                $normalized = "- $cleanEntry"
+                if ($pending.Remove($cleanEntry)) {
+                    $kept.Add($normalized)
+                } else {
+                    $released.Add($normalized)
+                }
             } else {
-                $released.Add($line)
+                $released.Add($entry)
             }
         }
         $heading = "## [$Tag]"
