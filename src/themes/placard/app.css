@@ -1,19 +1,8 @@
+.sidebar .tab[aria-selected="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
 .title-text {
-  animation: stamp var(--motion-fast) steps(2, end) both;
-}
-
-button,
-.app-button {
-  transition: none;
-}
-
-.primary:active {
-  transform: translate(2px, 2px);
-}
-
-@keyframes stamp {
-  from {
-    opacity: 0;
-    transform: scale(1.02);
-  }
+  font-family: var(--font-title);
 }

@@ -6,26 +6,27 @@
 }
 
 :root {
-  --bg: #1a1918;
-  --bg-raised: #232120;
-  --bg-control: #2e2b29;
-  --bg-control-hover: #3a3634;
-  --border: #3a3634;
-  --border-strong: #6d6560;
-  --text: #efe6d5;
-  --text-muted: #b8ab95;
-  --text-faint: #8a7f6d;
-  --accent: #ffb347;
-  --on-accent: #241a08;
-  --success: #9ccc65;
-  --danger: #e35d4f;
-  --danger-hover: #bc4739;
-  --knob: #ffb347;
-  --overlay: rgb(10 9 8 / 70%);
-  --scrollbar-thumb: #4a4542;
-  --titlebar-symbol: #ffb347;
-  --titlebar-separator: #3a3634;
-  --radius: 0px;
-  --radius-lg: 2px;
+  --bg: #1c1917;
+  --bg-raised: #282320;
+  --bg-control: #372e28;
+  --bg-control-hover: #4a3d33;
+  --border: #4a3d33;
+  --border-strong: #bbaa96;
+  --text: #fff2de;
+  --text-muted: #d8c4ae;
+  --text-faint: #bbaa96;
+  --accent: #ffb74c;
+  --on-accent: #1c1917;
+  --success: #76e4a4;
+  --danger: #ff5157;
+  --danger-hover: #ff8794;
+  --knob: #1c1917;
+  --overlay: rgb(0 0 0 / 68%);
+  --scrollbar-thumb: #d8c4ae;
+  --titlebar-symbol: #d8c4ae;
+  --titlebar-separator: #4a3d33;
+  --radius: 3px;
+  --radius-lg: 5px;
+  --ytmd-highlight: #ff875a;
   --font-title: "Oswald", "Arial Narrow", sans-serif;
 }

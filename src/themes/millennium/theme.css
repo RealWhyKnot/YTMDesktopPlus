@@ -6,29 +6,30 @@
 }
 
 :root {
-  --bg: #c0c0c0;
-  --bg-raised: #d4d0c8;
-  --bg-control: #d4d0c8;
-  --bg-control-hover: #e2dfd8;
-  --border: #808080;
-  --border-strong: #404040;
-  --text: #000;
-  --text-muted: #303030;
-  --text-faint: #585858;
-  --accent: #000080;
+  --bg: #dce0e7;
+  --bg-raised: #eef1f5;
+  --bg-control: #cdd4df;
+  --bg-control-hover: #bec8db;
+  --border: #bec8db;
+  --border-strong: #3b4e66;
+  --text: #111f33;
+  --text-muted: #30425c;
+  --text-faint: #3b4e66;
+  --accent: #173881;
   --on-accent: #fff;
-  --success: #006000;
-  --danger: #800000;
-  --danger-hover: #a52020;
-  --knob: #d4d0c8;
-  --overlay: rgb(0 0 0 / 40%);
-  --scrollbar-thumb: #808080;
-  --titlebar-symbol: #fff;
-  --titlebar-separator: #808080;
-  --radius: 0px;
-  --radius-lg: 0px;
+  --success: #136541;
+  --danger: #bc2727;
+  --danger-hover: #902111;
+  --knob: #fff;
+  --overlay: rgb(15 19 26 / 45%);
+  --scrollbar-thumb: #30425c;
+  --titlebar-symbol: #30425c;
+  --titlebar-separator: #bec8db;
+  --radius: 2px;
+  --radius-lg: 3px;
+  --ytmd-highlight: #046e71;
+  --ytmd-scheme: light;
   --font-title: "Pixelify Sans", tahoma, sans-serif;
   --font-ui: tahoma, verdana, "DejaVu Sans", sans-serif;
   --font-mono: "Courier New", monospace;
-  --ytmd-scheme: light;
 }

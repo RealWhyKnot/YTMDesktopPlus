@@ -5,27 +5,28 @@
 }
 
 :root {
-  --bg: #f2f0eb;
-  --bg-raised: #fff;
-  --bg-control: #e4e1d8;
-  --bg-control-hover: #d6d2c6;
-  --border: #c9c5ba;
-  --border-strong: #111;
-  --text: #111;
-  --text-muted: #44443f;
-  --text-faint: #6d6d66;
-  --accent: #111;
+  --bg: #f6f5ef;
+  --bg-raised: #fffffb;
+  --bg-control: #e6e4db;
+  --bg-control-hover: #dad8d0;
+  --border: #dad8d0;
+  --border-strong: #4d504b;
+  --text: #161615;
+  --text-muted: #393a36;
+  --text-faint: #4d504b;
+  --accent: #191a18;
   --on-accent: #fff;
-  --success: #1f7a33;
-  --danger: #d92d20;
-  --danger-hover: #a81e13;
+  --success: #136541;
+  --danger: #bc2727;
+  --danger-hover: #902111;
   --knob: #fff;
-  --overlay: rgb(17 17 17 / 50%);
-  --scrollbar-thumb: #a9a498;
-  --titlebar-symbol: #111;
-  --titlebar-separator: #111;
+  --overlay: rgb(15 19 26 / 45%);
+  --scrollbar-thumb: #393a36;
+  --titlebar-symbol: #393a36;
+  --titlebar-separator: #dad8d0;
   --radius: 0px;
   --radius-lg: 0px;
+  --ytmd-highlight: #a73815;
   --ytmd-scheme: light;
   --font-title: "Archivo Black", sans-serif;
 }

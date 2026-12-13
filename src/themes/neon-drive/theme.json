@@ -1,13 +1,16 @@
 {
+  "apiVersion": 1,
+  "appStyles": ["app.css"],
+  "author": "WhyKnot",
+  "description": "Orchid lights and blue chrome at dusk.",
+  "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
   "id": "neon-drive",
   "name": "Neon Drive",
-  "version": "1.0.0",
-  "author": "WhyKnot",
-  "description": "Indigo night, magenta and cyan glow, straight off a chrome sunset.",
-  "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
-  "apiVersion": 1,
   "styles": ["theme.css"],
-  "appStyles": ["app.css"],
-  "ytmStyles": ["ytm.user.css"],
-  "titleBarOverlay": { "color": "#0f0722", "symbolColor": "#22d3ee" }
+  "titleBarOverlay": {
+    "color": "#140f21",
+    "symbolColor": "#dabeed"
+  },
+  "version": "2.0.0",
+  "ytmStyles": ["ytm.user.css"]
 }

@@ -6,27 +6,28 @@
 }
 
 :root {
-  --bg: #f4f7fa;
-  --bg-raised: #fff;
-  --bg-control: #e3ecf4;
-  --bg-control-hover: #d3e1ee;
-  --border: #c9d8e6;
-  --border-strong: #1e5fbf;
-  --text: #182c40;
-  --text-muted: #46607a;
-  --text-faint: #6d84a0;
-  --accent: #1e5fbf;
+  --bg: #eaf2fe;
+  --bg-raised: #f7fbff;
+  --bg-control: #dbe8fc;
+  --bg-control-hover: #ccdff9;
+  --border: #ccdff9;
+  --border-strong: #445e7a;
+  --text: #102c53;
+  --text-muted: #354f74;
+  --text-faint: #445e7a;
+  --accent: #124bbc;
   --on-accent: #fff;
-  --success: #1a7f4e;
-  --danger: #c2410c;
-  --danger-hover: #9a3407;
+  --success: #136541;
+  --danger: #bc2727;
+  --danger-hover: #902111;
   --knob: #fff;
-  --overlay: rgb(24 44 64 / 45%);
-  --scrollbar-thumb: #b6c9db;
-  --titlebar-symbol: #46607a;
-  --titlebar-separator: #d3e1ee;
-  --radius: 4px;
-  --radius-lg: 6px;
+  --overlay: rgb(15 19 26 / 45%);
+  --scrollbar-thumb: #354f74;
+  --titlebar-symbol: #354f74;
+  --titlebar-separator: #ccdff9;
+  --radius: 3px;
+  --radius-lg: 5px;
+  --ytmd-highlight: #006875;
   --ytmd-scheme: light;
   --font-title: "IBM Plex Mono", monospace;
   --font-mono: "IBM Plex Mono", monospace;

@@ -1,11 +1,14 @@
 {
+  "apiVersion": 1,
+  "author": "WhyKnot",
+  "description": "Satin grey with precise silver details.",
+  "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
   "id": "graphite",
   "name": "Graphite",
-  "version": "1.0.0",
-  "author": "WhyKnot",
-  "description": "Neutral monochrome, almost no hue at all.",
-  "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
-  "apiVersion": 1,
   "styles": ["theme.css"],
-  "titleBarOverlay": { "color": "#141414", "symbolColor": "#b0b0b0" }
+  "titleBarOverlay": {
+    "color": "#161718",
+    "symbolColor": "#c9cbca"
+  },
+  "version": "2.0.0"
 }

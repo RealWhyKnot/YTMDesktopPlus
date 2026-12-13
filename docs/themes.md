@@ -15,6 +15,10 @@ fonts, structure and motion, and all of them are meant to be copied. Five are
 light themes. Setting `--ytmd-scheme: light` next to a light palette is all it
 takes to make one, native controls and YouTube's stubborn dark corners included.
 
+## Picking a theme
+
+Settings shows a miniature player in each palette. Hover over a theme for its description. A checkmark shows what’s active. Pick Default to return to the standard YouTube Music page.
+
 ## Making one
 
 The quickest start is to copy a working theme.
@@ -159,6 +163,7 @@ usually don't need to touch them:
 | `--ytmd-text-faint` | Disabled text                                                                                                                              |
 | `--ytmd-icon`       | Icons                                                                                                                                      |
 | `--ytmd-icon-muted` | Disabled icons                                                                                                                             |
+| `--ytmd-highlight`  | Optional second color at the end of the progress bar. Defaults to the accent.                                                              |
 | `--ytmd-accent`     | Progress bar and selected items                                                                                                            |
 | `--ytmd-on-accent`  | Text drawn on top of the accent                                                                                                            |
 | `--ytmd-danger`     | Warnings on the page, such as the boosted part of the volume bar                                                                           |

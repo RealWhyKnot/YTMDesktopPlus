@@ -5,29 +5,28 @@
 }
 
 :root {
-  --bg: #060a06;
-  --bg-raised: #0b120b;
-  --bg-control: #101a10;
-  --bg-control-hover: #16241a;
-  --border: #1c3320;
-  --border-strong: #3f8;
-  --text: #b6ffd0;
-  --text-muted: #62c98c;
-  --text-faint: #3f8f61;
-  --accent: #3f8;
-  --on-accent: #041008;
-  --success: #3f8;
-  --danger: #ff5f5f;
-  --danger-hover: #d64545;
-  --knob: #3f8;
-  --overlay: rgb(0 12 4 / 75%);
-  --scrollbar-thumb: #1c3320;
-  --titlebar-symbol: #3f8;
-  --titlebar-separator: #1c3320;
-  --radius: 0px;
-  --radius-lg: 0px;
-  --font-ui: "VT323", "Courier New", monospace;
+  --bg: #08130f;
+  --bg-raised: #0f1e18;
+  --bg-control: #1b3025;
+  --bg-control-hover: #2a4635;
+  --border: #2a4635;
+  --border-strong: #90bc9f;
+  --text: #defce8;
+  --text-muted: #b0d7bf;
+  --text-faint: #90bc9f;
+  --accent: #83fda0;
+  --on-accent: #08130f;
+  --success: #76e4a4;
+  --danger: #ff6e79;
+  --danger-hover: #ff8794;
+  --knob: #08130f;
+  --overlay: rgb(0 0 0 / 68%);
+  --scrollbar-thumb: #b0d7bf;
+  --titlebar-symbol: #b0d7bf;
+  --titlebar-separator: #2a4635;
+  --radius: 2px;
+  --radius-lg: 4px;
+  --ytmd-highlight: #d3f981;
   --font-title: "VT323", "Courier New", monospace;
   --font-mono: "VT323", "Courier New", monospace;
-  --ytmd-font: "VT323", "Courier New", monospace;
 }

@@ -1,11 +1,14 @@
 {
+  "apiVersion": 1,
+  "author": "WhyKnot",
+  "description": "Soft blue steel and frosted controls.",
+  "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
   "id": "drift",
   "name": "Drift",
-  "version": "1.0.0",
-  "author": "WhyKnot",
-  "description": "Cool blue grey, low contrast, easy on a long listen.",
-  "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
-  "apiVersion": 1,
   "styles": ["theme.css"],
-  "titleBarOverlay": { "color": "#12171d", "symbolColor": "#a9b6c4" }
+  "titleBarOverlay": {
+    "color": "#171e29",
+    "symbolColor": "#c5d3e4"
+  },
+  "version": "2.0.0"
 }

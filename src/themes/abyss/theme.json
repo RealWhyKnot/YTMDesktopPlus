@@ -1,12 +1,15 @@
 {
+  "apiVersion": 1,
+  "author": "WhyKnot",
+  "description": "Deep petrol, sea glass and glints of blue.",
+  "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
   "id": "abyss",
   "name": "Abyss",
-  "version": "1.0.0",
-  "author": "WhyKnot",
-  "description": "Blue-black deep water, a turquoise glint and coral warnings from the dark.",
-  "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
-  "apiVersion": 1,
   "styles": ["theme.css"],
-  "ytmStyles": ["ytm.user.css"],
-  "titleBarOverlay": { "color": "#051620", "symbolColor": "#6fc7bd" }
+  "titleBarOverlay": {
+    "color": "#07151b",
+    "symbolColor": "#a4cdd4"
+  },
+  "version": "2.0.0",
+  "ytmStyles": ["ytm.user.css"]
 }

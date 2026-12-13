@@ -1,33 +1,11 @@
-ytmusic-pivot-bar-item-renderer {
-  position: relative;
+ytmusic-player-bar {
+  box-shadow: inset 0 -1px 0 var(--accent) !important;
 }
 
-ytmusic-pivot-bar-item-renderer::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 2px;
-  background: var(--ytmd-accent);
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform var(--motion-base) var(--ease);
+ytmusic-player-bar .time-info {
+  font-family: var(--font-mono) !important;
 }
 
-ytmusic-pivot-bar-item-renderer[selected]::after,
-ytmusic-pivot-bar-item-renderer:hover::after {
-  transform: scaleX(1);
-}
-
-ytmusic-shelf,
-ytmusic-carousel-shelf-renderer {
-  animation: plot-in var(--motion-slow) var(--ease) both;
-}
-
-@keyframes plot-in {
-  from {
-    opacity: 0;
-    transform: translateX(-8px);
-  }
+ytmusic-pivot-bar-item-renderer[selected] {
+  box-shadow: inset 0 -2px var(--accent);
 }

@@ -6,25 +6,27 @@
 }
 
 :root {
-  --bg: #151011;
-  --bg-raised: #1e1719;
-  --bg-control: #2a2023;
-  --bg-control-hover: #362a2e;
-  --border: #33272b;
-  --border-strong: #d4a24e;
-  --text: #f2e9df;
-  --text-muted: #c4b3a4;
-  --text-faint: #94836f;
-  --accent: #d4a24e;
-  --on-accent: #241505;
-  --success: #7cb47c;
-  --danger: #e04848;
-  --danger-hover: #b93a3a;
-  --knob: #f2e9df;
-  --overlay: rgb(10 6 7 / 72%);
-  --scrollbar-thumb: #453338;
-  --titlebar-symbol: #d4a24e;
-  --titlebar-separator: #33272b;
-  --radius-lg: 12px;
+  --bg: #1a1015;
+  --bg-raised: #29191f;
+  --bg-control: #3b252b;
+  --bg-control-hover: #513039;
+  --border: #513039;
+  --border-strong: #c7a99e;
+  --text: #fcf0e5;
+  --text-muted: #e0c1b3;
+  --text-faint: #c7a99e;
+  --accent: #f3c574;
+  --on-accent: #1a1015;
+  --success: #76e4a4;
+  --danger: #ff6e79;
+  --danger-hover: #ff8794;
+  --knob: #1a1015;
+  --overlay: rgb(0 0 0 / 68%);
+  --scrollbar-thumb: #e0c1b3;
+  --titlebar-symbol: #e0c1b3;
+  --titlebar-separator: #513039;
+  --radius: 7px;
+  --radius-lg: 11px;
+  --ytmd-highlight: #d78c9c;
   --font-title: "Cormorant Garamond", serif;
 }

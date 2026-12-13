@@ -1,31 +1,8 @@
-.titlebar {
-  border-bottom: 1px dashed var(--accent);
+.settings-container .sidebar {
+  background-image: radial-gradient(color-mix(in srgb, var(--accent) 14%, transparent) 1px, transparent 1px);
+  background-size: 12px 12px;
 }
 
 .title-text {
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-}
-
-.sidebar li {
-  position: relative;
-  transition: background-color var(--motion-fast) var(--ease);
-}
-
-.sidebar li::after {
-  content: "";
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 2px;
-  height: 2px;
-  background: var(--accent);
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform var(--motion-base) var(--ease);
-}
-
-.sidebar li[aria-selected="true"]::after,
-.sidebar li:hover::after {
-  transform: scaleX(1);
+  font-family: var(--font-title);
 }

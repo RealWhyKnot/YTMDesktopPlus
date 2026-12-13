@@ -1,13 +1,16 @@
 {
+  "apiVersion": 1,
+  "appStyles": ["app.css"],
+  "author": "WhyKnot",
+  "description": "Cool silver and navy with raised keys.",
+  "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
   "id": "millennium",
   "name": "Millennium",
-  "version": "1.0.0",
-  "author": "WhyKnot",
-  "description": "Grey bevels, a navy title bar and a pixel font, like a media player from 1999.",
-  "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
-  "apiVersion": 1,
   "styles": ["theme.css"],
-  "appStyles": ["app.css"],
-  "ytmStyles": ["ytm.user.css"],
-  "titleBarOverlay": { "color": "#000080", "symbolColor": "#ffffff" }
+  "titleBarOverlay": {
+    "color": "#dce0e7",
+    "symbolColor": "#30425c"
+  },
+  "version": "2.0.0",
+  "ytmStyles": ["ytm.user.css"]
 }

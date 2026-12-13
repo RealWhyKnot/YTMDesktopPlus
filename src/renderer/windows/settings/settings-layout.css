@@ -55,6 +55,10 @@
   padding: 16px;
   cursor: pointer;
   color: var(--text-muted);
+  transition:
+    background-color var(--motion-fast) var(--ease),
+    color var(--motion-fast) var(--ease),
+    box-shadow var(--motion-base) var(--ease);
   font: inherit;
   text-align: left;
 }
@@ -104,6 +108,7 @@
 }
 
 .sidebar .tab[aria-selected="true"] {
+  box-shadow: inset 3px 0 var(--accent);
   background-color: var(--bg-control);
   color: var(--text);
 }
@@ -114,6 +119,7 @@
 
 .restart-banner {
   background-color: var(--accent);
+  color: var(--on-accent);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -148,7 +154,7 @@
   margin: 0 4px;
   background-color: transparent;
   border: 1px solid var(--border-strong);
-  border-radius: 4px;
+  border-radius: var(--radius);
   padding: 8px 16px;
   cursor: pointer;
 }
@@ -157,8 +163,9 @@
 .close-confirm .save-button {
   margin: 0 8px 0 4px;
   background-color: var(--accent);
+  color: var(--on-accent);
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius);
   padding: 8px 16px;
   cursor: pointer;
 }
@@ -200,7 +207,7 @@
 .close-confirm .discard-button {
   background-color: transparent;
   border: 1px solid var(--border-strong);
-  border-radius: 4px;
+  border-radius: var(--radius);
   padding: 8px 16px;
   cursor: pointer;
 }

@@ -6,25 +6,28 @@
 }
 
 :root {
-  --bg: #fdf5f6;
-  --bg-raised: #fff;
-  --bg-control: #f6e6ea;
-  --bg-control-hover: #eed6dd;
-  --border: #ecd8de;
-  --border-strong: #c94f7c;
-  --text: #33232b;
-  --text-muted: #6b4a58;
-  --text-faint: #97717f;
-  --accent: #c94f7c;
+  --bg: #fff3f6;
+  --bg-raised: #fffafc;
+  --bg-control: #f7e2ec;
+  --bg-control-hover: #eed2df;
+  --border: #eed2df;
+  --border-strong: #7b465f;
+  --text: #421d34;
+  --text-muted: #72435a;
+  --text-faint: #7b465f;
+  --accent: #9f235d;
   --on-accent: #fff;
-  --success: #2e7d46;
-  --danger: #b3261e;
-  --danger-hover: #8e1d17;
+  --success: #136541;
+  --danger: #ad3600;
+  --danger-hover: #902111;
   --knob: #fff;
-  --overlay: rgb(51 35 43 / 40%);
-  --scrollbar-thumb: #dcc3cc;
-  --titlebar-symbol: #6b4a58;
-  --titlebar-separator: #eed6dd;
+  --overlay: rgb(15 19 26 / 45%);
+  --scrollbar-thumb: #72435a;
+  --titlebar-symbol: #72435a;
+  --titlebar-separator: #eed2df;
+  --radius: 11px;
+  --radius-lg: 18px;
+  --ytmd-highlight: #674090;
   --ytmd-scheme: light;
   --font-ui: "M PLUS Rounded 1c", sans-serif;
   --font-title: "M PLUS Rounded 1c", sans-serif;

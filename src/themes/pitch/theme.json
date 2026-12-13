@@ -1,13 +1,16 @@
 {
+  "apiVersion": 1,
+  "appStyles": ["app.css"],
+  "author": "WhyKnot",
+  "description": "Pure black with an ice-blue playhead.",
+  "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
   "id": "pitch",
   "name": "Pitch",
-  "version": "1.0.0",
-  "author": "WhyKnot",
-  "description": "True black for OLED, ice-blue light breathing at the edges.",
-  "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
-  "apiVersion": 1,
   "styles": ["theme.css"],
-  "appStyles": ["app.css"],
-  "ytmStyles": ["ytm.user.css"],
-  "titleBarOverlay": { "color": "#000000", "symbolColor": "#4cc9f0" }
+  "titleBarOverlay": {
+    "color": "#000000",
+    "symbolColor": "#cacad2"
+  },
+  "version": "2.0.0",
+  "ytmStyles": ["ytm.user.css"]
 }

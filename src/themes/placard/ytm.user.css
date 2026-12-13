@@ -1,27 +1,12 @@
-ytmusic-two-row-item-renderer,
-tp-yt-paper-icon-button,
-ytmusic-pivot-bar-item-renderer {
-  transition: none !important;
+ytmusic-carousel-shelf-basic-header-renderer .title {
+  font-family: var(--font-title) !important;
+  letter-spacing: -0.035em;
 }
 
-ytmusic-two-row-item-renderer:hover {
-  outline: 3px solid var(--ytmd-accent);
-  outline-offset: -3px;
+ytmusic-player-bar {
+  box-shadow: inset 0 -3px var(--text) !important;
 }
 
-ytmusic-pivot-bar-item-renderer[selected] {
-  background: var(--ytmd-text) !important;
-  color: var(--ytmd-bg) !important;
-}
-
-ytmusic-shelf,
-ytmusic-carousel-shelf-renderer {
-  animation: stamp var(--motion-fast) steps(2, end) both;
-}
-
-@keyframes stamp {
-  from {
-    opacity: 0;
-    transform: scale(1.02);
-  }
+ytmusic-player-bar .image {
+  border-radius: 0 !important;
 }

@@ -1,13 +1,16 @@
 {
+  "apiVersion": 1,
+  "appStyles": ["app.css"],
+  "author": "WhyKnot",
+  "description": "Heavy black type and crisp paper edges.",
+  "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
   "id": "placard",
   "name": "Placard",
-  "version": "1.0.0",
-  "author": "WhyKnot",
-  "description": "Bone white, ink black, no soft edges: motion that cuts instead of eases.",
-  "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
-  "apiVersion": 1,
   "styles": ["theme.css"],
-  "appStyles": ["app.css"],
-  "ytmStyles": ["ytm.user.css"],
-  "titleBarOverlay": { "color": "#f2f0eb", "symbolColor": "#111111" }
+  "titleBarOverlay": {
+    "color": "#f6f5ef",
+    "symbolColor": "#393a36"
+  },
+  "version": "2.0.0",
+  "ytmStyles": ["ytm.user.css"]
 }

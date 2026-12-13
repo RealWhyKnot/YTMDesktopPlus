@@ -1,29 +1,7 @@
-:root {
-  --color-neon-drive-app-background-1: #1b0b3a;
-  --color-neon-drive-app-background-2: #2c1160;
-  --color-neon-drive-app-background-3: #3d1a5e;
-  --color-neon-drive-app-border-bottom-4: #ff2e97;
-  --color-neon-drive-app-text-shadow-5: rgb(255 46 151 / 55%);
-  --color-neon-drive-app-box-shadow-6: rgb(255 46 151 / 45%);
-}
-
-:root .app-root .titlebar {
-  background: linear-gradient(
-    to right,
-    var(--color-neon-drive-app-background-1) 0%,
-    var(--color-neon-drive-app-background-2) 55%,
-    var(--color-neon-drive-app-background-3) 100%
-  );
-  border-bottom: 1px solid var(--color-neon-drive-app-border-bottom-4);
-}
-
 .title-text {
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  text-shadow: 0 0 10px var(--color-neon-drive-app-text-shadow-5);
+  font-family: var(--font-title);
 }
 
-.sidebar li[aria-selected="true"],
-.primary {
-  box-shadow: 0 0 12px var(--color-neon-drive-app-box-shadow-6);
+.sidebar .tab[aria-selected="true"] .material-symbols-outlined {
+  color: var(--ytmd-highlight);
 }

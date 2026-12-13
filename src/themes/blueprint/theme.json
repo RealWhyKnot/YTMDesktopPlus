@@ -1,13 +1,16 @@
 {
+  "apiVersion": 1,
+  "appStyles": ["app.css"],
+  "author": "WhyKnot",
+  "description": "Cobalt ink on a pale drafting grid.",
+  "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
   "id": "blueprint",
   "name": "Blueprint",
-  "version": "1.0.0",
-  "author": "WhyKnot",
-  "description": "Drafting paper and ink blue, every line drawn on like a plotter pass.",
-  "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
-  "apiVersion": 1,
   "styles": ["theme.css"],
-  "appStyles": ["app.css"],
-  "ytmStyles": ["ytm.user.css"],
-  "titleBarOverlay": { "color": "#f4f7fa", "symbolColor": "#46607a" }
+  "titleBarOverlay": {
+    "color": "#eaf2fe",
+    "symbolColor": "#354f74"
+  },
+  "version": "2.0.0",
+  "ytmStyles": ["ytm.user.css"]
 }

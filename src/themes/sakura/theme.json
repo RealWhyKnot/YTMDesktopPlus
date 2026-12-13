@@ -1,13 +1,16 @@
 {
+  "apiVersion": 1,
+  "appStyles": ["app.css"],
+  "author": "WhyKnot",
+  "description": "Berry pink with a soft wisteria sheen.",
+  "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
   "id": "sakura",
   "name": "Sakura",
-  "version": "1.0.0",
-  "author": "WhyKnot",
-  "description": "Blossom white and spring pink, with petals drifting down all day.",
-  "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
-  "apiVersion": 1,
   "styles": ["theme.css"],
-  "appStyles": ["app.css"],
-  "ytmStyles": ["ytm.user.css"],
-  "titleBarOverlay": { "color": "#fdf5f6", "symbolColor": "#6b4a58" }
+  "titleBarOverlay": {
+    "color": "#fff3f6",
+    "symbolColor": "#72435a"
+  },
+  "version": "2.0.0",
+  "ytmStyles": ["ytm.user.css"]
 }

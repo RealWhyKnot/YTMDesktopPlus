@@ -148,3 +148,47 @@ ytmusic-background-overlay-renderer.ytmusic-item-thumbnail-overlay-renderer {
 .background-gradient.ytmusic-browse-response {
   background-image: linear-gradient(color-mix(in srgb, var(--ytmd-bg) 70%, transparent), var(--ytmd-bg)) !important;
 }
+
+ytmusic-player-bar #progressContainer #primaryProgress,
+ytmusic-player-bar #sliderBar #primaryProgress {
+  background-image: linear-gradient(90deg, var(--ytmd-accent), var(--ytmd-highlight, var(--ytmd-accent))) !important;
+}
+
+ytmusic-player-bar .slider-knob-inner {
+  transition: box-shadow var(--motion-fast) var(--ease);
+}
+
+ytmusic-player-bar :is(#progressContainer, #sliderBar):hover .slider-knob-inner {
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--ytmd-accent) 22%, transparent);
+}
+
+ytmusic-player-bar :is(#play-pause-button, .next-button, .previous-button) {
+  transition:
+    scale var(--motion-fast) var(--ease),
+    color var(--motion-fast) var(--ease);
+}
+
+ytmusic-player-bar :is(#play-pause-button, .next-button, .previous-button):active {
+  scale: 0.91;
+}
+
+ytmusic-player-bar .image {
+  border-radius: var(--radius);
+}
+
+ytmusic-player-queue-item,
+ytmusic-responsive-list-item-renderer {
+  transition: background-color var(--motion-fast) var(--ease);
+}
+
+ytmusic-player-queue-item[selected] {
+  background-color: color-mix(in srgb, var(--ytmd-accent) 10%, var(--ytmd-bg));
+  box-shadow: inset 3px 0 var(--ytmd-accent);
+}
+
+@media (hover: hover) {
+  ytmusic-responsive-list-item-renderer:hover,
+  ytmusic-player-queue-item:not([selected]):hover {
+    background-color: var(--ytmd-hover);
+  }
+}

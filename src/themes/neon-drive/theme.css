@@ -6,25 +6,27 @@
 }
 
 :root {
-  --bg: #0f0722;
-  --bg-raised: #180d33;
-  --bg-control: #241247;
-  --bg-control-hover: #321c5e;
-  --border: #321c5e;
-  --border-strong: #ff2e97;
-  --text: #f0e9ff;
-  --text-muted: #b8a6e8;
-  --text-faint: #8b78c0;
-  --accent: #ff2e97;
-  --on-accent: #12061f;
-  --success: #22d3ee;
-  --danger: #ff6b1a;
-  --danger-hover: #d4550f;
-  --knob: #22d3ee;
-  --overlay: rgb(8 3 20 / 72%);
-  --scrollbar-thumb: #3a2170;
-  --titlebar-symbol: #22d3ee;
-  --titlebar-separator: #321c5e;
-  --radius-lg: 10px;
+  --bg: #140f21;
+  --bg-raised: #231934;
+  --bg-control: #312343;
+  --bg-control-hover: #463358;
+  --border: #463358;
+  --border-strong: #bfa6d9;
+  --text: #fff2fb;
+  --text-muted: #dabeed;
+  --text-faint: #bfa6d9;
+  --accent: #ff86dd;
+  --on-accent: #140f21;
+  --success: #76e4a4;
+  --danger: #ff5157;
+  --danger-hover: #ff8794;
+  --knob: #140f21;
+  --overlay: rgb(0 0 0 / 68%);
+  --scrollbar-thumb: #dabeed;
+  --titlebar-symbol: #dabeed;
+  --titlebar-separator: #463358;
+  --radius: 5px;
+  --radius-lg: 9px;
+  --ytmd-highlight: #71dcf4;
   --font-title: "Orbitron", sans-serif;
 }

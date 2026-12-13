@@ -1,16 +1,8 @@
-:root {
-  --color-velvet-app-box-shadow-1: rgb(212 162 78 / 35%);
-}
-
 .title-text {
-  letter-spacing: 0.06em;
+  font-family: var(--font-title);
+  letter-spacing: 0.025em;
 }
 
-.sidebar li,
-button {
-  transition: background-color var(--motion-fast) var(--ease);
-}
-
-.sidebar li[aria-selected="true"] {
-  box-shadow: 0 0 14px var(--color-velvet-app-box-shadow-1);
+.sidebar .tab[aria-selected="true"] .material-symbols-outlined {
+  color: var(--accent);
 }

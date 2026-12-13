@@ -1,13 +1,16 @@
 {
+  "apiVersion": 1,
+  "appStyles": ["app.css"],
+  "author": "WhyKnot",
+  "description": "Green phosphor with a soft black surround.",
+  "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
   "id": "cathode",
   "name": "Cathode",
-  "version": "1.0.0",
-  "author": "WhyKnot",
-  "description": "Phosphor green on a dark tube, with scanlines and a little glow.",
-  "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
-  "apiVersion": 1,
   "styles": ["theme.css"],
-  "appStyles": ["app.css"],
-  "ytmStyles": ["ytm.user.css"],
-  "titleBarOverlay": { "color": "#060a06", "symbolColor": "#33ff88" }
+  "titleBarOverlay": {
+    "color": "#08130f",
+    "symbolColor": "#b0d7bf"
+  },
+  "version": "2.0.0",
+  "ytmStyles": ["ytm.user.css"]
 }
