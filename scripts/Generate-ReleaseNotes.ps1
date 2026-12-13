@@ -23,8 +23,18 @@ function Format-AuthorCredit {
     return "[$Author](https://github.com/$Author)"
 }
 
+function Remove-BuildStamp {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([AllowNull()][AllowEmptyString()][string]$Subject)
+
+    if (-not $Subject) { return '' }
+    return ($Subject -replace '\s*\(\d{4}\.\d+\.\d+\.\d+(?:-(?:[A-Fa-f0-9]{4,8}|beta))?\)\s*$', '').Trim()
+}
+
 if (-not (Test-Path -LiteralPath $CommitsPath)) { throw "Commits file not found at $CommitsPath" }
-$commits = @([IO.File]::ReadAllText($CommitsPath) | ConvertFrom-Json)
+$parsed = [IO.File]::ReadAllText($CommitsPath) | ConvertFrom-Json
+$commits = if ($null -eq $parsed) { @() } else { @($parsed) }
 
 $sections = New-Object System.Collections.Specialized.OrderedDictionary
 $sections.Add('Features', @())
@@ -55,8 +65,11 @@ $typeMap = @{
 }
 
 foreach ($commit in $commits) {
+    if (-not $commit.subject) { continue }
+    $subject = Remove-BuildStamp -Subject $commit.subject
+    if (-not $subject) { continue }
     $section = 'Other Changes'
-    if ($commit.subject -match '^([a-z]+)(\([^)]*\))?!?:') {
+    if ($subject -match '^([a-z]+)(\([^)]*\))?!?:') {
         $type = $Matches[1]
         if ($typeMap.ContainsKey($type)) { $section = $typeMap[$type] }
     }
@@ -66,7 +79,7 @@ foreach ($commit in $commits) {
     if ($null -ne $login -and $login.Value) {
         $author = " by $(Format-AuthorCredit -Author $login.Value)"
     }
-    $sections[$section] = @($sections[$section]) + "* $($commit.subject)$author in $shortSha"
+    $sections[$section] = @($sections[$section]) + "* $subject$author in $shortSha"
 }
 
 $lines = [Collections.Generic.List[string]]::new()
