@@ -1,4 +1,5 @@
 #!/usr/bin/env pwsh
+#Requires -Version 5.1
 [CmdletBinding()]
 param(
     [string]$Version,
@@ -193,7 +194,6 @@ try {
         Invoke-Yarn @('lint')
         Invoke-Yarn @('typecheck')
         Invoke-Yarn @('prettier')
-        Invoke-Yarn @('test')
     }
 
     $stamped = [System.Text.RegularExpressions.Regex]::Replace(

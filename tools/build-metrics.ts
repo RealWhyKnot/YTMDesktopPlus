@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { FilesystemDirectoryEntry } from "@electron/asar/lib/filesystem";
@@ -96,7 +96,8 @@ if (asarPath) {
   };
 }
 
-const outPath = process.argv[2] ?? path.join(REPO_ROOT, "tools", "test-harness", "runs", "build-metrics.json");
+const outPath = process.argv[2] ?? path.join(REPO_ROOT, "out", "build-metrics.json");
+mkdirSync(path.dirname(outPath), { recursive: true });
 writeFileSync(outPath, JSON.stringify(report, null, 2));
 
 console.log(`.vite  ${report.vite.totalMb} MB across ${report.vite.fileCount} files`);

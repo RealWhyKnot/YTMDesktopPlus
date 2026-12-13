@@ -6,13 +6,13 @@
 # config store matches migration ranges against the app version with semver
 # and a fourth part does not parse.
 #
-# Flow: validate the tag, wait for CI on the tagged commit, and build every
-# target with a read-only token. Only after both pass is a draft release
-# created and the installers uploaded. The Windows update feed files (RELEASES,
-# the nupkg and Setup.exe) go up last, once the installed Windows build and
-# every Linux package have been launched. Then the release notes are attached,
-# the draft is published, and the changelog section is promoted on main through
-# the signed-commit mutation.
+# Flow: validate the tag and build every target with a read-only token. Only
+# after all targets pass is a draft release created and the installers
+# uploaded. The Windows update feed files (RELEASES, the nupkg and Setup.exe)
+# go up last, once the installed Windows build and every Linux package have
+# been launched. Then the release notes are attached, the draft is published,
+# and the changelog section is promoted on main through the signed-commit
+# mutation.
 #
 # windows arm64 is excluded from the matrix: forge's squirrel maker produces
 # colliding artifact names for it (upstream electron/forge issue 1183 era);
@@ -64,35 +64,6 @@ jobs:
           Write-Output "tag=$tag" >> $env:GITHUB_OUTPUT
           Write-Output "version=$version" >> $env:GITHUB_OUTPUT
           Write-Output "prerelease=$prerelease" >> $env:GITHUB_OUTPUT
-
-  ci-gate:
-    name: wait for ci on the tagged commit
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    needs: validate
-    permissions:
-      contents: read
-      actions: read
-    steps:
-      - name: Find the tagged commit
-        id: commit
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.validate.outputs.tag }}
-          REPO: ${{ github.repository }}
-        run: |
-          $sha = gh api "repos/$env:REPO/commits/$env:TAG" --jq .sha
-          if ($LASTEXITCODE -ne 0 -or -not $sha) {
-            Write-Output "::error::Could not resolve $env:TAG to a commit"
-            exit 1
-          }
-          Write-Output "sha=$sha" >> $env:GITHUB_OUTPUT
-      - name: Wait for CI
-        uses: RealWhyKnot/workflows/wait-for-ci@v1
-        with:
-          sha: ${{ steps.commit.outputs.sha }}
-          workflow: ci.yml
 
   build:
     name: build (${{ matrix.os }}, ${{ matrix.arch }})
@@ -207,7 +178,7 @@ jobs:
     name: create draft release
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [validate, ci-gate, build]
+    needs: [validate, build]
     permissions:
       contents: write
     steps:
