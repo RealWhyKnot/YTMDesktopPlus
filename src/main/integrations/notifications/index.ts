@@ -3,12 +3,16 @@ import { playerStateStore, playerEvents, type Thumbnail, type VideoDetails, Vide
 import type { Integration } from "../integration";
 import { launchPauseArmedFor } from "../../playback/launch-pause";
 import log from "electron-log";
-import https from "https";
 
-function getLowestResThumbnail(thumbnails: Thumbnail[]) {
+export const THUMBNAIL_FETCH_TIMEOUT_MS = 5_000;
+export const MAX_THUMBNAIL_BYTES = 2 * 1024 * 1024;
+
+const ALLOWED_IMAGE_MIME = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+
+function getLowestResThumbnail(thumbnails: Thumbnail[]): string | null {
   let currentWidth = 1024;
   let currentHeight = 1024;
-  let url = null;
+  let url: string | null = null;
   for (const thumbnail of thumbnails) {
     if (thumbnail.width < currentWidth && thumbnail.height < currentHeight && thumbnail.width > 100 && thumbnail.height > 100) {
       currentWidth = thumbnail.width;
@@ -19,60 +23,94 @@ function getLowestResThumbnail(thumbnails: Thumbnail[]) {
   return url;
 }
 
-function displayNotification(videoDetails: VideoDetails, imageData: string | null) {
-  const notificationData: NotificationConstructorOptions = {
-    title: videoDetails.title,
-    body: videoDetails.author,
-    silent: true,
-    urgency: "low",
-  };
-
-  if (imageData !== null) {
-    const notificationImage = nativeImage.createFromDataURL("data:image/jpeg;base64," + imageData);
-
-    notificationData.icon = notificationImage;
-  }
-
-  const notification = new Notification(notificationData);
-  notification.show();
-  setTimeout(() => {
-    notification.close();
-  }, 5 * 1000);
+function parseImageMime(contentType: string | null): string | null {
+  const normalized = contentType?.split(";")[0]?.trim().toLowerCase() ?? "";
+  if (normalized === "") return "image/jpeg";
+  return ALLOWED_IMAGE_MIME.has(normalized) ? normalized : null;
 }
 
-function getUrlContents(url: string | null) {
-  return new Promise<string>((resolve, reject) => {
-    if (url === null) {
-      reject(new Error("Notification thumbnail is unavailable"));
-      return;
+async function readBoundedBytes(response: Response, maxBytes: number): Promise<Buffer | null> {
+  const contentLength = response.headers.get("content-length");
+  if (contentLength !== null) {
+    const parsedLength = Number(contentLength);
+    if (Number.isFinite(parsedLength) && parsedLength > maxBytes) {
+      await response.body?.cancel().catch((error: unknown) => log.debug("Notification thumbnail stream cancel failed", error));
+      return null;
     }
-    const request = https.get(url, (res) => {
-      const data: Buffer[] = [];
-      res.on("data", (chunk: unknown) => {
-        if (!Buffer.isBuffer(chunk)) {
-          reject(new TypeError("Notification thumbnail response contained a non-buffer chunk"));
-          return;
-        }
-        data.push(chunk);
-      });
+  }
+  if (!response.body) {
+    const buffer = Buffer.from(await response.arrayBuffer());
+    return buffer.byteLength <= maxBytes ? buffer : null;
+  }
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  try {
+    for (let result = await reader.read(); !result.done; result = await reader.read()) {
+      totalBytes += result.value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel().catch((error: unknown) => log.debug("Notification thumbnail stream cancel failed", error));
+        return null;
+      }
+      chunks.push(result.value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return Buffer.concat(chunks, totalBytes);
+}
 
-      res.on("end", () => {
-        resolve(Buffer.concat(data).toString("base64"));
-      });
-      res.on("error", (err) => {
-        reject(err);
-      });
-    });
+export async function fetchThumbnailDataUrl(url: string | null): Promise<string | null> {
+  if (url === null) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "https:") return null;
 
-    request.on("error", function (e) {
-      reject(e);
-    });
-  });
+  const response = await fetch(parsed.toString(), { signal: AbortSignal.timeout(THUMBNAIL_FETCH_TIMEOUT_MS) });
+  if (!response.ok) {
+    await response.body?.cancel().catch((error: unknown) => log.debug("Notification thumbnail stream cancel failed", error));
+    return null;
+  }
+  const mime = parseImageMime(response.headers.get("content-type"));
+  if (mime === null) {
+    await response.body?.cancel().catch((error: unknown) => log.debug("Notification thumbnail stream cancel failed", error));
+    return null;
+  }
+  const bytes = await readBoundedBytes(response, MAX_THUMBNAIL_BYTES);
+  if (bytes === null || bytes.byteLength === 0) return null;
+  return `data:${mime};base64,${bytes.toString("base64")}`;
 }
 
 export class NowPlayingNotifications implements Integration {
   private isEnabled = false;
   private lastDetails: VideoDetails | null = null;
+  private notificationGeneration = 0;
+  private closeTimers = new Set<ReturnType<typeof setTimeout>>();
+
+  private displayNotification(videoDetails: VideoDetails, iconDataUrl: string | null): void {
+    const notificationData: NotificationConstructorOptions = {
+      title: videoDetails.title,
+      body: videoDetails.author,
+      silent: true,
+      urgency: "low",
+    };
+
+    if (iconDataUrl !== null) {
+      notificationData.icon = nativeImage.createFromDataURL(iconDataUrl);
+    }
+
+    const notification = new Notification(notificationData);
+    notification.show();
+    const timer = setTimeout(() => {
+      this.closeTimers.delete(timer);
+      notification.close();
+    }, 5 * 1000);
+    this.closeTimers.add(timer);
+  }
 
   private evaluate = (): void => {
     try {
@@ -98,18 +136,22 @@ export class NowPlayingNotifications implements Integration {
       }
 
       this.lastDetails = details;
+      const generation = ++this.notificationGeneration;
+      const thumbnailUrl = details.thumbnails.length > 0 ? getLowestResThumbnail(details.thumbnails) : null;
 
-      if (details.thumbnails.length > 0) {
-        getUrlContents(getLowestResThumbnail(details.thumbnails))
-          .then(function (data: string) {
-            displayNotification(details, data);
+      if (thumbnailUrl !== null) {
+        void fetchThumbnailDataUrl(thumbnailUrl)
+          .catch((error: unknown) => {
+            log.debug("Notification thumbnail fetch failed", error);
+            return null;
           })
-          .catch(function () {
-            displayNotification(details, null);
+          .then((iconDataUrl) => {
+            if (!this.isEnabled || generation !== this.notificationGeneration) return;
+            this.displayNotification(details, iconDataUrl);
           })
           .catch((error: unknown) => log.error("Now playing notification failed", error));
       } else {
-        displayNotification(details, null);
+        this.displayNotification(details, null);
       }
     }
   }
@@ -125,11 +167,15 @@ export class NowPlayingNotifications implements Integration {
       this.isEnabled = true;
     }
   }
+
   public disable(): void {
     if (this.isEnabled) {
       playerEvents.off("trackChanged", this.evaluate);
       playerEvents.off("playStateChanged", this.evaluate);
       this.isEnabled = false;
+      this.notificationGeneration++;
+      for (const timer of this.closeTimers) clearTimeout(timer);
+      this.closeTimers.clear();
     }
   }
 }
