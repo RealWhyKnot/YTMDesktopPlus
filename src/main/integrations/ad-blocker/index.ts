@@ -6,7 +6,7 @@ import path from "path";
 import type { ElectronBlocker } from "@ghostery/adblocker-electron";
 
 import type { Integration } from "../integration";
-import { ENGINE_CONFIG, isCacheStale, LEGACY_CACHE_FILES } from "./cache";
+import { ENGINE_CONFIG, fetchFilterList, isCacheStale, LEGACY_CACHE_FILES, writeCacheFile } from "./cache";
 
 import enableScript from "./script/enable.script?raw";
 import disableScript from "./script/disable.script?raw";
@@ -131,7 +131,7 @@ export class AdBlocker implements Integration {
   }
 
   private scheduleRetry(): void {
-    if (this.retryTimer !== null) return;
+    if (!this.isEnabled || this.retryTimer !== null) return;
     this.retryTimer = setTimeout(() => {
       this.retryTimer = null;
       if (!this.isEnabled || this.refreshing !== null) return;
@@ -167,10 +167,10 @@ export class AdBlocker implements Integration {
   private async download(): Promise<ElectronBlocker | null> {
     try {
       const { ElectronBlocker, adsAndTrackingLists } = await loadAdBlockerModule();
-      const blocker = await ElectronBlocker.fromLists(fetch, adsAndTrackingLists, ENGINE_CONFIG);
+      const blocker = await ElectronBlocker.fromLists(fetchFilterList, adsAndTrackingLists, ENGINE_CONFIG);
       try {
         if (this.cachePath === null) throw new Error("Ad blocker cache path has not been provided");
-        await fs.writeFile(this.cachePath, blocker.serialize());
+        await writeCacheFile(this.cachePath, blocker.serialize());
       } catch (error) {
         log.warn("Ad blocker filter cache could not be saved", error);
       }
@@ -207,10 +207,10 @@ export class AdBlocker implements Integration {
     if (cache === "fresh") {
       try {
         const { ElectronBlocker, adsAndTrackingLists } = await loadAdBlockerModule();
-        const blocker = await ElectronBlocker.fromLists(fetch, adsAndTrackingLists, ENGINE_CONFIG, {
+        const blocker = await ElectronBlocker.fromLists(fetchFilterList, adsAndTrackingLists, ENGINE_CONFIG, {
           path: cachePath,
           read: fs.readFile,
-          write: fs.writeFile,
+          write: writeCacheFile,
         });
         return this.adopt(blocker, "cached");
       } catch (error) {
