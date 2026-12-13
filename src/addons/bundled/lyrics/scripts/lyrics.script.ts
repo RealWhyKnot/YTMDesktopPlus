@@ -122,7 +122,14 @@ export function runScript(payload: unknown) {
   };
 
   const kick = () => {
-    if (!state.frame && state.tab && state.root?.isConnected && state.data?.timed && state.tab.getClientRects().length > 0) {
+    if (
+      !state.frame &&
+      state.tab &&
+      state.root?.isConnected &&
+      state.data?.timed &&
+      !state.tab.hasAttribute("hidden") &&
+      state.tab.getClientRects().length > 0
+    ) {
       state.frame = requestAnimationFrame(tick);
     }
   };
@@ -259,7 +266,9 @@ export function runScript(payload: unknown) {
   const tick = () => {
     state.frame = 0;
     const tab = state.tab;
-    if (!tab || !state.root || !state.root.isConnected || !state.data || !state.data.timed || tab.getClientRects().length === 0) return;
+    if (!tab || !state.root || !state.root.isConnected || !state.data || !state.data.timed || tab.hasAttribute("hidden") || tab.getClientRects().length === 0) {
+      return;
+    }
 
     const video = document.querySelector("video");
     bindVideo(video);
@@ -339,7 +348,7 @@ export function runScript(payload: unknown) {
       state.snapNext = true;
     }
     tab.classList.add("ytmd-lyrics-on");
-    const isVisible = tab.getClientRects().length > 0;
+    const isVisible = !tab.hasAttribute("hidden") && tab.getClientRects().length > 0;
     if (!isVisible) {
       state.snapNext = true;
       return;

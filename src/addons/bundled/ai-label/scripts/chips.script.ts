@@ -62,10 +62,14 @@ function isState(value: unknown): value is State {
   return isRecord(value) && value.labels instanceof Map && isRecord(value.directory) && Array.isArray(value.watches) && typeof value.schedule === "function";
 }
 
+function isQuickHidden(element: Element): boolean {
+  return element.hasAttribute("hidden") || (element instanceof HTMLElement && (Boolean(element.hidden) || element.style.display === "none"));
+}
+
 function isElementHidden(element: Element, cache: WeakMap<Element, boolean>): boolean {
   const wasHidden = cache.get(element);
   if (wasHidden !== undefined) return wasHidden;
-  if (element.hasAttribute("hidden") || (element instanceof HTMLElement && (element.hidden || element.style.display === "none"))) {
+  if (isQuickHidden(element)) {
     cache.set(element, true);
     return true;
   }
@@ -140,8 +144,11 @@ function planChip(
 ) {
   if (!host) return;
   const existing = host.querySelector(`:scope > .${CHIP}`);
-  const isHostVisible = !shouldRequireVisible || isVisible(host, plan.visibilityCache);
-  if (!source || !isHostVisible) {
+  if (!source) {
+    if (existing) plan.removals.add(existing);
+    return;
+  }
+  if (shouldRequireVisible && !isVisible(host, plan.visibilityCache)) {
     if (existing) plan.removals.add(existing);
     return;
   }
@@ -357,14 +364,14 @@ function render(state: State) {
       cardArtistsMap.set(card, planCardShelf(plan, state, card));
     }
     for (const row of container.querySelectorAll("ytmusic-responsive-list-item-renderer")) {
-      if (!isVisible(row, plan.visibilityCache)) {
+      if (isQuickHidden(row)) {
         queueClearChips(plan, row);
         continue;
       }
       planListItem(plan, state, row, pageContext, cardArtistsMap);
     }
     for (const card of container.querySelectorAll("ytmusic-two-row-item-renderer")) {
-      if (!isVisible(card, plan.visibilityCache)) {
+      if (isQuickHidden(card)) {
         queueClearChips(plan, card);
         continue;
       }
