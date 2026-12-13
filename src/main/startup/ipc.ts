@@ -1,4 +1,5 @@
 import { attachYtmView, detachYtmView } from "../windows/ytm-view-lifecycle";
+import { syncYtmViewBounds } from "../windows/ytm-view-bounds";
 import { app, autoUpdater, dialog, ipcMain, safeStorage, session, shell } from "electron";
 import log from "electron-log";
 import path from "path";
@@ -64,15 +65,13 @@ export function installApplicationIpc(context: MainContext) {
       if (!isYtmViewPage(event, ytmViewLoadedOrigins)) return;
 
       context.memoryStore.set("ytmViewLoading", false);
-      if (context.ytmViewLoadTimeout !== null) clearTimeout(context.ytmViewLoadTimeout);
+      if (context.ytmViewLoadTimeout !== null) {
+        clearTimeout(context.ytmViewLoadTimeout);
+        context.ytmViewLoadTimeout = null;
+      }
       log.info("YTM view loaded");
       attachYtmView(context.mainWindow, context.ytmView);
-      context.ytmView.setBounds({
-        x: 0,
-        y: 36,
-        width: context.mainWindow.getContentBounds().width,
-        height: context.mainWindow.getContentBounds().height - 36,
-      });
+      syncYtmViewBounds(context.mainWindow, context.ytmView);
       if (process.env.NODE_ENV === "development" && !isTestRun()) {
         context.ytmView.webContents.openDevTools({
           mode: "detach",
@@ -131,7 +130,10 @@ export function installApplicationIpc(context: MainContext) {
       return;
     }
 
-    if (context.ytmViewLoadTimeout !== null) clearTimeout(context.ytmViewLoadTimeout);
+    if (context.ytmViewLoadTimeout !== null) {
+      clearTimeout(context.ytmViewLoadTimeout);
+      context.ytmViewLoadTimeout = null;
+    }
     log.error(`YTM view hook failed at stage '${stage}'`, detail);
     context.memoryStore.set("ytmViewLoadingError", true);
     context.memoryStore.set(
@@ -279,6 +281,11 @@ export function installApplicationIpc(context: MainContext) {
         detachYtmView(context.mainWindow, context.ytmView);
       }
 
+      if (context.ytmViewLoadTimeout !== null) {
+        clearTimeout(context.ytmViewLoadTimeout);
+        context.ytmViewLoadTimeout = null;
+      }
+
       cancelCue();
 
       const contents = context.ytmView.webContents;
@@ -414,7 +421,7 @@ export function installApplicationIpc(context: MainContext) {
   ipcMain.on("app:checkForUpdates", (event) => {
     if (!isSettingsSender(event.sender)) return;
 
-    if (!context.isAppUpdateAvailable || !context.isAppUpdateDownloaded) {
+    if (context.updatesSupported() && (!context.isAppUpdateAvailable || !context.isAppUpdateDownloaded)) {
       autoUpdater.checkForUpdates();
     }
   });
@@ -440,7 +447,8 @@ export function installApplicationIpc(context: MainContext) {
 
   log.info("Setup IPC handlers");
 
-  session.fromPartition(app.isPackaged ? "persist:ytmview" : "persist:ytmview-dev").setPermissionCheckHandler((webContents, permission) => {
+  const ytmSession = session.fromPartition(app.isPackaged ? "persist:ytmview" : "persist:ytmview-dev");
+  ytmSession.setPermissionCheckHandler((webContents, permission) => {
     if (webContents !== null && isYtmViewSender(webContents)) {
       if (permission === "fullscreen") {
         return true;
@@ -449,7 +457,7 @@ export function installApplicationIpc(context: MainContext) {
 
     return false;
   });
-  session.fromPartition(app.isPackaged ? "persist:ytmview" : "persist:ytmview-dev").setPermissionRequestHandler((webContents, permission, callback) => {
+  ytmSession.setPermissionRequestHandler((webContents, permission, callback) => {
     if (isYtmViewSender(webContents)) {
       if (permission === "fullscreen") {
         callback(true);
@@ -466,8 +474,8 @@ export function installApplicationIpc(context: MainContext) {
     callback(appWindowPermissionAllowed(appWindowPermissionDeps, webContents, permission))
   );
 
-  session.fromPartition(app.isPackaged ? "persist:ytmview" : "persist:ytmview-dev").protocol.handle(MEDIA_SCHEME, serveMediaScheme);
-  blockWatchHistoryWrites(session.fromPartition(app.isPackaged ? "persist:ytmview" : "persist:ytmview-dev"));
+  ytmSession.protocol.handle(MEDIA_SCHEME, serveMediaScheme);
+  blockWatchHistoryWrites(ytmSession);
 
   log.info("Setup permission handlers");
 

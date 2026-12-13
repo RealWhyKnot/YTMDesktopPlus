@@ -143,6 +143,7 @@ class PlayerStateStore {
   private eventEmitter = new EventEmitter();
 
   constructor() {
+    this.eventEmitter.setMaxListeners(100);
     this.eventEmitter.on("error", (error) => {
       log.error("PlayerStateStore EventEmitter threw an error", error);
     });

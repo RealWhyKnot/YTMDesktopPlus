@@ -4,15 +4,9 @@ import { BrowserWindow, shell, type BrowserWindowConstructorOptions } from "elec
 import { stallTasks } from "../stall-watch";
 import { keepsWindowsOffscreen } from "../test-seams";
 
-export const TITLE_BAR_OVERLAY = {
-  color: "#000000",
-  symbolColor: "#BBBBBB",
-  height: 36,
-};
+import { DEFAULT_TITLE_BAR_OVERLAY, type TitleBarOverlay } from "./title-bar-overlay";
 
-type TitleBarOverlay = { color: string; symbolColor: string; height: number };
-
-let titleBarOverlayProvider: () => TitleBarOverlay = () => TITLE_BAR_OVERLAY;
+let titleBarOverlayProvider: () => TitleBarOverlay = () => DEFAULT_TITLE_BAR_OVERLAY;
 
 export function setTitleBarOverlayProvider(provider: () => TitleBarOverlay): void {
   titleBarOverlayProvider = provider;
