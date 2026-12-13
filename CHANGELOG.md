@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [v2026.1213.1-beta](https://github.com/RealWhyKnot/YTMDesktopPlus/releases/tag/v2026.1213.1-beta) - 2026-12-13
+
 - fix: strip build stamps from release changelogs
 
 ## [v2026.1213.0](https://github.com/RealWhyKnot/YTMDesktopPlus/releases/tag/v2026.1213.0) - 2026-12-13
