@@ -1,24 +1,36 @@
 :root {
-  --bg: #07151b;
-  --bg-raised: #0c212b;
-  --bg-control: #15313f;
-  --bg-control-hover: #204453;
-  --border: #204453;
-  --border-strong: #92b8c2;
-  --text: #e6fafa;
-  --text-muted: #a4cdd4;
-  --text-faint: #92b8c2;
-  --accent: #4ce2cf;
-  --on-accent: #07151b;
+  --bg: #04151d;
+  --bg-raised: #082630;
+  --bg-control: #0d3542;
+  --bg-control-hover: #134b5b;
+  --border: #134b5b;
+  --border-strong: #8bbac6;
+  --text: #e2fffc;
+  --text-muted: #b4e2e5;
+  --text-faint: #a7d0d7;
+  --accent: #47ead2;
+  --on-accent: #04151d;
   --success: #76e4a4;
-  --danger: #ff6e79;
+  --danger: #ff626d;
   --danger-hover: #ff8794;
-  --knob: #07151b;
-  --overlay: rgb(0 0 0 / 68%);
-  --scrollbar-thumb: #a4cdd4;
-  --titlebar-symbol: #a4cdd4;
-  --titlebar-separator: #204453;
-  --radius: 6px;
-  --radius-lg: 10px;
-  --ytmd-highlight: #66bdf8;
+  --knob: #04151d;
+  --overlay: rgb(0 0 0 / 65%);
+  --scrollbar-thumb: #8bbac6;
+  --titlebar-symbol: #b4e2e5;
+  --titlebar-separator: #134b5b;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --ytmd-scheme: dark;
+  --font-title: "Trebuchet MS", sans-serif;
+  --ytmd-highlight: #65b8ff;
+  --ytmd-key: 50%;
+  --ytmd-scene:
+    linear-gradient(transparent, var(--bg) 560px),
+    repeating-radial-gradient(circle at 82% 74px, transparent 0 53px, color-mix(in srgb, var(--accent) 10%, transparent) 54px, transparent 55px 74px),
+    radial-gradient(ellipse 80% 480px at 82% 0, var(--bg-control), var(--bg));
+  --ytmd-mark:
+    radial-gradient(circle at 74% 29%, var(--text) 0 5%, transparent 6%), radial-gradient(circle at 33% 59%, var(--accent) 0 4%, transparent 5%),
+    repeating-radial-gradient(circle, transparent 0 17%, var(--accent) 18% 20%, transparent 21% 22%), conic-gradient(from 48deg, var(--bg) 55%, var(--accent));
+  --ytmd-cut: circle(47%);
+  --ytmd-deck: radial-gradient(ellipse 40% 120% at 0 100%, var(--bg-control), transparent), var(--bg-raised);
 }

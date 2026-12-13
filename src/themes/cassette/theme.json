@@ -2,15 +2,15 @@
   "apiVersion": 1,
   "appStyles": ["app.css"],
   "author": "WhyKnot",
-  "description": "Amber meters and smoked walnut.",
+  "description": "A smoked tape deck with amber keys and a segmented tape counter.",
   "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
   "id": "cassette",
   "name": "Cassette",
   "styles": ["theme.css"],
   "titleBarOverlay": {
-    "color": "#1c1917",
-    "symbolColor": "#d8c4ae"
+    "color": "#1b1612",
+    "symbolColor": "#f0dab8"
   },
-  "version": "2.0.0",
+  "version": "3.0.0",
   "ytmStyles": ["ytm.user.css"]
 }

@@ -1,15 +1,15 @@
 {
   "apiVersion": 1,
   "author": "WhyKnot",
-  "description": "Deep petrol, sea glass and glints of blue.",
+  "description": "A deep-sea listening station with sonar rings and a porthole around the play key.",
   "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
   "id": "abyss",
   "name": "Abyss",
   "styles": ["theme.css"],
   "titleBarOverlay": {
-    "color": "#07151b",
-    "symbolColor": "#a4cdd4"
+    "color": "#04151d",
+    "symbolColor": "#b4e2e5"
   },
-  "version": "2.0.0",
+  "version": "3.0.0",
   "ytmStyles": ["ytm.user.css"]
 }

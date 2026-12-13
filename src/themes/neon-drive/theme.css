@@ -6,27 +6,52 @@
 }
 
 :root {
-  --bg: #140f21;
-  --bg-raised: #231934;
-  --bg-control: #312343;
-  --bg-control-hover: #463358;
-  --border: #463358;
-  --border-strong: #bfa6d9;
-  --text: #fff2fb;
-  --text-muted: #dabeed;
-  --text-faint: #bfa6d9;
-  --accent: #ff86dd;
-  --on-accent: #140f21;
+  --bg: #140e24;
+  --bg-raised: #221336;
+  --bg-control: #351e4a;
+  --bg-control-hover: #4a2c65;
+  --border: #4a2c65;
+  --border-strong: #c6a1db;
+  --text: #fff0ff;
+  --text-muted: #ead2f6;
+  --text-faint: #d8bae7;
+  --accent: #ff86d1;
+  --on-accent: #140e24;
   --success: #76e4a4;
-  --danger: #ff5157;
+  --danger: #ff626d;
   --danger-hover: #ff8794;
-  --knob: #140f21;
-  --overlay: rgb(0 0 0 / 68%);
-  --scrollbar-thumb: #dabeed;
-  --titlebar-symbol: #dabeed;
-  --titlebar-separator: #463358;
+  --knob: #140e24;
+  --overlay: rgb(0 0 0 / 65%);
+  --scrollbar-thumb: #c6a1db;
+  --titlebar-symbol: #ead2f6;
+  --titlebar-separator: #4a2c65;
   --radius: 5px;
   --radius-lg: 9px;
-  --ytmd-highlight: #71dcf4;
+  --ytmd-scheme: dark;
   --font-title: "Orbitron", sans-serif;
+  --ytmd-highlight: #6de7ff;
+  --ytmd-key: 15px 4px;
+  --ytmd-scene:
+    linear-gradient(180deg, transparent, var(--bg) 410px),
+    repeating-linear-gradient(116deg, transparent 0 55px, color-mix(in srgb, var(--ytmd-highlight) 8%, transparent) 56px, transparent 57px 66px),
+    linear-gradient(123deg, var(--bg), var(--bg-control) 42%, color-mix(in srgb, var(--accent) 24%, var(--bg)) 70%, var(--bg));
+  --ytmd-mark:
+    linear-gradient(
+      transparent 47%,
+      var(--bg) 47% 50%,
+      transparent 50% 57%,
+      var(--bg) 57% 61%,
+      transparent 61% 67%,
+      var(--bg) 67% 72%,
+      transparent 72% 77%,
+      var(--bg) 77% 83%,
+      transparent 83% 87%,
+      var(--bg) 87% 94%,
+      transparent 94%
+    ),
+    linear-gradient(165deg, var(--text), var(--accent) 46%, var(--ytmd-highlight));
+  --ytmd-cut: circle(49%);
+  --ytmd-deck:
+    linear-gradient(90deg, var(--accent), var(--ytmd-highlight)) left bottom / 100% 2px no-repeat,
+    linear-gradient(107deg, var(--bg-control), var(--bg) 40% 76%, var(--bg-raised));
 }

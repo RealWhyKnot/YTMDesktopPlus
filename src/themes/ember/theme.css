@@ -1,24 +1,55 @@
 :root {
-  --bg: #21141c;
-  --bg-raised: #301d27;
-  --bg-control: #442837;
-  --bg-control-hover: #573849;
-  --border: #573849;
-  --border-strong: #cda8b7;
-  --text: #ffeef2;
-  --text-muted: #ebc1cb;
-  --text-faint: #cda8b7;
-  --accent: #ff9d9b;
-  --on-accent: #21141c;
+  --bg: #251019;
+  --bg-raised: #391621;
+  --bg-control: #4b2030;
+  --bg-control-hover: #662d3d;
+  --border: #662d3d;
+  --border-strong: #da9f96;
+  --text: #fff0dc;
+  --text-muted: #f6ccbb;
+  --text-faint: #e6b9ac;
+  --accent: #ffa178;
+  --on-accent: #251019;
   --success: #76e4a4;
-  --danger: #ff5157;
+  --danger: #ff457f;
   --danger-hover: #ff8794;
-  --knob: #21141c;
-  --overlay: rgb(0 0 0 / 68%);
-  --scrollbar-thumb: #ebc1cb;
-  --titlebar-symbol: #ebc1cb;
-  --titlebar-separator: #573849;
+  --knob: #251019;
+  --overlay: rgb(0 0 0 / 65%);
+  --scrollbar-thumb: #da9f96;
+  --titlebar-symbol: #f6ccbb;
+  --titlebar-separator: #662d3d;
   --radius: 7px;
-  --radius-lg: 12px;
-  --ytmd-highlight: #f7c672;
+  --radius-lg: 10px;
+  --ytmd-scheme: dark;
+  --font-title: cambria, georgia, serif;
+  --ytmd-highlight: #ffd377;
+  --ytmd-key: 50%;
+  --ytmd-scene:
+    radial-gradient(ellipse 54% 330px at 13% 0, color-mix(in srgb, var(--accent) 20%, transparent), transparent),
+    radial-gradient(ellipse 56% 500px at 94% -140px, var(--bg-control), transparent), var(--bg);
+  --ytmd-mark:
+    radial-gradient(ellipse 18% 39% at 49% 85%, var(--ytmd-highlight) 16%, var(--accent) 88%, transparent 93%),
+    linear-gradient(36deg, var(--accent) 23%, var(--ytmd-highlight));
+  --ytmd-cut: polygon(
+    10% 61%,
+    23% 30%,
+    32% 46%,
+    47% 24%,
+    48% 0,
+    70% 19%,
+    73% 47%,
+    85% 35%,
+    92% 63%,
+    83% 84%,
+    66% 97%,
+    55% 98%,
+    66% 78%,
+    55% 53%,
+    37% 76%,
+    45% 98%,
+    24% 89%,
+    13% 76%
+  );
+  --ytmd-deck:
+    radial-gradient(ellipse 23% 90% at 8% 100%, color-mix(in srgb, var(--accent) 22%, transparent), transparent), linear-gradient(var(--bg-raised), var(--bg));
 }

@@ -1,8 +1,10 @@
-.title-text {
-  font-family: var(--font-title);
-  letter-spacing: 0.025em;
+.app-root .titlebar .title-text {
+  color: var(--accent);
 }
 
-.sidebar .tab[aria-selected="true"] .material-symbols-outlined {
-  color: var(--accent);
+.settings-container .sidebar .tab[aria-selected="true"] {
+  box-shadow:
+    inset 0 -1px var(--accent),
+    inset 0 1px var(--accent);
+  background: var(--bg-raised);
 }

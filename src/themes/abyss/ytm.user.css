@@ -1,7 +1,30 @@
-ytmusic-player-bar {
-  background-image: radial-gradient(ellipse at 15% 130%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 60%) !important;
+ytmusic-player-bar #play-pause-button {
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 0 0 3px var(--accent),
+    0 0 0 6px var(--bg-control-hover);
 }
 
-ytmusic-player-bar .time-info {
-  font-variant-numeric: tabular-nums;
+ytmusic-player-bar #progress-bar .slider-knob-inner {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+ytmusic-player-queue-item[selected] {
+  background-image: repeating-radial-gradient(
+    circle at right,
+    transparent 0 15px,
+    color-mix(in srgb, var(--accent) 12%, transparent) 16px,
+    transparent 17px 20px
+  );
+}
+
+ytmusic-carousel-shelf-basic-header-renderer #details::before {
+  transition: transform var(--motion-slow) var(--ease);
+}
+
+@media (hover: hover) {
+  ytmusic-carousel-shelf-basic-header-renderer:hover #details::before {
+    transform: rotate(90deg);
+  }
 }

@@ -1,8 +1,39 @@
-ytmusic-player-bar,
-ytmusic-nav-bar {
-  background: var(--bg) !important;
+ytmusic-carousel-shelf-basic-header-renderer #details::before {
+  display: none;
 }
 
-ytmusic-player-bar .slider-knob-inner {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent) !important;
+ytmusic-carousel-shelf-basic-header-renderer .title {
+  font-weight: 400 !important;
+  letter-spacing: -0.025em;
+}
+
+ytmusic-player-bar #play-pause-button {
+  color: var(--accent) !important;
+  background: var(--bg) !important;
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+ytmusic-player-bar #play-pause-button:active {
+  box-shadow: inset 0 0 0 3px var(--accent);
+}
+
+ytmusic-player-queue-item {
+  border-color: transparent !important;
+}
+
+ytmusic-player-queue-item[selected],
+ytmusic-guide-entry-renderer[active] #item {
+  background: var(--bg) !important;
+  box-shadow: inset 2px 0 var(--accent);
+}
+
+ytmusic-chip-cloud-chip-renderer:not([chip-style="STYLE_TRANSPARENT"]) a[aria-selected="false"] {
+  background: var(--bg) !important;
+  box-shadow: inset 0 -1px var(--border);
+}
+
+@media (hover: hover) {
+  ytmusic-chip-cloud-chip-renderer:not([chip-style="STYLE_TRANSPARENT"]) a[aria-selected="false"]:hover {
+    box-shadow: inset 0 -1px var(--accent);
+  }
 }

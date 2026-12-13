@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import logo from "~assets/icons/ytmd.png";
 import { useSettingsShell } from "../context";
 
 const shell = useSettingsShell();
@@ -40,15 +41,14 @@ function asSentence(text: string | null | undefined): string {
     <div class="grid" role="radiogroup" aria-label="Theme">
       <label class="theme-card none" title="Use the default YouTube Music appearance"
         ><input type="radio" name="appearance" :checked="active === null" @change="shell.setActiveTheme(null)" />
-        <span class="stock" aria-hidden="true">
-          <span class="material-symbols-outlined" aria-hidden="true">format_color_reset</span>
-        </span>
+        <span class="stock" aria-hidden="true"><img :src="logo" alt="" /></span>
         <span class="name">Default</span>
       </label>
 
       <label v-for="theme in usable" :key="theme.manifest.id" class="theme-card" :title="theme.manifest.description">
         <input type="radio" name="appearance" :checked="theme.active" @change="shell.setActiveTheme(theme.manifest.id)" />
         <img v-if="theme.previewDataUrl" class="preview" :src="theme.previewDataUrl" alt="" />
+        <span v-else-if="theme.previewTokens" class="sleeve" :style="theme.previewTokens" aria-hidden="true"></span>
         <span
           v-else
           class="sample"
@@ -56,8 +56,6 @@ function asSentence(text: string | null | undefined): string {
           :style="{ '--sample-base': theme.swatch[0], '--sample-panel': theme.swatch[1], '--sample-accent': theme.swatch[2] }"
         >
           <span class="artwork"></span>
-          <span class="track"><span class="meter"></span></span>
-          <span class="transport"></span>
         </span>
         <span class="name">
           {{ theme.manifest.name }}
@@ -96,7 +94,6 @@ function asSentence(text: string | null | undefined): string {
   color: var(--text);
   font-family: inherit;
   min-height: 36px;
-  transition: background-color var(--motion-fast) var(--ease);
 }
 
 .header-actions button:hover {
@@ -142,8 +139,8 @@ function asSentence(text: string | null | undefined): string {
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(180px, 100%), 1fr));
-  gap: var(--space-md);
+  grid-template-columns: repeat(auto-fill, minmax(min(164px, 100%), 1fr));
+  gap: var(--space-sm);
 }
 
 .tools summary {
@@ -184,13 +181,10 @@ function asSentence(text: string | null | undefined): string {
   align-items: stretch;
   gap: var(--space-xs);
   margin: 0;
-  transition:
-    border-color var(--motion-fast) var(--ease),
-    background-color var(--motion-fast) var(--ease);
+  transition: border-color var(--motion-fast) var(--ease);
   min-width: 0;
   overflow-wrap: anywhere;
   text-align: left;
-  background-color: var(--bg-raised);
   border: 2px solid transparent;
   border-radius: var(--radius-lg);
   padding: var(--space-sm);
@@ -206,15 +200,38 @@ function asSentence(text: string | null | undefined): string {
 }
 
 .preview,
+.sleeve,
 .stock,
 .sample {
   box-sizing: border-box;
   width: 100%;
-  height: clamp(78px, 11vh, 104px);
+  height: clamp(86px, 13vh, 128px);
   border-radius: var(--radius);
   overflow: hidden;
   object-fit: cover;
-  margin-bottom: var(--space-sm);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 12%, transparent);
+  margin-bottom: var(--space-xs);
+}
+
+.sleeve {
+  display: grid;
+  place-items: center;
+  background: var(--ytmd-scene);
+}
+
+.sleeve::before {
+  content: "";
+  height: 68%;
+  aspect-ratio: 1;
+  background: var(--ytmd-mark);
+  clip-path: var(--ytmd-cut);
+  transition: transform var(--motion-base) var(--ease);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .theme-card:is(:hover, :focus-within) .sleeve::before {
+    transform: translateY(-3px) rotate(-6deg);
+  }
 }
 
 .sample {
@@ -224,80 +241,18 @@ function asSentence(text: string | null | undefined): string {
 
   display: flex;
   align-items: center;
-  gap: 8%;
-  padding: var(--space-sm) 7%;
+  justify-content: center;
   background: var(--sample-base);
   color: var(--sample-accent);
 }
 
 .artwork {
-  width: min(28%, 52px);
+  height: 68%;
   aspect-ratio: 1;
   border-radius: 50%;
   background:
     radial-gradient(circle, var(--sample-base) 0 9%, currentcolor 10% 29%, transparent 30%),
     repeating-radial-gradient(circle, var(--sample-panel) 0 2px, color-mix(in srgb, currentcolor 36%, var(--sample-panel)) 2px 3px);
-  transition: transform var(--motion-slow) var(--ease);
-}
-
-.track {
-  flex: 1;
-  height: 4px;
-  background: var(--sample-panel);
-  margin-top: 24px;
-  position: relative;
-}
-
-.track::before,
-.meter {
-  position: absolute;
-  inset: 0;
-  content: "";
-}
-
-.track::before {
-  background: currentcolor;
-  transform: scaleX(0.42);
-  transform-origin: left;
-  transition: transform var(--motion-slow) var(--ease);
-}
-
-.meter {
-  height: 18px;
-  top: -24px;
-  background: repeating-linear-gradient(90deg, currentcolor 0 2px, transparent 2px 4px);
-  clip-path: polygon(0 80%, 12% 40%, 21% 67%, 32% 5%, 45% 51%, 52% 30%, 65% 76%, 81% 12%, 88% 64%, 100% 38%, 100% 100%, 0 100%);
-  transform-origin: bottom;
-  transition: transform var(--motion-base) var(--ease);
-}
-
-.transport {
-  width: min(14%, 30px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: currentcolor;
-  display: grid;
-  place-items: center;
-}
-
-.transport::before {
-  content: "";
-  width: 42%;
-  height: 48%;
-  background: var(--sample-base);
-  clip-path: polygon(10% 0, 100% 50%, 10% 100%);
-}
-
-.theme-card:is(:hover, :focus-within) .track::before {
-  transform: scaleX(0.8);
-}
-
-.theme-card:is(:hover, :focus-within) .meter {
-  transform: scaleY(0.6);
-}
-
-.theme-card:is(:hover, :focus-within) .artwork {
-  transform: scale(1.12);
 }
 
 .watching {
@@ -368,8 +323,11 @@ function asSentence(text: string | null | undefined): string {
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: var(--bg-control);
-  color: var(--text-faint);
+  background-color: var(--theme-stock);
+}
+
+.stock img {
+  height: 68%;
 }
 
 .theme-card .name {

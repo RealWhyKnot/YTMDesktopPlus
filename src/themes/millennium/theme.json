@@ -2,15 +2,15 @@
   "apiVersion": 1,
   "appStyles": ["app.css"],
   "author": "WhyKnot",
-  "description": "Cool silver and navy with raised keys.",
+  "description": "A silver CD player with a turquoise LCD and keys that press into the case.",
   "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
   "id": "millennium",
   "name": "Millennium",
   "styles": ["theme.css"],
   "titleBarOverlay": {
-    "color": "#dce0e7",
-    "symbolColor": "#30425c"
+    "color": "#dadee6",
+    "symbolColor": "#263952"
   },
-  "version": "2.0.0",
+  "version": "3.0.0",
   "ytmStyles": ["ytm.user.css"]
 }

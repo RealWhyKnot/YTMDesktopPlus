@@ -1,8 +1,9 @@
-.sidebar .tab[aria-selected="true"] {
-  background: var(--accent);
-  color: var(--on-accent);
+.settings-container .sidebar .tab[aria-selected="true"] {
+  background: var(--text);
+  color: var(--bg);
+  box-shadow: inset 5px 0 var(--ytmd-highlight);
 }
 
-.title-text {
-  font-family: var(--font-title);
+.settings-container .header-actions button {
+  box-shadow: 3px 3px var(--text);
 }

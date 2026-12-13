@@ -2,15 +2,15 @@
   "apiVersion": 1,
   "appStyles": ["app.css"],
   "author": "WhyKnot",
-  "description": "Smoked blue glass with a polished rim.",
+  "description": "A smoked-glass display case with bevelled edges and a prism that catches the light.",
   "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
   "id": "vitrine",
   "name": "Vitrine",
   "styles": ["theme.css"],
   "titleBarOverlay": {
-    "color": "#121920",
-    "symbolColor": "#c1d6e7"
+    "color": "#111b23",
+    "symbolColor": "#cbe7f1"
   },
-  "version": "2.0.0",
+  "version": "3.0.0",
   "ytmStyles": ["ytm.user.css"]
 }

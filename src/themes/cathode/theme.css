@@ -5,28 +5,65 @@
 }
 
 :root {
-  --bg: #08130f;
-  --bg-raised: #0f1e18;
-  --bg-control: #1b3025;
-  --bg-control-hover: #2a4635;
-  --border: #2a4635;
-  --border-strong: #90bc9f;
-  --text: #defce8;
-  --text-muted: #b0d7bf;
-  --text-faint: #90bc9f;
-  --accent: #83fda0;
-  --on-accent: #08130f;
+  --bg: #07110e;
+  --bg-raised: #0a1f17;
+  --bg-control: #113325;
+  --bg-control-hover: #1f4732;
+  --border: #1f4732;
+  --border-strong: #85ba9b;
+  --text: #d8ffe0;
+  --text-muted: #b7e3c1;
+  --text-faint: #a0d0b1;
+  --accent: #6cff97;
+  --on-accent: #07110e;
   --success: #76e4a4;
-  --danger: #ff6e79;
+  --danger: #ff626d;
   --danger-hover: #ff8794;
-  --knob: #08130f;
-  --overlay: rgb(0 0 0 / 68%);
-  --scrollbar-thumb: #b0d7bf;
-  --titlebar-symbol: #b0d7bf;
-  --titlebar-separator: #2a4635;
+  --knob: #07110e;
+  --overlay: rgb(0 0 0 / 65%);
+  --scrollbar-thumb: #85ba9b;
+  --titlebar-symbol: #b7e3c1;
+  --titlebar-separator: #1f4732;
   --radius: 2px;
   --radius-lg: 4px;
-  --ytmd-highlight: #d3f981;
-  --font-title: "VT323", "Courier New", monospace;
-  --font-mono: "VT323", "Courier New", monospace;
+  --ytmd-scheme: dark;
+  --font-title: "VT323", monospace;
+  --ytmd-highlight: #d0fd71;
+  --ytmd-key: 4px;
+  --ytmd-scene:
+    repeating-linear-gradient(transparent 0 3px, color-mix(in srgb, var(--accent) 4%, transparent) 3px 4px),
+    radial-gradient(ellipse 80% 400px at 50% 0%, var(--bg-control), var(--bg));
+  --ytmd-mark: repeating-linear-gradient(transparent 0 6%, var(--bg) 6% 9%), linear-gradient(var(--ytmd-highlight), var(--accent));
+  --ytmd-cut: polygon(
+    0 78%,
+    0 34%,
+    11% 34%,
+    11% 78%,
+    15% 78%,
+    15% 17%,
+    26% 17%,
+    26% 78%,
+    30% 78%,
+    30% 43%,
+    41% 43%,
+    41% 78%,
+    45% 78%,
+    45% 6%,
+    56% 6%,
+    56% 78%,
+    60% 78%,
+    60% 24%,
+    71% 24%,
+    71% 78%,
+    75% 78%,
+    75% 52%,
+    86% 52%,
+    86% 78%,
+    90% 78%,
+    90% 34%,
+    100% 34%,
+    100% 87%,
+    0 87%
+  );
+  --ytmd-deck: repeating-linear-gradient(var(--bg-raised) 0 2px, var(--bg) 2px 3px);
 }

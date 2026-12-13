@@ -1,14 +1,15 @@
 {
   "apiVersion": 1,
   "author": "WhyKnot",
-  "description": "Satin grey with precise silver details.",
+  "description": "Brushed aluminium, perforated speaker cloth and a machined silver transport.",
   "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
   "id": "graphite",
   "name": "Graphite",
   "styles": ["theme.css"],
   "titleBarOverlay": {
     "color": "#161718",
-    "symbolColor": "#c9cbca"
+    "symbolColor": "#dadddd"
   },
-  "version": "2.0.0"
+  "version": "3.0.0",
+  "ytmStyles": ["ytm.user.css"]
 }

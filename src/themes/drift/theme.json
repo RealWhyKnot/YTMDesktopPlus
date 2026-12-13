@@ -1,14 +1,15 @@
 {
   "apiVersion": 1,
   "author": "WhyKnot",
-  "description": "Soft blue steel and frosted controls.",
+  "description": "Layers of blue-grey mist, snowy peaks and a soft oval play key.",
   "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
   "id": "drift",
   "name": "Drift",
   "styles": ["theme.css"],
   "titleBarOverlay": {
-    "color": "#171e29",
-    "symbolColor": "#c5d3e4"
+    "color": "#142334",
+    "symbolColor": "#d8e6f2"
   },
-  "version": "2.0.0"
+  "version": "3.0.0",
+  "ytmStyles": ["ytm.user.css"]
 }

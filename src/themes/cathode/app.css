@@ -1,8 +1,8 @@
-.title-text {
-  font-family: var(--font-title);
+.app-root .titlebar .title-text {
   color: var(--accent);
 }
 
-.sidebar .tab[aria-selected="true"] .label {
+.settings-container .sidebar .tab[aria-selected="true"] {
   color: var(--accent);
+  box-shadow: inset 6px 0 var(--accent);
 }

@@ -10,14 +10,14 @@ If you want to add behaviour or new UI instead of restyling what's there, you
 want an [addon](addons.md). The loader tells you that if you put `main` or
 `ytmScripts` in a theme manifest.
 
-Sixteen themes come with the app, from pure palettes to themes with their own
-fonts, structure and motion, and all of them are meant to be copied. Five are
-light themes. Setting `--ytmd-scheme: light` next to a light palette is all it
-takes to make one, native controls and YouTube's stubborn dark corners included.
+The app includes sixteen themes. Five use light palettes. Each theme has a
+background, a matching graphic in Settings and its own playback controls.
 
 ## Picking a theme
 
-Settings shows a miniature player in each palette. Hover over a theme for its description. A checkmark shows what’s active. Pick Default to return to the standard YouTube Music page.
+Open Settings and choose Themes. Pick a theme to try it immediately. A checkmark
+shows which one is active. Choose Default to use YouTube Music’s own styling.
+Your add-ons and desktop controls stay available.
 
 ## Making one
 
@@ -153,6 +153,13 @@ usually don't need to touch them:
 
 | Token               | What it colours                                                                                                                            |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--ytmd-scene`      | Background for browsing, the player page and the settings sidebar. Use a complete CSS background value.                                    |
+| `--ytmd-mark`       | Background for the small graphic beside shelf headings. Bundled previews use it too.                                                       |
+| `--ytmd-cut`        | Clip path for the graphic.                                                                                                                 |
+| `--ytmd-key`        | Corner radius of the play button.                                                                                                          |
+| `--ytmd-deck`       | Background for the playback controls.                                                                                                      |
+| `--ytmd-radius`     | Small corners on add-on controls.                                                                                                          |
+| `--ytmd-radius-lg`  | Large corners on add-on panels.                                                                                                            |
 | `--ytmd-bg`         | Page background                                                                                                                            |
 | `--ytmd-surface`    | Player bar and raised shelves                                                                                                              |
 | `--ytmd-elevated`   | Search field and menu surfaces                                                                                                             |

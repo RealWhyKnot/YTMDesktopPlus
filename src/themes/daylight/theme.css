@@ -1,25 +1,46 @@
 :root {
-  --bg: #f7f6ef;
-  --bg-raised: #fffefa;
-  --bg-control: #e8e8dd;
-  --bg-control-hover: #ddded0;
-  --border: #ddded0;
-  --border-strong: #546150;
-  --text: #202921;
-  --text-muted: #455448;
-  --text-faint: #546150;
-  --accent: #126548;
+  --bg: #f9f9ed;
+  --bg-raised: #fffffa;
+  --bg-control: #e3efde;
+  --bg-control-hover: #cddfc9;
+  --border: #cddfc9;
+  --border-strong: #4b694e;
+  --text: #152e23;
+  --text-muted: #304c38;
+  --text-faint: #3a5640;
+  --accent: #006143;
   --on-accent: #fff;
-  --success: #136541;
-  --danger: #bc2727;
-  --danger-hover: #902111;
+  --success: #11633f;
+  --danger: #ac2137;
+  --danger-hover: #811737;
   --knob: #fff;
   --overlay: rgb(15 19 26 / 45%);
-  --scrollbar-thumb: #455448;
-  --titlebar-symbol: #455448;
-  --titlebar-separator: #ddded0;
-  --radius: 7px;
-  --radius-lg: 12px;
-  --ytmd-highlight: #bc5509;
+  --scrollbar-thumb: #4b694e;
+  --titlebar-symbol: #304c38;
+  --titlebar-separator: #cddfc9;
+  --radius: 10px;
+  --radius-lg: 6px;
   --ytmd-scheme: light;
+  --font-title: georgia, "Times New Roman", serif;
+  --ytmd-highlight: #b55205;
+  --ytmd-key: 50%;
+  --ytmd-scene:
+    linear-gradient(transparent, var(--bg) 440px),
+    repeating-linear-gradient(129deg, transparent 0 76px, color-mix(in srgb, var(--ytmd-highlight) 5%, transparent) 76px 101px),
+    linear-gradient(124deg, var(--bg-control), var(--bg) 66%);
+  --ytmd-mark:
+    linear-gradient(
+      transparent 56%,
+      var(--bg) 56% 61%,
+      var(--accent) 61% 67%,
+      var(--bg) 67% 72%,
+      var(--accent) 72% 77%,
+      var(--bg) 77% 82%,
+      var(--accent) 82% 86%,
+      transparent 86%
+    ),
+    radial-gradient(circle at 50% 54%, var(--ytmd-highlight) 0 29%, var(--bg) 30% 36%, transparent 37%),
+    repeating-conic-gradient(from 4deg, var(--ytmd-highlight) 0deg 6deg, transparent 6deg 18deg) top / 100% 108% no-repeat;
+  --ytmd-cut: ellipse(48% 44% at 50% 42%);
+  --ytmd-deck: linear-gradient(90deg, var(--bg-control), var(--bg-raised) 38%);
 }
