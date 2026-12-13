@@ -1,28 +1,10 @@
-import {
-  app,
-  autoUpdater,
-  WebContentsView,
-  BrowserWindow,
-  crashReporter,
-  ipcMain,
-  Menu,
-  type MenuItemConstructorOptions,
-  net,
-  protocol,
-  shell,
-} from "electron";
+import { app, WebContentsView, BrowserWindow, crashReporter, ipcMain, Menu, type MenuItemConstructorOptions, protocol, shell } from "electron";
 import log from "electron-log";
 import path from "path";
-import "crypto";
-import "fs/promises";
 import electronSquirrelStartup from "electron-squirrel-startup";
 
 import { MemoryStore } from "./memory-store";
 import { AddonManager } from "./addons/manager";
-import "./addons/external-loader";
-import "./addons/dev-reload";
-import "./addons/log-tail";
-import "./addons/migrate-custom-css";
 import { BUNDLED_ADDONS } from "../addons/bundled";
 import { playerStateStore } from "./player-state-store";
 import { setLogOutputEnabled, setupLogging } from "./logging";
@@ -38,42 +20,27 @@ import { VolumeRatio } from "./integrations/volume-ratio";
 import { NonStop } from "./integrations/nonstop";
 import { AdBlocker } from "./integrations/ad-blocker";
 import { ListenAlong } from "./integrations/listen-along";
-import { initializeTestSeams, isTestClient } from "./test-seams";
+import { initializeTestSeams } from "./test-seams";
 import { migrateLegacyProfile } from "./profile-migration";
 import { sendPlaybackCommand } from "./playback";
 import { createLaunchPause } from "./playback/launch-pause";
-import "./ipc/sender-guards";
 import { canOpenExternally } from "./ytm-navigation";
-import "./ipc/ytm-view-payloads";
-import "./windows/window-factory";
 import { ThemeManager } from "./themes/manager";
-import "./ipc/themes";
 
 import { createAppStore } from "./store/create-store";
 import { createStoreBroadcaster } from "./windows/broadcast";
-import "./windows/coalesce";
-import "./windows/launch-visibility";
-import "./deep-links";
 import { createShortcutRegistrar } from "./shortcuts";
 import { createTrayController } from "./tray";
-import "./taskbar";
 import { type IntegrationRegistration } from "./integrations/lifecycle";
-import "./ipc/window-controls";
-import "./ipc/store-bridge";
-import { buildUpdateFeedUrl, newerVersionFromFeed } from "../shared/update-feed";
 import { MEDIA_SCHEME, MEDIA_SCHEME_PRIVILEGES } from "./media/media-host";
 import { showSettingsWindow } from "./startup/settings-window";
 import { createYtmView } from "./startup/ytm-view";
 import { openMainWindow } from "./startup/main-window";
 import { createAddonHost } from "./startup/addon-host";
 import { installErrorHandler } from "./startup/errors";
-import "./startup/migrate-v1-settings";
-import "./startup/ipc";
-import "./startup/themes";
 import { watchSettings } from "./startup/settings-sync";
 import { installUpdateEvents } from "./startup/update-events";
-import { canSelfUpdate, canShowUpdateNotice, type UpdateClient } from "./startup/update-eligibility";
-import "./startup/addons-and-updates";
+import { createUpdateScheduler } from "./startup/update-scheduler";
 import { initializeProtocol } from "./startup/protocol";
 import { installLifecycle } from "./startup/lifecycle";
 import { configureElectronStartup } from "./startup/electron-tuning";
@@ -225,6 +192,9 @@ function createMainContext() {
     set stateSaverInterval(value: typeof stateSaverInterval) {
       stateSaverInterval = value;
     },
+    get clearUpdateCheckTimers() {
+      return clearUpdateCheckTimers;
+    },
     get createOrShowSettingsWindow() {
       return createOrShowSettingsWindow;
     },
@@ -326,6 +296,10 @@ let isAppLaunchUpdateCheck = true;
 
 let stateSaverInterval: NodeJS.Timeout | null = null;
 
+function clearUpdateCheckTimers(): void {
+  updateScheduler.clearTimers();
+}
+
 crashReporter.start({ uploadToServer: false });
 
 setupLogging(app.isPackaged);
@@ -340,13 +314,13 @@ Object.assign(console, log.functions);
 
 if (electronSquirrelStartup) {
   app.quit();
+} else {
+  log.info("Application launched");
+  watchMainThreadStalls({
+    tasks: stallTasks,
+    report: (blockedMs, summary) => log.warn(`Main thread blocked for ${blockedMs}ms (${summary})`),
+  });
 }
-
-log.info("Application launched");
-watchMainThreadStalls({
-  tasks: stallTasks,
-  report: (blockedMs, summary) => log.warn(`Main thread blocked for ${blockedMs}ms (${summary})`),
-});
 
 app.enableSandbox();
 
@@ -421,41 +395,22 @@ const launchPause = createLaunchPause({
   send: (command) => sendPlaybackCommand(command),
 });
 
-function updateClient(): UpdateClient {
-  return {
-    isPackaged: app.isPackaged,
-    platform: process.platform,
-    isLocalBuild: isYtmdLocalBuild,
-    isUpdatesDisabled: isYtmdDisableUpdates,
-    isTestClient: isTestClient(),
-  };
-}
+const updateScheduler = createUpdateScheduler({
+  isLocalBuild: isYtmdLocalBuild,
+  isUpdatesDisabled: isYtmdDisableUpdates,
+  isApplicationQuitting: () => isApplicationQuitting,
+  getStore: () => store,
+  memoryStore,
+});
 
-function updatesSupported() {
-  return canSelfUpdate(updateClient());
-}
-
-function updateNoticeSupported() {
-  return canShowUpdateNotice(updateClient());
-}
-
-async function checkUpdateNotice() {
-  try {
-    const response = await net.fetch(buildUpdateFeedUrl(store.get("updates").channel, app.getVersion(), process.platform, process.arch));
-    if (!response.ok) return;
-    const latest = newerVersionFromFeed(await response.json(), app.getVersion());
-    if (latest === null) return;
-    log.info(`Application update available: ${latest}`);
-    memoryStore.set("appUpdateLatestVersion", latest);
-    memoryStore.set("appUpdateAvailable", true);
-  } catch (error) {
-    log.error(error);
-  }
-}
+const updatesSupported = () => updateScheduler.updatesSupported();
+const applyUpdateFeed = () => updateScheduler.applyUpdateFeed();
 
 let isChannelSwitchInstall = false;
 
-installUpdateEvents(mainContext);
+if (!electronSquirrelStartup) {
+  installUpdateEvents(mainContext);
+}
 
 function getIconPath(icon: string) {
   return path.join(assetFolder, `${process.env.NODE_ENV === "development" ? "icons/" : ""}${icon}`);
@@ -473,45 +428,25 @@ const addonManager: AddonManager = createAddonHost(mainContext);
 addonManager.registerBundled(BUNDLED_ADDONS);
 isAddonManagerCreated = true;
 
-const applyUpdateFeed = () =>
-  autoUpdater.setFeedURL({
-    url: buildUpdateFeedUrl(store.get("updates").channel, app.getVersion(), process.platform, process.arch),
-  });
-
-if (updatesSupported()) {
-  applyUpdateFeed();
-  setInterval(
-    () => {
-      if (store.get("updates").autoUpdateEnabled) autoUpdater.checkForUpdates();
-    },
-    1000 * 60 * 15
-  );
-} else if (updateNoticeSupported()) {
-  void app
-    .whenReady()
-    .then(() => {
-      void checkUpdateNotice().catch((error: unknown) => log.warn("Update check failed", error));
-      setInterval(
-        () => {
-          void checkUpdateNotice().catch((error: unknown) => log.warn("Update check failed", error));
-        },
-        1000 * 60 * 60
-      );
-    })
-    .catch((error: unknown) => log.warn("index: operation failed", error));
+if (!electronSquirrelStartup) {
+  updateScheduler.start();
 }
 
 const integrationRegistrations: IntegrationRegistration[] = createIntegrationRegistrations(mainContext);
 
 let isAppliedStartOnBoot: boolean | undefined;
 
-watchSettings(mainContext);
-log.info("Created electron store");
+if (!electronSquirrelStartup) {
+  watchSettings(mainContext);
+  log.info("Created electron store");
 
-configureElectronStartup(app, {
-  disableHardwareAcceleration: store.get("general").disableHardwareAcceleration,
-  enableSpeakerFill: store.get("playback").enableSpeakerFill,
-});
+  configureElectronStartup(app, {
+    disableHardwareAcceleration: store.get("general").disableHardwareAcceleration,
+    enableSpeakerFill: store.get("playback").enableSpeakerFill,
+  });
+
+  stateSaverInterval = setInterval(saveState, 5 * 60 * 1000);
+}
 
 function saveState() {
   stallTasks.timeSync("saveState", () => {
@@ -522,8 +457,6 @@ function saveState() {
     store.set("state", { ...current, lastUrl, lastVideoId, lastPlaylistId });
   });
 }
-
-stateSaverInterval = setInterval(saveState, 5 * 60 * 1000);
 
 const sendRemoteCommand = (command: string) => {
   if (ytmView) {
@@ -590,4 +523,6 @@ const createMainWindow = (): void => {
   openMainWindow(mainContext);
 };
 
-installLifecycle(mainContext);
+if (!electronSquirrelStartup) {
+  installLifecycle(mainContext);
+}

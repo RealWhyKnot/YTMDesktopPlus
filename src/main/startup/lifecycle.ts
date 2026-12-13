@@ -80,23 +80,44 @@ export function installLifecycle(context: MainContext): void {
   });
 
   let isAddonShutdownSettled = false;
+  let isShutdownInProgress = false;
   app.on("before-quit", (event) => {
+    if (isAddonShutdownSettled) return;
+    event.preventDefault();
+    if (isShutdownInProgress) return;
+    isShutdownInProgress = true;
     switchLogFileToSync();
     log.info("Application quitting\n\n");
     context.isApplicationQuitting = true;
-    cancelCue();
-    context.store.flushSync();
-    context.saveState();
-    if (!isAddonShutdownSettled) {
-      event.preventDefault();
-      const finish = () => {
-        isAddonShutdownSettled = true;
-        app.quit();
-      };
-      void Promise.race([Promise.all([context.addonManager.shutdown(), context.store.flush()]), new Promise((resolve) => setTimeout(resolve, 3000))])
-        .then(finish, finish)
-        .catch((error: unknown) => log.warn("installLifecycle failed", error));
+    context.clearUpdateCheckTimers();
+    if (context.stateSaverInterval !== null) {
+      clearInterval(context.stateSaverInterval);
+      context.stateSaverInterval = null;
     }
+    if (context.ytmViewLoadTimeout !== null) {
+      clearTimeout(context.ytmViewLoadTimeout);
+      context.ytmViewLoadTimeout = null;
+    }
+    context.themeManager?.dispose();
+    context.adBlocker.disable();
+    cancelCue();
+    context.saveState();
+    context.store.flushSync();
+    let shutdownTimer: ReturnType<typeof setTimeout> | null = null;
+    const finish = () => {
+      if (shutdownTimer !== null) {
+        clearTimeout(shutdownTimer);
+        shutdownTimer = null;
+      }
+      isAddonShutdownSettled = true;
+      app.quit();
+    };
+    const timeout = new Promise<void>((resolve) => {
+      shutdownTimer = setTimeout(resolve, 3000);
+    });
+    void Promise.race([Promise.all([context.addonManager.shutdown(), context.store.flush()]), timeout])
+      .then(finish, finish)
+      .catch((error: unknown) => log.warn("installLifecycle failed", error));
   });
 
   app.on("open-url", (_, url) => {

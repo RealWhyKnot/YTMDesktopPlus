@@ -6,6 +6,7 @@ import path from "path";
 import { markWindowMessages, stallTasks } from "../stall-watch";
 
 import { createAppWindow, loadWindowEntry } from "../windows/window-factory";
+import { syncYtmViewBounds } from "../windows/ytm-view-bounds";
 
 import { coalesce } from "../windows/coalesce";
 import { applyLaunchVisibility, startsHidden } from "../windows/launch-visibility";
@@ -41,47 +42,19 @@ export function openMainWindow(context: MainContext): void {
   context.mainWindow.on(
     "resize",
     coalesce(() => {
-      if (context.ytmView) {
-        if (context.requireMainWindow().fullScreen) {
-          context.ytmView.setBounds({
-            x: 0,
-            y: 0,
-            width: context.requireMainWindow().getContentBounds().width,
-            height: context.requireMainWindow().getContentBounds().height,
-          });
-        } else {
-          context.ytmView.setBounds({
-            x: 0,
-            y: 36,
-            width: context.requireMainWindow().getContentBounds().width,
-            height: context.requireMainWindow().getContentBounds().height - 36,
-          });
-        }
-      }
+      syncYtmViewBounds(context.mainWindow, context.ytmView);
     })
   );
 
   context.mainWindow.on("enter-full-screen", () => {
     setTimeout(() => {
-      if (context.ytmView) {
-        context.ytmView.setBounds({
-          x: 0,
-          y: 0,
-          width: context.requireMainWindow().getContentBounds().width,
-          height: context.requireMainWindow().getContentBounds().height,
-        });
-      }
+      syncYtmViewBounds(context.mainWindow, context.ytmView);
     });
     context.sendMainWindowStateIpc();
   });
   context.mainWindow.on("leave-full-screen", () => {
     setTimeout(() => {
-      context.requireYtmView().setBounds({
-        x: 0,
-        y: 36,
-        width: context.requireMainWindow().getContentBounds().width,
-        height: context.requireMainWindow().getContentBounds().height - 36,
-      });
+      syncYtmViewBounds(context.mainWindow, context.ytmView);
     });
     context.sendMainWindowStateIpc();
   });

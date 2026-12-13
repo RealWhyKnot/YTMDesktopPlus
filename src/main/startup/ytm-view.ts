@@ -174,7 +174,10 @@ export function createYtmView(context: MainContext): void {
 
   context.ytmView.webContents.on("did-fail-load", (_event, errorCode, errorDescription, _validatedURL, isMainFrame) => {
     if (isMainFrame) {
-      if (context.ytmViewLoadTimeout !== null) clearTimeout(context.ytmViewLoadTimeout);
+      if (context.ytmViewLoadTimeout !== null) {
+        clearTimeout(context.ytmViewLoadTimeout);
+        context.ytmViewLoadTimeout = null;
+      }
 
       log.warn(`YTM view failed to load: ${errorDescription} (${errorCode})`);
       context.memoryStore.set("ytmViewLoadingError", true);
@@ -202,7 +205,13 @@ export function createYtmView(context: MainContext): void {
     context.store.set("state.lastUrl", "https://music.youtube.com/");
   }
 
+  if (context.ytmViewLoadTimeout !== null) {
+    clearTimeout(context.ytmViewLoadTimeout);
+    context.ytmViewLoadTimeout = null;
+  }
+
   context.ytmViewLoadTimeout = setTimeout(() => {
+    context.ytmViewLoadTimeout = null;
     context.memoryStore.set("ytmViewLoadTimedout", true);
   }, 30 * 1000);
 }
