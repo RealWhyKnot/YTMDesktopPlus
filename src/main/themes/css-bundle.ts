@@ -8,6 +8,10 @@ export type BundledCss = {
   warnings: string[];
 };
 
+export type BundleThemeCssOptions = {
+  inlineAssets?: boolean;
+};
+
 const MAX_INLINE_BYTES = 4 * 1024 * 1024;
 
 const MIME_BY_EXTENSION = new Map([
@@ -30,6 +34,13 @@ const CLOSER: Partial<Record<CssTokenType, CssTokenType>> = { function: ")", "("
 
 type Resolution = { kind: "keep" } | { kind: "replace"; url: string } | { kind: "remove" };
 
+export function canInlineAsset(filePath: string): boolean {
+  const mime = MIME_BY_EXTENSION.get(path.extname(filePath).toLowerCase());
+  if (!mime) return false;
+  const stats = fs.statSync(filePath);
+  return stats.isFile() && stats.size <= MAX_INLINE_BYTES;
+}
+
 export function inlineAsset(filePath: string): string | null {
   const mime = MIME_BY_EXTENSION.get(path.extname(filePath).toLowerCase());
   if (!mime) return null;
@@ -48,7 +59,8 @@ const trimControls = (value: string) => {
 
 const quoteCss = (value: string) => `"${value.replace(/[\\"]/g, (char) => `\\${char}`).replace(/\n/g, "\\a ")}"`;
 
-export function bundleThemeCss(css: string, themeDir: string): BundledCss {
+export function bundleThemeCss(css: string, themeDir: string, options?: BundleThemeCssOptions): BundledCss {
+  const isInliningAssets = options?.inlineAssets !== false;
   const warnings: string[] = [];
   const seen = new Set<string>();
   const warn = (message: string) => {
@@ -80,6 +92,13 @@ export function bundleThemeCss(css: string, themeDir: string): BundledCss {
     }
 
     try {
+      if (!isInliningAssets) {
+        if (!canInlineAsset(absolute)) {
+          warn(`file could not be embedded: ${reference.slice(0, 80)}`);
+          return { kind: "remove" };
+        }
+        return { kind: "keep" };
+      }
       const dataUrl = inlineAsset(absolute);
       if (!dataUrl) {
         warn(`file could not be embedded: ${reference.slice(0, 80)}`);
@@ -213,13 +232,13 @@ export function bundleThemeCss(css: string, themeDir: string): BundledCss {
   return { css: output, warnings };
 }
 
-export function bundleThemeFile(themeDir: string, relativePath: string): BundledCss {
+export function bundleThemeFile(themeDir: string, relativePath: string, options?: BundleThemeCssOptions): BundledCss {
   const absolute = path.resolve(themeDir, relativePath);
   if (path.relative(themeDir, absolute).startsWith("..")) {
     return { css: "", warnings: [`stylesheet must stay inside the theme folder: ${relativePath}`] };
   }
   try {
-    return bundleThemeCss(fs.readFileSync(absolute, "utf8"), themeDir);
+    return bundleThemeCss(fs.readFileSync(absolute, "utf8"), themeDir, options);
   } catch {
     return { css: "", warnings: [`stylesheet is missing: ${relativePath}`] };
   }

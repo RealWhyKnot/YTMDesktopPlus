@@ -7,8 +7,7 @@ import { BASE_LAYER_FOLDER, scanThemes, type ThemeScan } from "./loader";
 import { themeApiSupported, themeSatisfiesApp } from "./validate-manifest";
 import { createTheme, duplicateTheme, exportTheme } from "./scaffold";
 import { installThemeFromZip } from "./install";
-
-export const DEFAULT_TITLE_BAR_OVERLAY = { color: "#000000", symbolColor: "#BBBBBB", height: 36 };
+import { DEFAULT_TITLE_BAR_OVERLAY, type TitleBarOverlay } from "../windows/title-bar-overlay";
 
 const ROOT_BLOCK = /:root\s*\{([^}]*)\}/g;
 const TOKEN_DECLARATION = /--([a-zA-Z0-9-]+)\s*:\s*([^;]+)/g;
@@ -117,7 +116,7 @@ export class ThemeManager {
     if (!scan.manifest) return { tokens, warnings };
     for (const field of fields) {
       for (const relative of scan.manifest[field] ?? []) {
-        const bundled = bundleThemeFile(scan.dir, relative);
+        const bundled = bundleThemeFile(scan.dir, relative, { inlineAssets: false });
         warnings.push(...bundled.warnings);
         Object.assign(tokens, parseTokens(bundled.css));
       }
@@ -327,7 +326,7 @@ export class ThemeManager {
     return { id: active?.descriptor.manifest.id ?? null, name: active?.descriptor.manifest.name ?? "None", tokens: this.tokens };
   }
 
-  public titleBarOverlay(): { color: string; symbolColor: string; height: number } {
+  public titleBarOverlay(): TitleBarOverlay {
     const active = this.themes.find((theme) => theme.descriptor.active);
     const overlay = active?.descriptor.manifest.titleBarOverlay;
     if (!overlay) return DEFAULT_TITLE_BAR_OVERLAY;
