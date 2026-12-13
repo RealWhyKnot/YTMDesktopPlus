@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- fix: strip build stamps from release changelogs
+
 ## [v2026.1213.0](https://github.com/RealWhyKnot/YTMDesktopPlus/releases/tag/v2026.1213.0) - 2026-12-13
 
 - chore: move tests and lint tooling out of repo
