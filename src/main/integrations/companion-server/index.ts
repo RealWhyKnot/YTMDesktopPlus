@@ -1,25 +1,25 @@
 import type { Integration } from "../integration";
-import type { FastifyInstance } from "fastify";
 import type { CompanionYtmView } from "./api/v1";
+import type { CompanionHttpServer } from "./server-runtime";
 import { type MemoryStoreSchema, type StoreSchema } from "~shared/store/schema";
-import type Conf from "conf";
+import type { ConfigStore } from "../../store/cached-conf";
 import { MemoryStore } from "../../memory-store";
 import log from "electron-log";
 
 type ServerRuntimeModule = typeof import("./server-runtime");
 
 export class CompanionServer implements Integration {
-  private fastifyServerValue: FastifyInstance | null = null;
+  private fastifyServerValue: CompanionHttpServer | null = null;
   private runtimeModule: ServerRuntimeModule | null = null;
   private enableGeneration = 0;
   private transitionQueue: Promise<void> = Promise.resolve();
-  private storeValue: Conf<StoreSchema> | undefined;
-  private get store(): Conf<StoreSchema> {
+  private storeValue: ConfigStore<StoreSchema> | undefined;
+  private get store(): ConfigStore<StoreSchema> {
     const value = this.storeValue;
     if (value === undefined) throw new Error("Integration store has not been provided");
     return value;
   }
-  private set store(value: Conf<StoreSchema>) {
+  private set store(value: ConfigStore<StoreSchema>) {
     this.storeValue = value;
   }
   private memoryStoreValue: MemoryStore<MemoryStoreSchema> | undefined;
@@ -43,7 +43,7 @@ export class CompanionServer implements Integration {
     return this.store.get("integrations.companionServerLANEnabled", false);
   }
 
-  private isActiveServer(server: FastifyInstance): boolean {
+  private isActiveServer(server: CompanionHttpServer): boolean {
     return this.fastifyServerValue === server && server.server.listening;
   }
 
@@ -65,7 +65,7 @@ export class CompanionServer implements Integration {
     return { server, runtime };
   }
 
-  public provide(store: Conf<StoreSchema>, memoryStore: MemoryStore<MemoryStoreSchema>, ytmView: CompanionYtmView | null): void {
+  public provide(store: ConfigStore<StoreSchema>, memoryStore: MemoryStore<MemoryStoreSchema>, ytmView: CompanionYtmView | null): void {
     this.store = store;
     this.memoryStore = memoryStore;
     this.ytmView = ytmView;
@@ -119,12 +119,14 @@ export class CompanionServer implements Integration {
       this.fastifyServerValue = null;
       const unsubscribe = this.storeListener;
       this.storeListener = null;
-      if (unsubscribe) {
-        unsubscribe();
-      }
+      unsubscribe?.();
       if (server) {
         await server.close();
       }
     });
+  }
+
+  public getYTMScripts(): { name: string; script: string }[] {
+    return [];
   }
 }

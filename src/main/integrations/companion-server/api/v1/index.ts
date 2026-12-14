@@ -1,11 +1,13 @@
 import { transformPlayerState } from "./player-state";
 import { type WebContents, BrowserWindow, ipcMain } from "electron";
 import log from "electron-log";
-import Conf from "conf";
-import { type FastifyPluginAsync, type FastifyPluginOptions } from "fastify";
+import crypto from "crypto";
+import path from "node:path";
+
 import { isRecord } from "~shared/unknown";
 import { type MemoryStoreSchema, type StoreSchema } from "~shared/store/schema";
 import { MemoryStore } from "../../../../memory-store";
+import type { ConfigStore } from "../../../../store/cached-conf";
 import { playerStateStore, type PlayerState, RepeatMode } from "../../../../player-state-store";
 import {
   clearFailedAuth,
@@ -18,20 +20,10 @@ import {
   rateLimitKey,
   recordFailedAuth,
 } from "../../api-shared/auth";
-import { socketServer } from "../../api-shared/socket-server";
-import fastifyRateLimit from "@fastify/rate-limit";
-import crypto from "crypto";
 import { senderFrameIsMainAt, senderIsView, type SenderEvent } from "../../../../ipc/sender-guards";
 import { YTM_ORIGIN } from "../../../../ytm-navigation";
 import { createAppWindow, loadWindowEntry } from "../../../../windows/window-factory";
-import {
-  APIV1CommandRequestBody,
-  type APIV1CommandRequestBodyType,
-  APIV1RequestCodeBody,
-  type APIV1RequestCodeBodyType,
-  APIV1RequestTokenBody,
-  type APIV1RequestTokenBodyType,
-} from "../../api-shared/schemas";
+import { parseCommandRequestBody, parseRequestCodeBody, parseRequestTokenBody, type APIV1CommandRequestBodyType } from "../../api-shared/schemas";
 import {
   AuthorizationDeniedError,
   AuthorizationDisabledError,
@@ -47,17 +39,18 @@ import {
   YouTubeMusicTimeOutError,
   YouTubeMusicUnavailableError,
 } from "../../api-shared/errors";
-import path from "node:path";
+import type { CompanionReply, CompanionRequest, CompanionRouterRegistrar } from "../../server-runtime";
 
 declare const ALL_WINDOWS_VITE_DEV_SERVER_URL: string;
 
 export type CompanionYtmView = { webContents: Pick<WebContents, "send"> };
 
-type CompanionServerAPIv1Options = {
-  getStore: () => Conf<StoreSchema>;
+export type CompanionServerAPIv1Options = {
+  prefix: string;
+  getStore: () => ConfigStore<StoreSchema>;
   getMemoryStore: () => MemoryStore<MemoryStoreSchema>;
   getYtmView: () => CompanionYtmView | null;
-} & FastifyPluginOptions;
+};
 
 type Playlist = {
   id: string;
@@ -85,227 +78,157 @@ const cancelPendingAuthorizations = () => {
   }
 };
 
-const CompanionServerAPIv1: FastifyPluginAsync<CompanionServerAPIv1Options> = async (fastify, options) => {
+export function registerCompanionAPIv1(router: CompanionRouterRegistrar, options: CompanionServerAPIv1Options): void {
+  const prefix = options.prefix;
   const authWindowEnabledListener = (key: string, value: unknown) => {
     if (key === "companionServerAuthWindowEnabled" && !value) {
       cancelPendingAuthorizations();
     }
   };
   options.getMemoryStore().onStateChanged(authWindowEnabledListener);
-  fastify.addHook("preClose", (done) => {
+  router.onPreClose(() => {
     options.getMemoryStore().removeOnStateChanged(authWindowEnabledListener);
     cancelPendingAuthorizations();
-    done();
   });
+
+  const requireAuth = (request: CompanionRequest, reply: CompanionReply) => {
+    let isAllowed = false;
+    isAuthValidMiddleware(options.getStore(), request, reply, () => {
+      isAllowed = true;
+    });
+    return isAllowed;
+  };
 
   const sendCommand = (commandRequest: APIV1CommandRequestBodyType) => {
     const ytmView = options.getYtmView();
-    if (ytmView) {
-      switch (commandRequest.command) {
-        case "playPause": {
-          ytmView.webContents.send("remoteControl:execute", "playPause");
-          break;
+    if (!ytmView) return;
+    switch (commandRequest.command) {
+      case "playPause":
+      case "play":
+      case "pause":
+      case "volumeUp":
+      case "volumeDown":
+      case "mute":
+      case "unmute":
+      case "next":
+      case "previous":
+      case "shuffle":
+      case "toggleLike":
+      case "toggleDislike": {
+        ytmView.webContents.send("remoteControl:execute", commandRequest.command);
+        break;
+      }
+      case "setVolume": {
+        const volume = commandRequest.data;
+        if (Number.isNaN(volume) || volume < 0 || volume > 100) {
+          throw new InvalidVolumeError(volume);
         }
-
-        case "play": {
-          ytmView.webContents.send("remoteControl:execute", "play");
-          break;
+        ytmView.webContents.send("remoteControl:execute", "setVolume", volume);
+        break;
+      }
+      case "seekTo": {
+        const position = commandRequest.data;
+        const seekTarget = playerStateStore.getState().videoDetails;
+        if (!seekTarget || Number.isNaN(position) || position < 0 || position > seekTarget.durationSeconds) {
+          throw new InvalidPositionError(position);
         }
-
-        case "pause": {
-          ytmView.webContents.send("remoteControl:execute", "pause");
-          break;
+        ytmView.webContents.send("remoteControl:execute", "seekTo", position);
+        break;
+      }
+      case "changeVideo": {
+        const { videoId, playlistId } = commandRequest.data;
+        if (videoId == null && playlistId == null) {
+          throw new InvalidChangeVideoRequestError();
         }
-
-        case "volumeUp": {
-          ytmView.webContents.send("remoteControl:execute", "volumeUp");
-          break;
+        ytmView.webContents.send("remoteControl:execute", "navigate", {
+          watchEndpoint: {
+            videoId,
+            playlistId,
+          },
+        });
+        break;
+      }
+      case "repeatMode": {
+        const repeatMode = commandRequest.data;
+        switch (repeatMode) {
+          case RepeatMode.None:
+            ytmView.webContents.send("remoteControl:execute", "repeatMode", "NONE");
+            break;
+          case RepeatMode.All:
+            ytmView.webContents.send("remoteControl:execute", "repeatMode", "ALL");
+            break;
+          case RepeatMode.One:
+            ytmView.webContents.send("remoteControl:execute", "repeatMode", "ONE");
+            break;
+          case RepeatMode.Unknown:
+          default:
+            throw new InvalidRepeatModeError(repeatMode);
         }
-
-        case "volumeDown": {
-          ytmView.webContents.send("remoteControl:execute", "volumeDown");
-          break;
+        break;
+      }
+      case "playQueueIndex": {
+        const index = commandRequest.data;
+        const queue = playerStateStore.getState().queue;
+        const queueLength = queue ? queue.items.length + queue.automixItems.length : 0;
+        if (!Number.isInteger(index) || index < 0 || index >= queueLength) {
+          throw new InvalidQueueIndexError(index);
         }
-
-        case "setVolume": {
-          const volume = commandRequest.data;
-
-          if (isNaN(volume) || volume < 0 || volume > 100) {
-            throw new InvalidVolumeError(volume);
-          }
-
-          ytmView.webContents.send("remoteControl:execute", "setVolume", volume);
-          break;
-        }
-
-        case "mute": {
-          ytmView.webContents.send("remoteControl:execute", "mute");
-          break;
-        }
-
-        case "unmute": {
-          ytmView.webContents.send("remoteControl:execute", "unmute");
-          break;
-        }
-
-        case "seekTo": {
-          const position = commandRequest.data;
-          const seekTarget = playerStateStore.getState().videoDetails;
-          if (!seekTarget || isNaN(position) || position < 0 || position > seekTarget.durationSeconds) {
-            throw new InvalidPositionError(position);
-          }
-          ytmView.webContents.send("remoteControl:execute", "seekTo", position);
-          break;
-        }
-
-        case "changeVideo": {
-          const videoId = commandRequest.data.videoId;
-          const playlistId = commandRequest.data.playlistId;
-          if (videoId == null && playlistId == null) {
-            throw new InvalidChangeVideoRequestError();
-          }
-          ytmView.webContents.send("remoteControl:execute", "navigate", {
-            watchEndpoint: {
-              videoId: videoId,
-              playlistId: playlistId,
-            },
-          });
-          break;
-        }
-
-        case "next": {
-          ytmView.webContents.send("remoteControl:execute", "next");
-          break;
-        }
-
-        case "previous": {
-          ytmView.webContents.send("remoteControl:execute", "previous");
-          break;
-        }
-
-        case "repeatMode": {
-          const repeatMode = commandRequest.data;
-          switch (repeatMode) {
-            case RepeatMode.None: {
-              ytmView.webContents.send("remoteControl:execute", "repeatMode", "NONE");
-              break;
-            }
-            case RepeatMode.All: {
-              ytmView.webContents.send("remoteControl:execute", "repeatMode", "ALL");
-              break;
-            }
-            case RepeatMode.One: {
-              ytmView.webContents.send("remoteControl:execute", "repeatMode", "ONE");
-              break;
-            }
-            case RepeatMode.Unknown:
-            default: {
-              throw new InvalidRepeatModeError(repeatMode);
-            }
-          }
-          break;
-        }
-
-        case "shuffle": {
-          ytmView.webContents.send("remoteControl:execute", "shuffle");
-          break;
-        }
-
-        case "playQueueIndex": {
-          const index = commandRequest.data;
-          const queue = playerStateStore.getState().queue;
-          const queueLength = queue ? queue.items.length + queue.automixItems.length : 0;
-
-          if (!Number.isInteger(index) || index < 0 || index >= queueLength) {
-            throw new InvalidQueueIndexError(index);
-          }
-
-          ytmView.webContents.send("remoteControl:execute", "playQueueIndex", index);
-          break;
-        }
-
-        case "toggleLike": {
-          ytmView.webContents.send("remoteControl:execute", "toggleLike");
-          break;
-        }
-
-        case "toggleDislike": {
-          ytmView.webContents.send("remoteControl:execute", "toggleDislike");
-          break;
-        }
+        ytmView.webContents.send("remoteControl:execute", "playQueueIndex", index);
+        break;
       }
     }
   };
 
-  await fastify.register(fastifyRateLimit, {
-    global: true,
-    max: 100,
-    timeWindow: 1000 * 60,
-  });
-
-  fastify.post<{ Body: APIV1RequestCodeBodyType }>(
-    "/auth/requestcode",
-    {
-      config: {
-        rateLimit: {
-          max: 5,
-          timeWindow: 1000 * 60,
-        },
-      },
-      schema: {
-        body: APIV1RequestCodeBody,
-      },
-    },
-    async (request, response) => {
+  router.addRoute({
+    method: "POST",
+    path: `${prefix}/auth/requestcode`,
+    rateLimit: { max: 5, timeWindow: 60 * 1000 },
+    handler: async (request, reply) => {
+      const body = parseRequestCodeBody(request.body);
+      if (body === null) {
+        reply.code(400).send({ statusCode: 400, error: "Bad Request", message: "Invalid request body" });
+        return;
+      }
       const isCompanionAuthWindowEnabled = Boolean(options.getMemoryStore().get("companionServerAuthWindowEnabled"));
-
       if (!isCompanionAuthWindowEnabled) {
         throw new AuthorizationDisabledError();
       }
 
-      const code = await getTemporaryAuthCode(request.body.appId, request.body.appVersion, request.body.appName);
+      const code = await getTemporaryAuthCode(body.appId, body.appVersion, body.appName);
       if (code) {
-        response.send({
-          code,
-        });
+        reply.send({ code });
       } else {
         throw new AuthorizationTimeOutError();
       }
-    }
-  );
-
-  fastify.post<{ Body: APIV1RequestTokenBodyType }>(
-    "/auth/request",
-    {
-      config: {
-        rateLimit: {
-          max: 5,
-          timeWindow: 1000 * 60,
-        },
-      },
-      schema: {
-        body: APIV1RequestTokenBody,
-      },
     },
-    async (request, response) => {
+  });
+
+  router.addRoute({
+    method: "POST",
+    path: `${prefix}/auth/request`,
+    rateLimit: { max: 5, timeWindow: 60 * 1000 },
+    handler: async (request, reply) => {
+      const body = parseRequestTokenBody(request.body);
+      if (body === null) {
+        reply.code(400).send({ statusCode: 400, error: "Bad Request", message: "Invalid request body" });
+        return;
+      }
       const isCompanionAuthWindowEnabled = Boolean(options.getMemoryStore().get("companionServerAuthWindowEnabled"));
 
       if (authorizationWindows.length >= 5) {
         throw new AuthorizationTooManyError();
       }
-
       if (!isCompanionAuthWindowEnabled) {
         throw new AuthorizationDisabledError();
       }
 
-      const authData = getIsTemporaryAuthCodeValidAndRemove(request.body.appId, request.body.code);
+      const authData = getIsTemporaryAuthCodeValidAndRemove(body.appId, body.code);
       if (!authData) {
         throw new AuthorizationInvalidError();
       }
 
       const requestId = crypto.randomUUID();
       const detailsChannel = `companionAuthorization:details:${requestId}`;
-
       const authorizationState = { isClosed: false };
 
       const authorizationWindow = createAppWindow({
@@ -329,21 +252,18 @@ const CompanionServerAPIv1: FastifyPluginAsync<CompanionServerAPIv1Options> = as
       try {
         ipcMain.handle(detailsChannel, (event) => {
           if (!senderIsView(authorizationWindow, event.sender)) return null;
-          return { appName: authData.appName, code: request.body.code };
+          return { appName: authData.appName, code: body.code };
         });
 
         if (process.env.NODE_ENV === "development" && !process.env.YTMD_TEST) {
-          authorizationWindow.webContents.openDevTools({
-            mode: "detach",
-          });
+          authorizationWindow.webContents.openDevTools({ mode: "detach" });
         }
 
         let promiseResolve: (value: boolean | PromiseLike<boolean>) => void;
-        let promiseInterval: string | number | NodeJS.Timeout;
+        let promiseInterval: ReturnType<typeof setInterval>;
 
         const resultListener = (event: Electron.IpcMainEvent, isAuthorized: boolean) => {
           if (!senderIsView(authorizationWindow, event.sender)) return;
-
           clearInterval(promiseInterval);
           promiseResolve(isAuthorized && options.getMemoryStore().get("companionServerAuthWindowEnabled") === true);
         };
@@ -358,7 +278,6 @@ const CompanionServerAPIv1: FastifyPluginAsync<CompanionServerAPIv1Options> = as
 
         const closeListener = (event: Electron.IpcMainEvent | null) => {
           if (event && !senderIsView(authorizationWindow, event.sender)) return;
-
           endUnapproved(event ? "prompt closed" : "window closed");
         };
 
@@ -392,11 +311,8 @@ const CompanionServerAPIv1: FastifyPluginAsync<CompanionServerAPIv1Options> = as
 
         if (isAuthorized) {
           const token = createAuthToken(options.getStore(), authData.appId, authData.appVersion, authData.appName);
-
           clearFailedAuth(request.ip);
-          response.send({
-            token,
-          });
+          reply.send({ token });
           options.getMemoryStore().set("companionServerAuthWindowEnabled", false);
         } else {
           throw new AuthorizationDeniedError();
@@ -408,167 +324,125 @@ const CompanionServerAPIv1: FastifyPluginAsync<CompanionServerAPIv1Options> = as
           authorizationWindows.splice(index, 1);
         }
       }
-    }
-  );
-
-  fastify.get(
-    "/playlists",
-    {
-      config: {
-        rateLimit: {
-          max: 1,
-          timeWindow: 1000 * 30,
-          keyGenerator: (request) => {
-            return rateLimitKey(options.getStore(), request);
-          },
-        },
-      },
-      preHandler: (request, response, next) => {
-        isAuthValidMiddleware(options.getStore(), request, response, next);
-      },
     },
-    async (_request, response) => {
-      const ytmView = options.getYtmView();
-      if (ytmView) {
-        const requestId = crypto.randomUUID();
-        const responseChannel = `ytmView:getPlaylists:response:${requestId}`;
-
-        const playlists = await new Promise<Playlist[]>((resolve, reject) => {
-          const timeout = setTimeout(() => {
-            ipcMain.removeListener(responseChannel, playlistsResponseListener);
-            reject(new YouTubeMusicTimeOutError());
-          }, 1000 * 30);
-
-          const playlistsResponseListener = (event: Electron.IpcMainEvent, playlists: Playlist[]) => {
-            if (event.sender !== ytmView.webContents) return;
-            clearTimeout(timeout);
-            ipcMain.removeListener(responseChannel, playlistsResponseListener);
-            resolve(playlists);
-          };
-          ipcMain.on(responseChannel, playlistsResponseListener);
-
-          ytmView.webContents.send(`ytmView:getPlaylists`, requestId);
-        });
-
-        response.send(playlists);
-      } else {
-        throw new YouTubeMusicUnavailableError();
-      }
-    }
-  );
-
-  fastify.get(
-    "/state",
-    {
-      config: {
-        rateLimit: {
-          max: 1,
-          timeWindow: 1000 * 5,
-          keyGenerator: (request) => {
-            return rateLimitKey(options.getStore(), request);
-          },
-        },
-      },
-      preHandler: (request, response, next) => {
-        isAuthValidMiddleware(options.getStore(), request, response, next);
-      },
-    },
-    (_request, response) => {
-      response.send(transformPlayerState(playerStateStore.getState()));
-    }
-  );
-
-  fastify.post<{ Body: APIV1CommandRequestBodyType }>(
-    "/command",
-    {
-      config: {
-        rateLimit: {
-          max: 2,
-          timeWindow: 1000 * 1,
-          keyGenerator: (request) => {
-            return rateLimitKey(options.getStore(), request);
-          },
-        },
-      },
-      schema: {
-        body: APIV1CommandRequestBody,
-      },
-      preHandler: (request, response, next) => {
-        isAuthValidMiddleware(options.getStore(), request, response, next);
-      },
-    },
-    (request, response) => {
-      sendCommand(request.body);
-      response.code(204).send();
-    }
-  );
-
-  let isClosed = false;
-  let cleanupRealtime: (() => void) | null = null;
-  fastify.addHook("onClose", () => {
-    isClosed = true;
-    cleanupRealtime?.();
-    cleanupRealtime = null;
   });
 
-  void Promise.resolve(fastify.ready())
-    .then(() => {
-      if (isClosed) return;
-      const realtimeNamespace = socketServer(fastify).of("/api/v1/realtime");
-      realtimeNamespace.use((socket, next) => {
-        const address = socket.handshake.address;
-        if (isAuthLockedOut(address)) {
-          next(new UnauthenticatedError());
-          return;
-        }
+  router.addRoute({
+    method: "GET",
+    path: `${prefix}/playlists`,
+    rateLimit: {
+      max: 1,
+      timeWindow: 5 * 1000,
+      keyGenerator: (request) => rateLimitKey(options.getStore(), request),
+    },
+    preHandler: requireAuth,
+    handler: async (_request, reply) => {
+      const ytmView = options.getYtmView();
+      if (!ytmView) {
+        throw new YouTubeMusicUnavailableError();
+      }
+      const playlists = await new Promise<Playlist[]>((resolve, reject) => {
+        const requestId = crypto.randomUUID();
+        const responseChannel = `ytmView:getPlaylists:response:${requestId}`;
+        const timeout = setTimeout(() => {
+          ipcMain.removeListener(responseChannel, playlistsResponseListener);
+          reject(new YouTubeMusicTimeOutError());
+        }, 30 * 1000);
 
-        const token: unknown = socket.handshake.auth.token;
-        const [isValidSession, tokenId] = isAuthValid(options.getStore(), typeof token === "string" ? token : undefined);
-        if (isValidSession) {
-          const socketData: unknown = socket.data;
-          if (!isRecord(socketData)) throw new TypeError("Companion socket metadata is unavailable");
-          socketData.tokenId = tokenId;
-          next();
-        } else {
-          recordFailedAuth(address);
-          next(new UnauthenticatedError());
-        }
+        const playlistsResponseListener = (event: Electron.IpcMainEvent, items: Playlist[]) => {
+          if (event.sender !== ytmView.webContents) return;
+          clearTimeout(timeout);
+          ipcMain.removeListener(responseChannel, playlistsResponseListener);
+          resolve(items);
+        };
+        ipcMain.on(responseChannel, playlistsResponseListener);
+        ytmView.webContents.send("ytmView:getPlaylists", requestId);
       });
 
-      const stateStoreListener = (state: PlayerState) => {
-        if (realtimeNamespace.sockets.size === 0) return;
-        realtimeNamespace.emit("state-update", transformPlayerState(state));
-      };
-      playerStateStore.addEventListener(stateStoreListener);
+      reply.send(playlists);
+    },
+  });
 
-      const isYtmViewPage = (event: SenderEvent) => senderIsView(options.getYtmView(), event.sender) && senderFrameIsMainAt(event, [YTM_ORIGIN]);
+  router.addRoute({
+    method: "GET",
+    path: `${prefix}/state`,
+    rateLimit: {
+      max: 1,
+      timeWindow: 5 * 1000,
+      keyGenerator: (request) => rateLimitKey(options.getStore(), request),
+    },
+    preHandler: requireAuth,
+    handler: (_request, reply) => {
+      reply.send(transformPlayerState(playerStateStore.getState()));
+    },
+  });
 
-      const createPlaylistObservedListener = (event: Electron.IpcMainEvent, value: unknown) => {
-        if (!isYtmViewPage(event)) return;
-        const playlist = toObservedPlaylist(value);
-        if (!playlist) return;
+  router.addRoute({
+    method: "POST",
+    path: `${prefix}/command`,
+    rateLimit: {
+      max: 2,
+      timeWindow: 1000,
+      keyGenerator: (request) => rateLimitKey(options.getStore(), request),
+    },
+    preHandler: requireAuth,
+    handler: (request, reply) => {
+      const body = parseCommandRequestBody(request.body);
+      if (body === null) {
+        reply.code(400).send({ statusCode: 400, error: "Bad Request", message: "Invalid request body" });
+        return;
+      }
+      sendCommand(body);
+      reply.code(204).send();
+    },
+  });
 
-        realtimeNamespace.emit("playlist-created", playlist);
-      };
-      ipcMain.on("ytmView:createPlaylistObserved", createPlaylistObservedListener);
+  const realtimeNamespace = router.io.of(`${prefix}/realtime`);
+  realtimeNamespace.use((socket, next) => {
+    const address = socket.handshake.address;
+    if (isAuthLockedOut(address)) {
+      next(new UnauthenticatedError());
+      return;
+    }
 
-      const deletePlaylistObservedListener = (event: Electron.IpcMainEvent, playlistId: unknown) => {
-        if (!isYtmViewPage(event) || !isPlaylistId(playlistId)) return;
+    const token: unknown = socket.handshake.auth.token;
+    const [isValidSession, tokenId] = isAuthValid(options.getStore(), typeof token === "string" ? token : undefined);
+    if (isValidSession) {
+      const socketData: unknown = socket.data;
+      if (!isRecord(socketData)) throw new TypeError("Companion socket metadata is unavailable");
+      socketData.tokenId = tokenId;
+      next();
+    } else {
+      recordFailedAuth(address);
+      next(new UnauthenticatedError());
+    }
+  });
 
-        realtimeNamespace.emit("playlist-deleted", playlistId);
-      };
-      ipcMain.on("ytmView:deletePlaylistObserved", deletePlaylistObservedListener);
+  const stateStoreListener = (state: PlayerState) => {
+    if (realtimeNamespace.sockets.size === 0) return;
+    realtimeNamespace.emit("state-update", transformPlayerState(state));
+  };
+  playerStateStore.addEventListener(stateStoreListener);
 
-      cleanupRealtime = () => {
-        void socketServer(fastify)
-          .close()
-          .catch((error: unknown) => log.warn("Companion socket server could not close", error));
-        playerStateStore.removeEventListener(stateStoreListener);
-        ipcMain.off("ytmView:createPlaylistObserved", createPlaylistObservedListener);
-        ipcMain.off("ytmView:deletePlaylistObserved", deletePlaylistObservedListener);
-      };
-    })
-    .catch((error: unknown) => log.warn("Companion realtime setup failed", error));
-};
+  const isYtmViewPage = (event: SenderEvent) => senderIsView(options.getYtmView(), event.sender) && senderFrameIsMainAt(event, [YTM_ORIGIN]);
 
-export { CompanionServerAPIv1 };
+  const createPlaylistObservedListener = (event: Electron.IpcMainEvent, value: unknown) => {
+    if (!isYtmViewPage(event)) return;
+    const playlist = toObservedPlaylist(value);
+    if (!playlist) return;
+    realtimeNamespace.emit("playlist-created", playlist);
+  };
+  ipcMain.on("ytmView:createPlaylistObserved", createPlaylistObservedListener);
+
+  const deletePlaylistObservedListener = (event: Electron.IpcMainEvent, playlistId: unknown) => {
+    if (!isYtmViewPage(event) || !isPlaylistId(playlistId)) return;
+    realtimeNamespace.emit("playlist-deleted", playlistId);
+  };
+  ipcMain.on("ytmView:deletePlaylistObserved", deletePlaylistObservedListener);
+
+  router.onClose(() => {
+    playerStateStore.removeEventListener(stateStoreListener);
+    ipcMain.off("ytmView:createPlaylistObserved", createPlaylistObservedListener);
+    ipcMain.off("ytmView:deletePlaylistObserved", deletePlaylistObservedListener);
+  });
+}
