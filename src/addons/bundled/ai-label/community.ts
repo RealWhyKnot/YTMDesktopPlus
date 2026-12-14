@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { readFile, rename, unlink, writeFile } from "node:fs/promises";
+import { mainFetch } from "../../../main/net-fetch";
 import { isTestClient } from "../../../main/test-seams";
 import { isRecord } from "~shared/unknown";
+import { canUseCommunityWorker, runCommunityWorker, type CommunitySourceOutcome, type CommunityWorkerEtags } from "./community-worker";
 import { CHANNEL_ID_PATTERN, MIN_COMMUNITY_ARTIST_KEY_LENGTH, TOPIC_SUFFIX, artistKey, type Track } from "./rules";
 
 export const ZOUNDHUB_URL = "https://zoundhub.com/data/artists-all.json";
@@ -17,7 +19,7 @@ const CACHE_VERSION = 1;
 
 export type CommunityFetch = (input: string | URL | Request, requestOptions?: RequestInit) => Promise<Response>;
 
-type CommunityLog = { info(...details: unknown[]): void; warn(...details: unknown[]): void };
+export type CommunityLog = { info(...details: unknown[]): void; warn(...details: unknown[]): void };
 
 export type CommunityStatus = {
   artistCount: number;
@@ -37,15 +39,31 @@ export type CommunityListOptions = {
   onChange?: (event: CommunityChangeEvent) => void;
 };
 
-type CommunityEtags = {
-  zoundhub?: string;
-  soulOverAi?: string;
-};
+export type CommunityEtags = CommunityWorkerEtags;
 
-type CommunitySources = {
+export type CommunitySources = {
   zoundhub: string[];
   lovedMusic: string[];
   soulOverAiChannels: string[];
+};
+
+export type CommunityCacheSnapshot = {
+  updatedAt: number;
+  etags: CommunityEtags;
+  sources: CommunitySources;
+};
+
+export type CommunityFeedBatch = {
+  sources: CommunitySources;
+  etags: CommunityEtags;
+  hasSourceChanges: boolean;
+  shouldPersist: boolean;
+  errors: string[];
+  outcomes: {
+    zoundhub: CommunitySourceOutcome;
+    lovedMusic: CommunitySourceOutcome;
+    soulOverAi: CommunitySourceOutcome;
+  };
 };
 
 type FeedOutcome<Value> = { kind: "updated"; items: Value; etag?: string } | { kind: "not-modified"; etag?: string };
@@ -197,14 +215,138 @@ function sameSet(left: Set<string>, right: Set<string>): boolean {
   return true;
 }
 
-function sourceOutcome<Value>(result: PromiseSettledResult<FeedOutcome<Value>>): "updated" | "304" | "failed" {
+function sourceOutcome<Value>(result: PromiseSettledResult<FeedOutcome<Value>>): CommunitySourceOutcome {
   if (result.status !== "fulfilled") return "failed";
   return result.value.kind === "updated" ? "updated" : "304";
 }
 
+export async function readCommunityCache(file: string, log: CommunityLog): Promise<CommunityCacheSnapshot | null> {
+  let text: string;
+  try {
+    text = await readFile(file, "utf8");
+  } catch (error: unknown) {
+    if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) log.warn("Reading community AI artist list failed", error);
+    return null;
+  }
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (!isRecord(parsed) || parsed.version !== CACHE_VERSION) {
+      log.warn("Saved community AI artist list has an unexpected format; starting fresh");
+      return null;
+    }
+    const updatedAt = typeof parsed.updatedAt === "number" && Number.isFinite(parsed.updatedAt) && parsed.updatedAt >= 0 ? parsed.updatedAt : 0;
+    const savedEtags = isRecord(parsed.etags) ? parsed.etags : {};
+    const etags: CommunityEtags = {
+      ...(typeof savedEtags.zoundhub === "string" && savedEtags.zoundhub.trim() !== "" ? { zoundhub: savedEtags.zoundhub.trim() } : {}),
+      ...(typeof savedEtags.soulOverAi === "string" && savedEtags.soulOverAi.trim() !== "" ? { soulOverAi: savedEtags.soulOverAi.trim() } : {}),
+    };
+    const savedSources = isRecord(parsed.sources) ? parsed.sources : {};
+    const sources: CommunitySources = {
+      zoundhub: Array.isArray(savedSources.zoundhub) ? normalizeNames(savedSources.zoundhub) : [],
+      lovedMusic: Array.isArray(savedSources.lovedMusic) ? normalizeNames(savedSources.lovedMusic) : [],
+      soulOverAiChannels: Array.isArray(savedSources.soulOverAiChannels) ? normalizeChannels(savedSources.soulOverAiChannels) : [],
+    };
+    return { updatedAt, etags, sources };
+  } catch (error: unknown) {
+    log.warn("Saved community AI artist list is unreadable; starting fresh", error);
+    return null;
+  }
+}
+
+export async function writeCommunityCache(file: string, snapshot: CommunityCacheSnapshot, log: CommunityLog): Promise<void> {
+  const payload = JSON.stringify({
+    version: CACHE_VERSION,
+    updatedAt: snapshot.updatedAt,
+    etags: snapshot.etags,
+    sources: snapshot.sources,
+  });
+  const staging = `${file}.${randomUUID()}.tmp`;
+  try {
+    await writeFile(staging, payload, "utf8");
+    await rename(staging, file);
+  } catch (error: unknown) {
+    await unlink(staging).catch((cleanupError: unknown) => log.warn("Removing temporary community AI artist list file failed", cleanupError));
+    throw error;
+  }
+}
+
+export async function fetchCommunityFeeds(options: {
+  fetcher: CommunityFetch;
+  etags: CommunityEtags;
+  sources: CommunitySources;
+  signal: AbortSignal;
+  log: CommunityLog;
+}): Promise<CommunityFeedBatch> {
+  const { fetcher, signal, log } = options;
+  let etags = options.etags;
+  let sources = options.sources;
+
+  const [zoundhubResult, lovedMusicResult, soulOverAiResult] = await Promise.allSettled([
+    fetchFeed(fetcher, ZOUNDHUB_URL, etags.zoundhub, signal, log, parseZoundhub),
+    fetchFeed(fetcher, LOVED_MUSIC_URL, undefined, signal, log, parseLovedMusic),
+    fetchFeed(fetcher, SOUL_OVER_AI_URL, etags.soulOverAi, signal, log, parseSoulOverAi),
+  ]);
+
+  let hasSourceChanges = false;
+  let shouldPersist = false;
+  const errors: string[] = [];
+
+  if (zoundhubResult.status === "fulfilled") {
+    if (zoundhubResult.value.kind === "updated") {
+      sources = { ...sources, zoundhub: zoundhubResult.value.items };
+      hasSourceChanges = true;
+      shouldPersist = true;
+    }
+    if (zoundhubResult.value.etag !== etags.zoundhub) {
+      etags = zoundhubResult.value.etag ? { ...etags, zoundhub: zoundhubResult.value.etag } : { ...(etags.soulOverAi ? { soulOverAi: etags.soulOverAi } : {}) };
+      shouldPersist = true;
+    }
+  } else {
+    errors.push(`zoundhub: ${errorMessage(zoundhubResult.reason)}`);
+  }
+
+  if (lovedMusicResult.status === "fulfilled") {
+    if (lovedMusicResult.value.kind === "updated") {
+      sources = { ...sources, lovedMusic: lovedMusicResult.value.items };
+      hasSourceChanges = true;
+      shouldPersist = true;
+    }
+  } else {
+    errors.push(`loved.music: ${errorMessage(lovedMusicResult.reason)}`);
+  }
+
+  if (soulOverAiResult.status === "fulfilled") {
+    if (soulOverAiResult.value.kind === "updated") {
+      sources = { ...sources, soulOverAiChannels: soulOverAiResult.value.items };
+      hasSourceChanges = true;
+      shouldPersist = true;
+    }
+    if (soulOverAiResult.value.etag !== etags.soulOverAi) {
+      etags = soulOverAiResult.value.etag ? { ...etags, soulOverAi: soulOverAiResult.value.etag } : { ...(etags.zoundhub ? { zoundhub: etags.zoundhub } : {}) };
+      shouldPersist = true;
+    }
+  } else {
+    errors.push(`soul-over-ai: ${errorMessage(soulOverAiResult.reason)}`);
+  }
+
+  return {
+    sources,
+    etags,
+    hasSourceChanges,
+    shouldPersist,
+    errors,
+    outcomes: {
+      zoundhub: sourceOutcome(zoundhubResult),
+      lovedMusic: sourceOutcome(lovedMusicResult),
+      soulOverAi: sourceOutcome(soulOverAiResult),
+    },
+  };
+}
+
 export function createCommunityList(options: CommunityListOptions) {
   const { file, log } = options;
-  const fetcher: CommunityFetch = options.fetcher ?? ((input, requestOptions) => globalThis.fetch(input, requestOptions));
+  const hasCustomFetcher = options.fetcher !== undefined;
+  const fetcher: CommunityFetch = options.fetcher ?? mainFetch;
   const isNetworkAllowed = options.allowNetwork ?? !isTestClient();
 
   let names = new Set<string>();
@@ -223,63 +365,38 @@ export function createCommunityList(options: CommunityListOptions) {
   let writing: Promise<void> = Promise.resolve();
 
   const rebuildSets = () => {
-    names = new Set([...sources.zoundhub, ...sources.lovedMusic]);
+    const nextNames = new Set<string>();
+    for (const name of sources.zoundhub) nextNames.add(name);
+    for (const name of sources.lovedMusic) nextNames.add(name);
+    names = nextNames;
     channelIds = new Set(sources.soulOverAiChannels);
   };
 
   const persist = () => {
     if (!file || isDisposed) return Promise.resolve();
-    const payload = JSON.stringify({ version: CACHE_VERSION, updatedAt, etags, sources });
+    const snapshot: CommunityCacheSnapshot = { updatedAt, etags, sources };
     writing = writing
       .then(async () => {
         if (isDisposed) return;
-        const staging = `${file}.${randomUUID()}.tmp`;
-        try {
-          await writeFile(staging, payload, "utf8");
-          await rename(staging, file);
-        } catch (error: unknown) {
-          await unlink(staging).catch((cleanupError: unknown) => log.warn("Removing temporary community AI artist list file failed", cleanupError));
-          throw error;
-        }
+        await writeCommunityCache(file, snapshot, log);
       })
       .catch((error: unknown) => log.warn("Saving community AI artist list failed", error));
     return writing;
   };
 
-  const loadFromDisk = async () => {
-    if (!file) return;
-    let text: string;
-    try {
-      text = await readFile(file, "utf8");
-    } catch (error: unknown) {
-      if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) log.warn("Reading community AI artist list failed", error);
-      return;
-    }
-    try {
-      const parsed: unknown = JSON.parse(text);
-      if (!isRecord(parsed) || parsed.version !== CACHE_VERSION) {
-        log.warn("Saved community AI artist list has an unexpected format; starting fresh");
-        return;
-      }
-      updatedAt = typeof parsed.updatedAt === "number" && Number.isFinite(parsed.updatedAt) && parsed.updatedAt >= 0 ? parsed.updatedAt : 0;
-      const savedEtags = isRecord(parsed.etags) ? parsed.etags : {};
-      etags = {
-        ...(typeof savedEtags.zoundhub === "string" && savedEtags.zoundhub.trim() !== "" ? { zoundhub: savedEtags.zoundhub.trim() } : {}),
-        ...(typeof savedEtags.soulOverAi === "string" && savedEtags.soulOverAi.trim() !== "" ? { soulOverAi: savedEtags.soulOverAi.trim() } : {}),
-      };
-      const savedSources = isRecord(parsed.sources) ? parsed.sources : {};
-      sources = {
-        zoundhub: Array.isArray(savedSources.zoundhub) ? normalizeNames(savedSources.zoundhub) : [],
-        lovedMusic: Array.isArray(savedSources.lovedMusic) ? normalizeNames(savedSources.lovedMusic) : [],
-        soulOverAiChannels: Array.isArray(savedSources.soulOverAiChannels) ? normalizeChannels(savedSources.soulOverAiChannels) : [],
-      };
-      const previousNames = names;
-      const previousChannelIds = channelIds;
-      rebuildSets();
-      if (!sameSet(previousNames, names) || !sameSet(previousChannelIds, channelIds)) version++;
-    } catch (error: unknown) {
-      log.warn("Saved community AI artist list is unreadable; starting fresh", error);
-    }
+  const loadFromDisk = async (): Promise<boolean> => {
+    if (!file) return false;
+    const loaded = await readCommunityCache(file, log);
+    if (loaded === null) return false;
+    updatedAt = loaded.updatedAt;
+    etags = loaded.etags;
+    sources = loaded.sources;
+    const previousNames = names;
+    const previousChannelIds = channelIds;
+    rebuildSets();
+    const hasChanged = !sameSet(previousNames, names) || !sameSet(previousChannelIds, channelIds);
+    if (hasChanged) version++;
+    return hasChanged;
   };
 
   const runRefresh = async (isForced: boolean): Promise<void> => {
@@ -301,62 +418,46 @@ export function createCommunityList(options: CommunityListOptions) {
     options.onChange?.({ dataChanged: false });
     let didDataChange = false;
 
+    const isCancelled = () => isDisposed || controller.signal.aborted;
+
     try {
-      const [zoundhubResult, lovedMusicResult, soulOverAiResult] = await Promise.allSettled([
-        fetchFeed(fetcher, ZOUNDHUB_URL, etags.zoundhub, signal, log, parseZoundhub),
-        fetchFeed(fetcher, LOVED_MUSIC_URL, undefined, signal, log, parseLovedMusic),
-        fetchFeed(fetcher, SOUL_OVER_AI_URL, etags.soulOverAi, signal, log, parseSoulOverAi),
-      ]);
-
-      if (isDisposed || controller.signal.aborted) return;
-
-      let hasSourceChanges = false;
-      let shouldPersist = false;
-      const errors: string[] = [];
-
-      if (zoundhubResult.status === "fulfilled") {
-        if (zoundhubResult.value.kind === "updated") {
-          sources = { ...sources, zoundhub: zoundhubResult.value.items };
-          hasSourceChanges = true;
-          shouldPersist = true;
+      if (!hasCustomFetcher && file !== null && canUseCommunityWorker()) {
+        await writing;
+        if (isCancelled()) return;
+        const workerResult = await runCommunityWorker(file, controller.signal, FETCH_TIMEOUT_MS + 5_000);
+        if (isCancelled()) return;
+        if (workerResult !== null) {
+          if (workerResult.hasSourceChanges) {
+            didDataChange = await loadFromDisk();
+            if (isCancelled()) return;
+          } else {
+            updatedAt = workerResult.updatedAt;
+            etags = workerResult.etags;
+          }
+          if (workerResult.errors.length === 0) {
+            lastError = null;
+            retryAt = 0;
+          } else {
+            lastError = workerResult.errors.join("; ");
+            retryAt = Date.now() + RETRY_BACKOFF_MS;
+            log.warn("Community AI artist list refresh failed", lastError);
+          }
+          log.info(
+            `Community AI artist list refreshed: ${names.size} artists, ${channelIds.size} channels ` +
+              `(zoundhub=${workerResult.outcomes.zoundhub}, loved.music=${workerResult.outcomes.lovedMusic}, soul-over-ai=${workerResult.outcomes.soulOverAi})`
+          );
+          return;
         }
-        if (zoundhubResult.value.etag !== etags.zoundhub) {
-          etags = zoundhubResult.value.etag
-            ? { ...etags, zoundhub: zoundhubResult.value.etag }
-            : { ...(etags.soulOverAi ? { soulOverAi: etags.soulOverAi } : {}) };
-          shouldPersist = true;
-        }
-      } else {
-        errors.push(`zoundhub: ${errorMessage(zoundhubResult.reason)}`);
       }
 
-      if (lovedMusicResult.status === "fulfilled") {
-        if (lovedMusicResult.value.kind === "updated") {
-          sources = { ...sources, lovedMusic: lovedMusicResult.value.items };
-          hasSourceChanges = true;
-          shouldPersist = true;
-        }
-      } else {
-        errors.push(`loved.music: ${errorMessage(lovedMusicResult.reason)}`);
-      }
+      const batch = await fetchCommunityFeeds({ fetcher, etags, sources, signal, log });
+      if (isCancelled()) return;
 
-      if (soulOverAiResult.status === "fulfilled") {
-        if (soulOverAiResult.value.kind === "updated") {
-          sources = { ...sources, soulOverAiChannels: soulOverAiResult.value.items };
-          hasSourceChanges = true;
-          shouldPersist = true;
-        }
-        if (soulOverAiResult.value.etag !== etags.soulOverAi) {
-          etags = soulOverAiResult.value.etag
-            ? { ...etags, soulOverAi: soulOverAiResult.value.etag }
-            : { ...(etags.zoundhub ? { zoundhub: etags.zoundhub } : {}) };
-          shouldPersist = true;
-        }
-      } else {
-        errors.push(`soul-over-ai: ${errorMessage(soulOverAiResult.reason)}`);
-      }
+      sources = batch.sources;
+      etags = batch.etags;
+      let shouldPersist = batch.shouldPersist;
 
-      if (hasSourceChanges) {
+      if (batch.hasSourceChanges) {
         const previousNames = names;
         const previousChannelIds = channelIds;
         rebuildSets();
@@ -364,13 +465,13 @@ export function createCommunityList(options: CommunityListOptions) {
         if (didDataChange) version++;
       }
 
-      if (errors.length === 0) {
+      if (batch.errors.length === 0) {
         updatedAt = Date.now();
         lastError = null;
         retryAt = 0;
         shouldPersist = true;
       } else {
-        lastError = errors.join("; ");
+        lastError = batch.errors.join("; ");
         retryAt = Date.now() + RETRY_BACKOFF_MS;
         log.warn("Community AI artist list refresh failed", lastError);
       }
@@ -378,7 +479,7 @@ export function createCommunityList(options: CommunityListOptions) {
       if (shouldPersist) await persist();
       log.info(
         `Community AI artist list refreshed: ${names.size} artists, ${channelIds.size} channels ` +
-          `(zoundhub=${sourceOutcome(zoundhubResult)}, loved.music=${sourceOutcome(lovedMusicResult)}, soul-over-ai=${sourceOutcome(soulOverAiResult)})`
+          `(zoundhub=${batch.outcomes.zoundhub}, loved.music=${batch.outcomes.lovedMusic}, soul-over-ai=${batch.outcomes.soulOverAi})`
       );
     } finally {
       isRefreshing = false;
@@ -391,9 +492,11 @@ export function createCommunityList(options: CommunityListOptions) {
     load(): Promise<void> {
       if (isDisposed) return Promise.resolve();
       if (loading) return loading;
-      loading = loadFromDisk().finally(() => {
-        loading = null;
-      });
+      loading = loadFromDisk()
+        .then(() => undefined)
+        .finally(() => {
+          loading = null;
+        });
       return loading;
     },
     refresh(refreshOptions?: { force?: boolean }): Promise<void> {

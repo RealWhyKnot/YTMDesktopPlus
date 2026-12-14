@@ -1,17 +1,20 @@
-import type { WebContentsView, Session } from "electron";
+import type { Session, UtilityProcess, WebContentsView } from "electron";
 import log from "electron-log";
+import { existsSync } from "node:fs";
 import fs from "fs/promises";
 import path from "path";
 
 import type { ElectronBlocker } from "@ghostery/adblocker-electron";
 
 import type { Integration } from "../integration";
-import { ENGINE_CONFIG, fetchFilterList, isCacheStale, LEGACY_CACHE_FILES, writeCacheFile } from "./cache";
+import { ENGINE_CONFIG, fetchFilterList, isCacheStale, LEGACY_CACHE_FILES, LIST_FETCH_TIMEOUT_MS, writeCacheFile } from "./cache";
+import { isRecord } from "~shared/unknown";
 
 import enableScript from "./script/enable.script?raw";
 import disableScript from "./script/disable.script?raw";
 
 export const ENGINE_RETRY_MS = 30 * 60 * 1000;
+const BUILDER_TIMEOUT_MS = LIST_FETCH_TIMEOUT_MS * 4;
 
 type AdBlockerModule = typeof import("@ghostery/adblocker-electron");
 
@@ -38,6 +41,8 @@ export class AdBlocker implements Integration {
   private needsRefresh = false;
   private retryTimer: NodeJS.Timeout | null = null;
   private refreshing: Promise<ElectronBlocker | null> | null = null;
+  private activeBuilder: UtilityProcess | null = null;
+  private generation = 0;
 
   public provide(session: Session, cachePath: string): void {
     this.session = session;
@@ -95,17 +100,25 @@ export class AdBlocker implements Integration {
 
   public disable(): void {
     this.isEnabled = false;
+    this.generation++;
     if (this.retryTimer) clearTimeout(this.retryTimer);
     this.retryTimer = null;
+    if (this.activeBuilder) {
+      this.activeBuilder.kill();
+      this.activeBuilder = null;
+    }
     if (this.hasInjected) {
       this.sendToView("disable");
       this.hasInjected = false;
     }
 
-    if (this.blocker === null || this.session === null) return;
-    if (!this.blocker.isBlockingEnabled(this.session)) return;
+    const blocker = this.blocker;
+    this.blocker = null;
+    this.loading = null;
+    if (blocker === null || this.session === null) return;
+    if (!blocker.isBlockingEnabled(this.session)) return;
 
-    this.blocker.disableBlockingInSession(this.session);
+    blocker.disableBlockingInSession(this.session);
     log.info(`Ad blocker stopped after blocking ${this.blockedRequests} requests`);
   }
 
@@ -164,13 +177,62 @@ export class AdBlocker implements Integration {
     return blocker;
   }
 
+  private async buildOutOfProcess(builderScript: string, cachePath: string): Promise<void> {
+    const { utilityProcess } = await import("electron");
+    return new Promise((resolve, reject) => {
+      const child = utilityProcess.fork(builderScript, [cachePath], { serviceName: "Ad blocker filter builder" });
+      this.activeBuilder = child;
+      let isSettled = false;
+      let reportedError: string | null = null;
+      const cleanup = () => {
+        clearTimeout(timeout);
+        if (this.activeBuilder === child) this.activeBuilder = null;
+      };
+      const finish = (error?: Error) => {
+        if (isSettled) return;
+        isSettled = true;
+        cleanup();
+        if (error) reject(error);
+        else resolve();
+      };
+      const timeout = setTimeout(() => {
+        child.kill();
+        finish(new Error("Ad blocker filter builder timed out"));
+      }, BUILDER_TIMEOUT_MS);
+
+      child.on("message", (message: unknown) => {
+        if (isRecord(message) && message.ok === false && typeof message.error === "string") {
+          reportedError = message.error;
+        }
+      });
+      child.on("exit", (code) => {
+        if (code === 0) finish();
+        else finish(new Error(reportedError ?? `Ad blocker filter builder exited with code ${code}`));
+      });
+    });
+  }
+
+  private async deserializeCache(cachePath: string): Promise<ElectronBlocker> {
+    const { ElectronBlocker } = await loadAdBlockerModule();
+    return ElectronBlocker.deserialize(await fs.readFile(cachePath));
+  }
+
   private async download(): Promise<ElectronBlocker | null> {
     try {
+      const cachePath = this.cachePath;
+      if (cachePath === null) throw new Error("Ad blocker cache path has not been provided");
+
+      const builderScript = path.join(__dirname, "ad-blocker-builder.js");
+      if (typeof process.versions.electron === "string" && existsSync(builderScript)) {
+        await this.buildOutOfProcess(builderScript, cachePath);
+        if (!this.isEnabled) return null;
+        return await this.deserializeCache(cachePath);
+      }
+
       const { ElectronBlocker, adsAndTrackingLists } = await loadAdBlockerModule();
       const blocker = await ElectronBlocker.fromLists(fetchFilterList, adsAndTrackingLists, ENGINE_CONFIG);
       try {
-        if (this.cachePath === null) throw new Error("Ad blocker cache path has not been provided");
-        await writeCacheFile(this.cachePath, blocker.serialize());
+        await writeCacheFile(cachePath, blocker.serialize());
       } catch (error) {
         log.warn("Ad blocker filter cache could not be saved", error);
       }
@@ -181,8 +243,14 @@ export class AdBlocker implements Integration {
     }
   }
 
+  private isRunActive(run: number): boolean {
+    return this.isEnabled && run === this.generation;
+  }
+
   private async refreshEngine(): Promise<ElectronBlocker | null> {
+    const run = this.generation;
     const blocker = await this.download();
+    if (!this.isRunActive(run)) return null;
     if (blocker === null) {
       if (this.blocker === null) this.loading = null;
       this.scheduleRetry();
@@ -193,6 +261,7 @@ export class AdBlocker implements Integration {
   }
 
   private async loadEngine(): Promise<ElectronBlocker | null> {
+    const run = this.generation;
     const cachePath = this.cachePath;
     if (cachePath === null) throw new Error("Ad blocker cache path has not been provided");
     let cache: "fresh" | "stale" | "none";
@@ -203,22 +272,22 @@ export class AdBlocker implements Integration {
     } catch {
       cache = "none";
     }
+    if (!this.isRunActive(run)) return null;
 
     if (cache === "fresh") {
       try {
-        const { ElectronBlocker, adsAndTrackingLists } = await loadAdBlockerModule();
-        const blocker = await ElectronBlocker.fromLists(fetchFilterList, adsAndTrackingLists, ENGINE_CONFIG, {
-          path: cachePath,
-          read: fs.readFile,
-          write: writeCacheFile,
-        });
+        const blocker = await this.deserializeCache(cachePath);
+        if (!this.isRunActive(run)) return null;
         return this.adopt(blocker, "cached");
       } catch (error) {
         log.warn("Ad blocker filter engine could not be loaded", error);
       }
-    } else {
-      const blocker = await this.download();
-      if (blocker !== null) return this.adopt(blocker, "downloaded");
+    }
+
+    const blocker = await this.download();
+    if (!this.isRunActive(run)) return null;
+    if (blocker !== null) {
+      return this.adopt(blocker, "downloaded");
     }
 
     this.needsRefresh = true;
@@ -226,14 +295,15 @@ export class AdBlocker implements Integration {
 
     if (cache === "stale") {
       try {
-        const { ElectronBlocker } = await loadAdBlockerModule();
-        return this.adopt(ElectronBlocker.deserialize(await fs.readFile(cachePath)), "stale cache");
+        const staleBlocker = await this.deserializeCache(cachePath);
+        if (!this.isRunActive(run)) return null;
+        return this.adopt(staleBlocker, "stale cache");
       } catch (error) {
         log.warn("Ad blocker stale filter cache could not be read", error);
       }
     }
 
-    this.loading = null;
+    if (run === this.generation) this.loading = null;
     return null;
   }
 }
