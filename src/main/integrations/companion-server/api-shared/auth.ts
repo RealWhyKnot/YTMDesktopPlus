@@ -1,16 +1,34 @@
-import crypto from "crypto";
 import { safeStorage } from "electron";
+import crypto from "crypto";
 import log from "electron-log";
-import { type FastifyReply, type FastifyRequest, type HookHandlerDoneFunction } from "fastify";
-import { type AuthToken } from "../../../../shared/integrations/companion-server/types";
+import type { StoreSchema } from "~shared/store/schema";
+import type { AuthToken } from "~shared/integrations/companion-server/types";
 
-type AuthTokenStore = {
-  get(key: "integrations.companionServerAuthTokens"): string | null | undefined;
-  set(key: "integrations.companionServerAuthTokens", value: string): void;
+export type AuthTokenStore = {
+  get(key: "integrations.companionServerAuthTokens"): StoreSchema["integrations"]["companionServerAuthTokens"] | undefined;
+  set(key: "integrations.companionServerAuthTokens", value: StoreSchema["integrations"]["companionServerAuthTokens"]): void;
 };
 
-const temporaryCodeMap = new Map<string, { appId: string; appVersion: string; appName: string }>();
-let decryptedAuthTokens: { encrypted: string | null | undefined; tokens: AuthToken[] } | undefined;
+export type AuthRequestLike = {
+  headers: { authorization?: string | string[] | undefined };
+  ip: string;
+};
+
+export type AuthReplyLike = {
+  code(statusCode: number): unknown;
+  send(payload: unknown): void;
+};
+
+const temporaryCodeMap = new Map<
+  string,
+  {
+    appId: string;
+    appVersion: string;
+    appName: string;
+  }
+>();
+
+let decryptedAuthTokens: { encrypted: string | null; tokens: AuthToken[] } | undefined;
 
 export const LAST_USED_RESOLUTION_MS = 60 * 60 * 1000;
 export const FAILED_AUTH_LIMIT = 20;
@@ -44,7 +62,8 @@ function isAuthToken(value: unknown): value is AuthToken {
 
 export function getAuthTokens(store: AuthTokenStore): AuthToken[] {
   const encrypted = store.get("integrations.companionServerAuthTokens");
-  if (decryptedAuthTokens?.encrypted !== encrypted || decryptedAuthTokens === undefined) {
+  const normalized = encrypted ?? null;
+  if (decryptedAuthTokens?.encrypted !== normalized) {
     let tokens: AuthToken[];
     try {
       if (encrypted === undefined) throw new TypeError("Auth tokens are missing");
@@ -53,7 +72,8 @@ export function getAuthTokens(store: AuthTokenStore): AuthToken[] {
     } catch {
       tokens = [];
     }
-    decryptedAuthTokens = { encrypted, tokens };
+    decryptedAuthTokens = { encrypted: normalized, tokens };
+    return tokens;
   }
   return decryptedAuthTokens.tokens;
 }
@@ -144,20 +164,22 @@ function touchAuthToken(store: AuthTokenStore, id: string, now: number) {
   }
 }
 
-export function isAuthValid(store: AuthTokenStore, authToken: string | undefined): [true, string] | [false, null] {
-  if (!authToken) return [false, null];
-  const authTokenHash = crypto.createHash("sha256").update(authToken).digest("hex");
-  for (const authSession of getAuthTokens(store)) {
-    if (authSession.token === authTokenHash) {
-      touchAuthToken(store, authSession.id, Date.now());
-      return [true, authSession.id];
+export function isAuthValid(store: AuthTokenStore, token?: string): [true, string] | [false, null] {
+  if (!token) return [false, null];
+  const authTokens = getAuthTokens(store);
+  const candidate = Buffer.from(crypto.createHash("sha256").update(token).digest("hex"), "utf8");
+  for (const authToken of authTokens) {
+    const expected = Buffer.from(authToken.token, "utf8");
+    if (candidate.length === expected.length && crypto.timingSafeEqual(candidate, expected)) {
+      touchAuthToken(store, authToken.id, Date.now());
+      return [true, authToken.id];
     }
   }
   return [false, null];
 }
 
 function isLoopbackAddress(ip: string) {
-  return ip === "::1" || ip.startsWith("127.") || ip.startsWith("::ffff:127.");
+  return ip === "127.0.0.1" || ip === "::1" || ip === "::ffff:127.0.0.1" || ip.startsWith("127.") || ip.startsWith("::ffff:127.");
 }
 
 export function isAuthLockedOut(ip: string, now = Date.now()) {
@@ -188,12 +210,17 @@ export function clearFailedAuth(ip: string) {
   failedAuthAttempts.delete(ip);
 }
 
-export function rateLimitKey(store: AuthTokenStore, request: FastifyRequest) {
-  const [isValidSession, tokenId] = isAuthValid(store, request.headers.authorization);
+function readAuthHeader(request: AuthRequestLike): string | undefined {
+  const header = request.headers.authorization;
+  return typeof header === "string" ? header : undefined;
+}
+
+export function rateLimitKey(store: AuthTokenStore, request: AuthRequestLike) {
+  const [isValidSession, tokenId] = isAuthValid(store, readAuthHeader(request));
   return isValidSession ? `token:${tokenId}` : `ip:${request.ip}`;
 }
 
-export function isAuthValidMiddleware(store: AuthTokenStore, request: FastifyRequest, response: FastifyReply, next: HookHandlerDoneFunction) {
+export function isAuthValidMiddleware(store: AuthTokenStore, request: AuthRequestLike, response: AuthReplyLike, next: () => void) {
   if (isAuthLockedOut(request.ip)) {
     response.code(429);
     response.send({
@@ -202,7 +229,7 @@ export function isAuthValidMiddleware(store: AuthTokenStore, request: FastifyReq
     return;
   }
 
-  const authToken = request.headers.authorization;
+  const authToken = readAuthHeader(request);
   if (!authToken) {
     recordFailedAuth(request.ip);
     response.code(401);
