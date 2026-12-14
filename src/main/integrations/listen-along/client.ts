@@ -1,6 +1,7 @@
 import type { Socket } from "socket.io-client";
 
 import { VideoState } from "../../player-state-store";
+import { mainFetch } from "../../net-fetch";
 import type { Sample } from "./types";
 import { isRecord } from "~shared/unknown";
 import { isBoolean, isNumber, isString, nullable, objectOf, optional } from "~shared/validation";
@@ -69,7 +70,7 @@ async function request(url: string, init: RequestInit, timeoutMs: number) {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), timeoutMs);
   try {
-    return await fetch(url, { ...init, signal: abort.signal });
+    return await mainFetch(url, { ...init, signal: abort.signal });
   } catch (error) {
     if (abort.signal.aborted) throw new ListenAlongError("Timed out reaching the host", { cause: error });
     const cause = isRecord(error) ? error.cause : undefined;
