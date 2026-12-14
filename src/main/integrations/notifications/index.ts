@@ -2,6 +2,7 @@ import { Notification, type NotificationConstructorOptions, nativeImage } from "
 import { playerStateStore, playerEvents, type Thumbnail, type VideoDetails, VideoState } from "../../player-state-store";
 import type { Integration } from "../integration";
 import { launchPauseArmedFor } from "../../playback/launch-pause";
+import { mainFetch } from "../../net-fetch";
 import log from "electron-log";
 
 export const THUMBNAIL_FETCH_TIMEOUT_MS = 5_000;
@@ -70,7 +71,7 @@ export async function fetchThumbnailDataUrl(url: string | null): Promise<string 
   }
   if (parsed.protocol !== "https:") return null;
 
-  const response = await fetch(parsed.toString(), { signal: AbortSignal.timeout(THUMBNAIL_FETCH_TIMEOUT_MS) });
+  const response = await mainFetch(parsed.toString(), { signal: AbortSignal.timeout(THUMBNAIL_FETCH_TIMEOUT_MS) });
   if (!response.ok) {
     await response.body?.cancel().catch((error: unknown) => log.debug("Notification thumbnail stream cancel failed", error));
     return null;

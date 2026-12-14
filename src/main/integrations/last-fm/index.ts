@@ -4,6 +4,7 @@ import { createQueryString, createBody, createApiSig } from "./request-params";
 import { playerStateStore, type PlayerState, type VideoDetails, VideoState } from "../../player-state-store";
 import { SEEK_JUMP_SECONDS } from "../../player-state-store/derived-events";
 import { launchPauseArmedFor } from "../../playback/launch-pause";
+import { mainFetch } from "../../net-fetch";
 
 import type { Integration } from "../integration";
 import { type StoreSchema } from "~shared/store/schema";
@@ -97,10 +98,10 @@ export class LastFM implements Integration {
     try {
       if (httpMethod === "GET") {
         const apiSig = createApiSig(params, this.currentSettings.secret);
-        response = await fetch(`${API_URL}?${createQueryString(params, apiSig)}`, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+        response = await mainFetch(`${API_URL}?${createQueryString(params, apiSig)}`, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
       } else {
         const data = { ...params, api_sig: createApiSig(params, this.currentSettings.secret) };
-        response = await fetch(API_URL, { method: "POST", body: createBody(data), signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+        response = await mainFetch(API_URL, { method: "POST", body: createBody(data), signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
       }
     } catch (error) {
       return { ok: false, kind: "temporary", code: null, message: String(error) };
