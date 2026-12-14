@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import UiIcon from "./UiIcon.vue";
 
 const props = withDefaults(defineProps<{ modelValue?: string; label?: string }>(), {
   modelValue: "",
@@ -126,7 +127,7 @@ function keybindInputKeyDown(event: KeyboardEvent) {
       @keydown="keybindInputKeyDown"
     />
     <button class="remove" :disabled="!currentKeybind" :aria-label="label ? `Clear ${label} shortcut` : 'Clear shortcut'" @click="currentKeybind = ''">
-      <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+      <UiIcon name="delete" />
     </button>
   </div>
 </template>

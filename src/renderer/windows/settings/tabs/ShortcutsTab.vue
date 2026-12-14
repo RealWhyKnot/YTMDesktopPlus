@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import KeybindInput from "../../../components/KeybindInput.vue";
+import UiIcon from "../../../components/UiIcon.vue";
 import { useStagedSettings } from "../use-staged-settings";
 import { useSettingsShell } from "../context";
 
@@ -31,9 +32,7 @@ function duplicateMessage(key: string): string | null {
   <div class="shortcuts-tab">
     <div v-for="row in rows" :key="row.key" class="shortcut-row">
       <div class="setting">
-        <p class="shortcut-title">
-          {{ row.label }}<span v-if="row.failed.value" class="material-symbols-outlined register-error" aria-hidden="true">error</span>
-        </p>
+        <p class="shortcut-title">{{ row.label }}<UiIcon v-if="row.failed.value" class="register-error" name="error" /></p>
         <KeybindInput v-model="staged.modelText(row.key).value" :label="row.label" @change="stageChanged" />
       </div>
       <p v-if="row.failed.value" class="shortcut-message register-error-text">Couldn't register this shortcut. Another app might be using it.</p>

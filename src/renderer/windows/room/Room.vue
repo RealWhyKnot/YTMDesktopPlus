@@ -5,17 +5,19 @@ defineOptions({ name: "ListenAlongRoom" });
 import { computed, ref } from "vue";
 import { otherListenerCount, type AudioIssue, type RoomSnapshot } from "~shared/room-protocol";
 import { readRoomSnapshot, readRoomText } from "~shared/validate-room-snapshot";
+import UiIcon from "../../components/UiIcon.vue";
 
 const memoryStore = window.ytmd.memoryStore;
 const store = window.ytmd.store;
 
 const roomsMemory = (all: { rooms?: Record<string, unknown> } | undefined) => all?.rooms ?? {};
-const initialMemory = roomsMemory(await memoryStore.get("addonMemory"));
+const [rawAddonMemory, rawAddons] = await Promise.all([memoryStore.get("addonMemory"), store.get("addons")]);
+const initialMemory = roomsMemory(rawAddonMemory);
 
 const snapshot = ref<RoomSnapshot | null>(readRoomSnapshot(initialMemory.room));
 const joinPrompt = ref<string | null>(readRoomText(initialMemory.joinPrompt));
 
-const savedName = readRoomText((await store.get("addons")).settings.rooms?.displayName);
+const savedName = readRoomText(rawAddons.settings.rooms?.displayName);
 const displayName = ref<string>(savedName ?? "");
 const joinInput = ref<string>(joinPrompt.value ?? "");
 const trackInput = ref<string>("");
@@ -133,7 +135,7 @@ function memberLabel(name: string | null, id: string) {
 <template>
   <div class="room-container">
     <div v-if="pendingInvite" class="card invite">
-      <p class="card-title"><span class="material-symbols-outlined">group_add</span>Invitation to {{ pendingInvite }}</p>
+      <p class="card-title"><UiIcon name="group_add" />Invitation to {{ pendingInvite }}</p>
       <p class="card-body">
         {{ phase === "idle" ? "Someone shared their room with you." : "Joining this room leaves the one you are in now." }}
       </p>
@@ -152,26 +154,26 @@ function memberLabel(name: string | null, id: string) {
       </div>
 
       <div class="card">
-        <p class="card-title"><span class="material-symbols-outlined">podcasts</span>Start a room</p>
+        <p class="card-title"><UiIcon name="podcasts" />Start a room</p>
         <p class="card-body">Friends follow your playback in sync. Share the link from here or straight from Discord.</p>
         <button class="primary" :disabled="!canSubmitName" @click="startRoom">Start a room</button>
       </div>
 
       <div class="card">
-        <p class="card-title"><span class="material-symbols-outlined">group_add</span>Join a room</p>
+        <p class="card-title"><UiIcon name="group_add" />Join a room</p>
         <input v-model="joinInput" class="text-input" type="text" maxlength="200" placeholder="Room link or 8 letter code" />
         <button class="primary" :disabled="!canSubmitName || !joinCode" @click="joinRoom">Join</button>
       </div>
     </div>
 
     <div v-else-if="phase === 'connecting'" class="status-screen">
-      <span class="material-symbols-outlined spinning">progress_activity</span>
+      <UiIcon class="spinning" name="progress_activity" />
       <p>Connecting to the room service...</p>
       <button class="subtle" @click="leaveRoom">Cancel</button>
     </div>
 
     <div v-else-if="phase === 'failed'" class="status-screen">
-      <span class="material-symbols-outlined error-icon">error</span>
+      <UiIcon class="error-icon" name="error" />
       <p>{{ snapshot?.error ?? "Something went wrong" }}</p>
       <button class="subtle" @click="leaveRoom">Back</button>
     </div>
@@ -183,12 +185,12 @@ function memberLabel(name: string | null, id: string) {
         </div>
         <div class="link-buttons">
           <button class="subtle small" title="Opens the room in a browser" @click="copyShareLink">
-            <span class="material-symbols-outlined">{{ copied ? "check" : "link" }}</span>{{ copied ? "Copied" : "Copy web link" }}
+            <UiIcon :name="copied ? 'check' : 'link'" />{{ copied ? "Copied" : "Copy web link" }}
           </button>
         </div>
         <p class="room-subtitle">
           <span class="room-subtitle-text">{{ snapshot?.isHost ? "You are hosting" : `Following ${snapshot?.hostName ?? "the host"}` }}</span>
-          <span class="listener-count"><span class="material-symbols-outlined">headphones</span>{{ listenerTotal }}</span>
+          <span class="listener-count"><UiIcon name="headphones" />{{ listenerTotal }}</span>
         </p>
       </div>
 
@@ -240,10 +242,10 @@ function memberLabel(name: string | null, id: string) {
       <div v-if="!snapshot?.isHost && isController" class="controls">
         <p class="section-title">Controls</p>
         <div class="transport">
-          <button class="icon-button" title="Previous" @click="control('prev')"><span class="material-symbols-outlined">skip_previous</span></button>
-          <button class="icon-button" title="Play" @click="control('play')"><span class="material-symbols-outlined">play_arrow</span></button>
-          <button class="icon-button" title="Pause" @click="control('pause')"><span class="material-symbols-outlined">pause</span></button>
-          <button class="icon-button" title="Next" @click="control('next')"><span class="material-symbols-outlined">skip_next</span></button>
+          <button class="icon-button" title="Previous" @click="control('prev')"><UiIcon name="skip_previous" /></button>
+          <button class="icon-button" title="Play" @click="control('play')"><UiIcon name="play_arrow" /></button>
+          <button class="icon-button" title="Pause" @click="control('pause')"><UiIcon name="pause" /></button>
+          <button class="icon-button" title="Next" @click="control('next')"><UiIcon name="skip_next" /></button>
         </div>
         <div class="inline-field">
           <input v-model="seekInput" class="text-input" type="text" maxlength="9" placeholder="Seek to mm:ss" @keyup.enter="sendSeek" />
@@ -256,7 +258,7 @@ function memberLabel(name: string | null, id: string) {
       </div>
 
       <div class="footer">
-        <button class="leave" @click="leaveRoom"><span class="material-symbols-outlined">logout</span>Leave room</button>
+        <button class="leave" @click="leaveRoom"><UiIcon name="logout" />Leave room</button>
       </div>
     </div>
   </div>
