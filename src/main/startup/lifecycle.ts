@@ -17,6 +17,7 @@ import { installApplicationIpc } from "../startup/ipc";
 import { initializeThemes } from "../startup/themes";
 
 import { startAddonsAndUpdates } from "../startup/addons-and-updates";
+import { CACHE_FILE_NAME } from "../integrations/ad-blocker/cache";
 import { tuneSession } from "./electron-tuning";
 import type { MainContext } from "../index";
 
@@ -27,9 +28,36 @@ export function installLifecycle(context: MainContext): void {
 
     const ytmSession = session.fromPartition(app.isPackaged ? "persist:ytmview" : "persist:ytmview-dev");
     tuneSession(session.defaultSession);
-    tuneSession(ytmSession, { preconnectUrl: "https://music.youtube.com", preconnectSockets: 4 });
+    tuneSession(ytmSession, {
+      preconnectUrls: [
+        { url: "https://music.youtube.com", numSockets: 4 },
+        { url: "https://s.ytimg.com", numSockets: 2 },
+        { url: "https://www.gstatic.com", numSockets: 2 },
+      ],
+    });
 
     await migrateV1Settings(context);
+
+    const { isSettingsSender, addonsDirPath } = installApplicationIpc(context);
+
+    context.adBlocker.provide(ytmSession, path.join(app.getPath("userData"), CACHE_FILE_NAME));
+    if (context.store.get("playback").adBlockerEnabled) {
+      context.adBlocker.enable();
+    }
+
+    initializeThemes(context, addonsDirPath, isSettingsSender);
+
+    context.ytmViewIntegrationScripts.set("ratioVolume", new Map(context.ratioVolume.getYTMScripts().map(({ name, script }) => [name, script])));
+    context.ytmViewIntegrationScripts.set("nonStop", new Map(context.nonStop.getYTMScripts().map(({ name, script }) => [name, script])));
+    context.ytmViewIntegrationScripts.set("adBlock", new Map(context.adBlocker.getYTMScripts().map(({ name, script }) => [name, script])));
+
+    const updates = context.store.get("updates");
+    const isUpdateCheckBlocking = context.updatesSupported() && (!updates.firstRunPromptShown || updates.autoUpdateEnabled);
+
+    if (!isUpdateCheckBlocking) {
+      context.createYTMView();
+      log.info("Created YTM view");
+    }
 
     if (!safeStorage.isEncryptionAvailable()) {
       context.memoryStore.set("safeStorageAvailable", false);
@@ -37,24 +65,17 @@ export function installLifecycle(context: MainContext): void {
       context.memoryStore.set("safeStorageAvailable", true);
     }
 
-    const { isSettingsSender, addonsDirPath } = installApplicationIpc(context);
-
-    context.adBlocker.provide(ytmSession, path.join(app.getPath("userData"), "adblocker-engine-network.bin"));
-    if (context.store.get("playback").adBlockerEnabled) {
-      context.adBlocker.enable();
-    }
-
     context.registerShortcuts();
-
-    await initializeThemes(context, addonsDirPath, isSettingsSender);
 
     const externalAddonScans = scanExternalAddons(addonsDirPath);
     context.addonManager.registerExternal(externalAddonScans);
 
     await startAddonsAndUpdates(context, externalAddonScans);
 
-    context.createYTMView();
-    log.info("Created YTM view");
+    if (isUpdateCheckBlocking) {
+      context.createYTMView();
+      log.info("Created YTM view");
+    }
 
     setupTaskbarFeatures({
       store: context.store,

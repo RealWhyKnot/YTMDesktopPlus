@@ -19,6 +19,8 @@ export function runScript(payload: unknown) {
     layout: string;
     snapNext: boolean;
     onVisibilityChange?: () => void;
+    onNavigate?: () => void;
+    tabObserver?: MutationObserver | null;
     apply?: (next: unknown) => unknown;
   };
   const pageWindow: Omit<Window, "matchMedia" | "getSelection"> & {
@@ -320,10 +322,30 @@ export function runScript(payload: unknown) {
     }
   };
 
+  const stopTimer = () => {
+    if (state.timer !== 0) {
+      clearInterval(state.timer);
+      state.timer = 0;
+    }
+  };
+
+  const ensureTimer = (shouldRun: boolean) => {
+    if (shouldRun) {
+      if (state.timer === 0) state.timer = setInterval(sync, 400);
+    } else {
+      stopTimer();
+    }
+  };
+
   const sync = () => {
-    if (isDocumentHidden()) return;
+    if (isDocumentHidden()) {
+      stopTimer();
+      return;
+    }
     const tab = state.tab?.isConnected ? state.tab : document.querySelector(TAB);
     if (tab !== state.tab) {
+      state.tabObserver?.disconnect();
+      state.tabObserver = null;
       detachTab();
       state.tab = tab;
       state.snapNext = true;
@@ -332,17 +354,32 @@ export function runScript(payload: unknown) {
         tab.addEventListener("touchmove", hold, { passive: true });
         tab.addEventListener("keydown", hold);
         tab.addEventListener("pointerdown", holdOnScrollbar);
+        if (typeof MutationObserver === "function") {
+          const observer = new MutationObserver(() => sync());
+          observer.observe(tab, { attributes: true, attributeFilter: ["hidden"] });
+          state.tabObserver = observer;
+        }
       }
     }
-    if (!tab) return;
     const data = state.data;
-    if (!data) {
-      tab.classList.remove("ytmd-lyrics-on");
+    if (!tab) {
+      ensureTimer(Boolean(data && Array.isArray(data.lines)));
       return;
     }
-    const isShowing = data.videoId === currentVideoId() && Array.isArray(data.lines);
+    if (!data || !Array.isArray(data.lines)) {
+      tab.classList.remove("ytmd-lyrics-on");
+      stopTimer();
+      return;
+    }
+    if (tab.hasAttribute("hidden") || tab.getClientRects().length === 0) {
+      state.snapNext = true;
+      stopTimer();
+      return;
+    }
+    const isShowing = data.videoId === currentVideoId();
     if (!isShowing || !state.root) {
       tab.classList.remove("ytmd-lyrics-on");
+      ensureTimer(true);
       return;
     }
     if (state.root.parentNode !== tab) {
@@ -350,15 +387,7 @@ export function runScript(payload: unknown) {
       state.snapNext = true;
     }
     tab.classList.add("ytmd-lyrics-on");
-    if (tab.hasAttribute("hidden")) {
-      state.snapNext = true;
-      return;
-    }
-    const isVisible = tab.getClientRects().length > 0;
-    if (!isVisible) {
-      state.snapNext = true;
-      return;
-    }
+    ensureTimer(true);
     const height = tab.clientHeight;
     const layout = `${height}x${state.root.clientWidth}x${getComputedStyle(state.root).fontSize}`;
     if (layout !== state.layout) {
@@ -374,14 +403,22 @@ export function runScript(payload: unknown) {
   };
 
   state.onVisibilityChange = () => {
-    if (!isDocumentHidden()) sync();
+    if (isDocumentHidden()) stopTimer();
+    else sync();
   };
+  state.onNavigate = () => sync();
 
   state.apply = (next: unknown) => {
     if (isRecord(next) && next.disable) {
-      clearInterval(state.timer);
+      stopTimer();
+      state.tabObserver?.disconnect();
+      state.tabObserver = null;
       if (state.frame) cancelAnimationFrame(state.frame);
       if (state.onVisibilityChange) document.removeEventListener("visibilitychange", state.onVisibilityChange);
+      if (state.onNavigate) {
+        window.removeEventListener("yt-navigate-finish", state.onNavigate);
+        window.removeEventListener("popstate", state.onNavigate);
+      }
       detachVideo();
       detachTab();
       if (state.root) state.root.remove();
@@ -399,7 +436,8 @@ export function runScript(payload: unknown) {
 
   state.root = build();
   document.addEventListener("visibilitychange", state.onVisibilityChange);
-  state.timer = setInterval(sync, 400);
+  window.addEventListener("yt-navigate-finish", state.onNavigate);
+  window.addEventListener("popstate", state.onNavigate);
   pageWindow.__ytmdLyrics = state;
   return state.apply(payload);
 }

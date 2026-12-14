@@ -12,6 +12,17 @@ export const DISABLED_CHROMIUM_FEATURES = [
   "InterestFeedContentSuggestions",
   "BackForwardCache",
   "Prerender2",
+  "DIPS",
+  "SharedStorageAPI",
+  "CompressionDictionaryTransport",
+  "CompressionDictionaryTransportBackend",
+  "PrivacySandboxAdsAPIsOverride",
+  "AttributionReportingCrossAppWeb",
+  "BrowsingTopics",
+  "Fledge",
+  "InterestGroupStorage",
+  "HeavyAdIntervention",
+  "LiveCaption",
 ] as const;
 
 const V8_STARTUP_FLAGS = ["--optimize-for-size"] as const;
@@ -54,9 +65,15 @@ export type TunableSession = {
   preconnect?: (options: { url: string; numSockets?: number }) => void;
 };
 
+export type PreconnectTarget = {
+  url: string;
+  numSockets?: number;
+};
+
 export type TuneSessionOptions = {
   preconnectUrl?: string;
   preconnectSockets?: number;
+  preconnectUrls?: readonly PreconnectTarget[];
 };
 
 export function applyElectronStartupSwitches(commandLine: StartupCommandLine): void {
@@ -93,6 +110,14 @@ export function tuneSession(targetSession: TunableSession, options?: TuneSession
       url: options.preconnectUrl,
       numSockets: options.preconnectSockets ?? DEFAULT_PRECONNECT_SOCKETS,
     });
+  }
+  if (options?.preconnectUrls) {
+    for (const target of options.preconnectUrls) {
+      targetSession.preconnect?.({
+        url: target.url,
+        numSockets: target.numSockets ?? DEFAULT_PRECONNECT_SOCKETS,
+      });
+    }
   }
 }
 

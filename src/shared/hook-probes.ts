@@ -4,6 +4,12 @@ import { arrayOf, isBoolean, isString, nullable, objectOf } from "./validation";
 export const HOOK_POLL_INTERVAL = 250;
 export const HOOK_POLL_MAX_ATTEMPTS = 120;
 
+export function adaptiveHookPollDelay(attempt: number): number {
+  if (attempt <= 10) return 25;
+  if (attempt <= 20) return 75;
+  return HOOK_POLL_INTERVAL;
+}
+
 export const PLAYER_BAR_SELECTOR = "ytmusic-app-layout>ytmusic-player-bar";
 
 export type PlayerApiSource = "property" | "scan" | "resolver" | "movie-player";
@@ -175,7 +181,13 @@ export type PollResult<T> = {
   lastError: string | null;
 };
 
-export async function pollUntil<T>(probe: () => Promise<T>, isDone: (result: T) => boolean, intervalMs: number, maxAttempts: number): Promise<PollResult<T>> {
+export async function pollUntil<T>(
+  probe: () => Promise<T>,
+  isDone: (result: T) => boolean,
+  intervalMs: number,
+  maxAttempts: number,
+  nextDelay?: (attempt: number) => number
+): Promise<PollResult<T>> {
   let last: T | null = null;
   let lastError: string | null = null;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -189,7 +201,8 @@ export async function pollUntil<T>(probe: () => Promise<T>, isDone: (result: T) 
       lastError = String(error);
     }
     if (attempt < maxAttempts) {
-      await new Promise((resolve) => setTimeout(resolve, intervalMs));
+      const delay = nextDelay ? nextDelay(attempt) : intervalMs;
+      await new Promise((resolve) => setTimeout(resolve, delay));
     }
   }
   return { done: false, attempts: maxAttempts, last, lastError };

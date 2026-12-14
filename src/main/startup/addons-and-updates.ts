@@ -11,7 +11,7 @@ import { mediaHost } from "../media/media-host";
 
 import type { MainContext } from "../index";
 
-export const LAUNCH_UPDATE_POLL_MS = 250;
+export const LAUNCH_UPDATE_POLL_MS = 50;
 export const LAUNCH_UPDATE_TIMEOUT_MS = 15_000;
 
 export function waitForLaunchUpdateCheck(
@@ -79,8 +79,10 @@ export async function startAddonsAndUpdates(context: MainContext, externalAddonS
   context.createMainWindow();
   log.info("Created main window");
 
-  context.memoryStore.set("ytmViewLoading", true);
-  context.memoryStore.set("ytmViewLoadingStatus", "Checking for updates...");
+  if (!context.ytmView) {
+    context.memoryStore.set("ytmViewLoading", true);
+    context.memoryStore.set("ytmViewLoadingStatus", "Checking for updates...");
+  }
 
   if (context.updatesSupported()) {
     if (!context.store.get("updates").firstRunPromptShown) {
@@ -106,7 +108,9 @@ export async function startAddonsAndUpdates(context: MainContext, externalAddonS
     context.isAppLaunchUpdateCheck = false;
   }
 
-  context.ytmViewIntegrationScripts.set("ratioVolume", new Map(context.ratioVolume.getYTMScripts().map(({ name, script }) => [name, script])));
-  context.ytmViewIntegrationScripts.set("nonStop", new Map(context.nonStop.getYTMScripts().map(({ name, script }) => [name, script])));
-  context.ytmViewIntegrationScripts.set("adBlock", new Map(context.adBlocker.getYTMScripts().map(({ name, script }) => [name, script])));
+  if (!context.ytmViewIntegrationScripts.has("ratioVolume")) {
+    context.ytmViewIntegrationScripts.set("ratioVolume", new Map(context.ratioVolume.getYTMScripts().map(({ name, script }) => [name, script])));
+    context.ytmViewIntegrationScripts.set("nonStop", new Map(context.nonStop.getYTMScripts().map(({ name, script }) => [name, script])));
+    context.ytmViewIntegrationScripts.set("adBlock", new Map(context.adBlocker.getYTMScripts().map(({ name, script }) => [name, script])));
+  }
 }
