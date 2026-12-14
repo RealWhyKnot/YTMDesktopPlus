@@ -1,6 +1,6 @@
 import { app, autoUpdater, net } from "electron";
 import log from "electron-log";
-import type Conf from "conf";
+import type { ConfigStore } from "../store/cached-conf";
 import { buildUpdateFeedUrl, newerVersionFromFeed } from "../../shared/update-feed";
 import type { MemoryStoreSchema, StoreSchema } from "../../shared/store/schema";
 import type { MemoryStore } from "../memory-store";
@@ -15,7 +15,7 @@ export type UpdateSchedulerDeps = {
   isLocalBuild: boolean;
   isUpdatesDisabled: boolean;
   isApplicationQuitting(): boolean;
-  getStore(): Conf<StoreSchema>;
+  getStore(): ConfigStore<StoreSchema>;
   memoryStore: MemoryStore<MemoryStoreSchema>;
 };
 

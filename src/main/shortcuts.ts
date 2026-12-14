@@ -1,6 +1,6 @@
 import log from "electron-log";
 import { globalShortcut } from "electron";
-import type Conf from "conf";
+import type { ConfigStore } from "./store/cached-conf";
 import type { MemoryStore } from "./memory-store";
 import type { MemoryStoreSchema, StoreSchema } from "../shared/store/schema";
 
@@ -19,7 +19,7 @@ export function anyShortcutChanged(newState: Readonly<StoreSchema>, oldState: Re
 }
 
 export type ShortcutDeps = {
-  store: Conf<StoreSchema>;
+  store: ConfigStore<StoreSchema>;
   memoryStore: MemoryStore<MemoryStoreSchema>;
   sendRemoteCommand(command: string): void;
 };

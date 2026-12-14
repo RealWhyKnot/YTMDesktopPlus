@@ -1,11 +1,11 @@
 import { nativeImage, type NativeImage } from "electron";
-import type Conf from "conf";
+import type { ConfigStore } from "./store/cached-conf";
 import { playerStateStore, type PlayerState, VideoState } from "./player-state-store";
 import type { StoreSchema } from "../shared/store/schema";
 import { stallTasks } from "./stall-watch";
 
 export type TaskbarDeps = {
-  store: Conf<StoreSchema>;
+  store: ConfigStore<StoreSchema>;
   getMainWindow: () => Electron.BrowserWindow | null;
   sendRemoteCommand: (command: string) => void;
   getControlsIconPath: (icon: string) => string;
