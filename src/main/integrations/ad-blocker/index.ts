@@ -7,7 +7,7 @@ import path from "path";
 import type { ElectronBlocker } from "@ghostery/adblocker-electron";
 
 import type { Integration } from "../integration";
-import { ENGINE_CONFIG, fetchFilterList, isCacheStale, LEGACY_CACHE_FILES, LIST_FETCH_TIMEOUT_MS, writeCacheFile } from "./cache";
+import { ENGINE_CONFIG, fetchFilterList, filterNetworkFilterList, isCacheStale, LEGACY_CACHE_FILES, LIST_FETCH_TIMEOUT_MS, writeCacheFile } from "./cache";
 import { isRecord } from "~shared/unknown";
 
 import enableScript from "./script/enable.script?raw";
@@ -48,7 +48,9 @@ export class AdBlocker implements Integration {
     this.session = session;
     this.cachePath = cachePath;
 
+    const activeFile = path.basename(cachePath);
     for (const stale of LEGACY_CACHE_FILES) {
+      if (stale === activeFile) continue;
       fs.rm(path.join(path.dirname(cachePath), stale), { force: true }).catch((error: unknown) => {
         log.warn("index: operation failed", error);
         return undefined;
@@ -115,6 +117,7 @@ export class AdBlocker implements Integration {
     const blocker = this.blocker;
     this.blocker = null;
     this.loading = null;
+    this.refreshing = null;
     if (blocker === null || this.session === null) return;
     if (!blocker.isBlockingEnabled(this.session)) return;
 
@@ -157,7 +160,7 @@ export class AdBlocker implements Integration {
         })
         .catch((error: unknown) => log.error("Ad blocker failed to refresh", error))
         .finally(() => {
-          this.refreshing = null;
+          if (this.refreshing === refresh) this.refreshing = null;
         })
         .catch((error: unknown) => log.warn("scheduleRetry failed", error));
     }, ENGINE_RETRY_MS);
@@ -213,11 +216,11 @@ export class AdBlocker implements Integration {
   }
 
   private async deserializeCache(cachePath: string): Promise<ElectronBlocker> {
-    const { ElectronBlocker } = await loadAdBlockerModule();
-    return ElectronBlocker.deserialize(await fs.readFile(cachePath));
+    const [{ ElectronBlocker }, cachedBytes] = await Promise.all([loadAdBlockerModule(), fs.readFile(cachePath)]);
+    return ElectronBlocker.deserialize(cachedBytes);
   }
 
-  private async download(): Promise<ElectronBlocker | null> {
+  private async download(run: number): Promise<ElectronBlocker | null> {
     try {
       const cachePath = this.cachePath;
       if (cachePath === null) throw new Error("Ad blocker cache path has not been provided");
@@ -225,12 +228,18 @@ export class AdBlocker implements Integration {
       const builderScript = path.join(__dirname, "ad-blocker-builder.js");
       if (typeof process.versions.electron === "string" && existsSync(builderScript)) {
         await this.buildOutOfProcess(builderScript, cachePath);
-        if (!this.isEnabled) return null;
+        if (!this.isRunActive(run)) return null;
         return await this.deserializeCache(cachePath);
       }
 
       const { ElectronBlocker, adsAndTrackingLists } = await loadAdBlockerModule();
-      const blocker = await ElectronBlocker.fromLists(fetchFilterList, adsAndTrackingLists, ENGINE_CONFIG);
+      const filteredFetch = async (url: string) => {
+        const response = await fetchFilterList(url);
+        if (!response.ok) return response;
+        return new Response(filterNetworkFilterList(await response.text()), { status: response.status, statusText: response.statusText });
+      };
+      const blocker = await ElectronBlocker.fromLists(filteredFetch, adsAndTrackingLists, ENGINE_CONFIG);
+      if (!this.isRunActive(run)) return null;
       try {
         await writeCacheFile(cachePath, blocker.serialize());
       } catch (error) {
@@ -249,7 +258,7 @@ export class AdBlocker implements Integration {
 
   private async refreshEngine(): Promise<ElectronBlocker | null> {
     const run = this.generation;
-    const blocker = await this.download();
+    const blocker = await this.download(run);
     if (!this.isRunActive(run)) return null;
     if (blocker === null) {
       if (this.blocker === null) this.loading = null;
@@ -284,7 +293,7 @@ export class AdBlocker implements Integration {
       }
     }
 
-    const blocker = await this.download();
+    const blocker = await this.download(run);
     if (!this.isRunActive(run)) return null;
     if (blocker !== null) {
       return this.adopt(blocker, "downloaded");
