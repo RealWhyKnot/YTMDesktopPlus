@@ -1,9 +1,27 @@
+import type { AddonManifest } from "~shared/addons/sdk";
 import type { BundledAddonDefinition } from "../../main/addons/managed-addon";
-import { roomsAddon } from "./rooms";
-import { mobileBridgeAddon } from "./mobile-bridge";
-import { volumeBoostAddon } from "./volume-boost";
-import { blendAddon } from "./blend";
-import { lyricsAddon } from "./lyrics";
-import { aiLabelAddon } from "./ai-label";
+import { roomsManifest } from "./rooms/manifest";
+import { mobileBridgeManifest } from "./mobile-bridge/manifest";
+import { volumeBoostManifest } from "./volume-boost/manifest";
+import { blendManifest } from "./blend/manifest";
+import { lyricsManifest } from "./lyrics/manifest";
+import { aiLabelManifest } from "./ai-label/manifest";
 
-export const BUNDLED_ADDONS: BundledAddonDefinition[] = [roomsAddon, mobileBridgeAddon, volumeBoostAddon, blendAddon, lyricsAddon, aiLabelAddon];
+function lazyBundledAddon(manifest: AddonManifest, load: () => Promise<BundledAddonDefinition>): BundledAddonDefinition {
+  return {
+    manifest,
+    async activate(ctx) {
+      const addon = await load();
+      return addon.activate(ctx);
+    },
+  };
+}
+
+export const BUNDLED_ADDONS: BundledAddonDefinition[] = [
+  lazyBundledAddon(roomsManifest, async () => (await import("./rooms")).roomsAddon),
+  lazyBundledAddon(mobileBridgeManifest, async () => (await import("./mobile-bridge")).mobileBridgeAddon),
+  lazyBundledAddon(volumeBoostManifest, async () => (await import("./volume-boost")).volumeBoostAddon),
+  lazyBundledAddon(blendManifest, async () => (await import("./blend")).blendAddon),
+  lazyBundledAddon(lyricsManifest, async () => (await import("./lyrics")).lyricsAddon),
+  lazyBundledAddon(aiLabelManifest, async () => (await import("./ai-label")).aiLabelAddon),
+];

@@ -16,7 +16,7 @@ import {
   type BatchPacket,
 } from "~shared/audio-protocol";
 import { ClockOffsetEstimator, anchorFrameFrom, isMeaningfulChange, type RoomStateFrame } from "~shared/room-protocol";
-import { LIVENESS_TIMEOUT_MS, describeClose, openSocket, watchLiveness, type LiveSocket, type SocketFactory } from "./relay-client";
+import { LIVENESS_TIMEOUT_MS, describeClose, watchLiveness, type LiveSocket, type SocketFactory } from "./relay-client";
 
 const BACKOFF_MS = [1000, 2000, 4000, 8000, 15000, 30000];
 const MAX_CONNECTION_ATTEMPTS = 30;
@@ -65,7 +65,7 @@ export class AudioRelayClient implements AudioTransport {
   private readonly url: string;
   private readonly handlers: AudioTransportHandlers;
   private readonly createSocket: SocketFactory;
-  constructor(url: string, handlers: AudioTransportHandlers, createSocket: SocketFactory = openSocket) {
+  constructor(url: string, handlers: AudioTransportHandlers, createSocket: SocketFactory = (targetUrl) => new WebSocket(targetUrl)) {
     this.url = url;
     this.handlers = handlers;
     this.createSocket = createSocket;

@@ -1,10 +1,12 @@
 import lyricsStyles from "./lyrics.css?raw";
 import lyricsHostStyles from "./lyrics.user.css?raw";
 import type { BundledAddonDefinition } from "../../../main/addons/managed-addon";
+import { lyricsManifest } from "./manifest";
 import type { PlayerQueue, VideoDetails } from "../../../shared/addons/sdk";
 import { cleanArtist, cleanTitle, fromYtmTimed, pickLrclib, type Lyrics, DURATION_TOLERANCE_SECONDS } from "./lyrics-data";
 import { isRecord } from "~shared/unknown";
 import { YtmViewUnavailableError } from "~shared/addons/errors";
+import { mainFetch } from "../../../main/net-fetch";
 
 import fetchScript from "./scripts/fetch.script?raw";
 import lyricsScript from "./scripts/lyrics.script?raw";
@@ -50,14 +52,7 @@ export function counterpartIds(queue: PlayerQueue | null, video: VideoDetails): 
 type PagePayload = { videoId: string; pending?: boolean; lines: Lyrics["lines"] | null; timed?: boolean; source?: string | null };
 
 const lyricsAddon = {
-  manifest: {
-    id: "lyrics",
-    name: "Synced lyrics",
-    version: "1.0.0",
-    author: "WhyKnot",
-    description: "Shows the Lyrics tab in large type and highlights each line as it's sung. Click a line to jump to it.",
-    defaultEnabled: true,
-  },
+  manifest: lyricsManifest,
 
   activate(ctx) {
     ctx.settings.registerDefaults({ textSize: DEFAULT_TEXT_SIZE, lrclib: true });
@@ -129,7 +124,7 @@ const lyricsAddon = {
       };
       const queries = [new URLSearchParams({ track_name: title, artist_name: artist }), new URLSearchParams({ q: `${title} ${artist}`.trim() })];
       for (const query of queries) {
-        const response = await fetch(`${LRCLIB_URL}?${query}`, {
+        const response = await mainFetch(`${LRCLIB_URL}?${query}`, {
           headers: { "User-Agent": `YTMDesktopPlus/${ctx.app.version} (https://github.com/RealWhyKnot/YTMDesktopPlus)` },
           signal: AbortSignal.timeout(LRCLIB_TIMEOUT_MS),
         });

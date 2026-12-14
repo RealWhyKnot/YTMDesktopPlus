@@ -1,4 +1,5 @@
 import type { BundledAddonDefinition } from "../../../main/addons/managed-addon";
+import { volumeBoostManifest } from "./manifest";
 
 import boostScript from "./scripts/boost.script?raw";
 
@@ -7,14 +8,7 @@ import boostCss from "./boost.user.css?raw";
 const CEILINGS = [150, 200, 300, 500];
 
 const volumeBoostAddon = {
-  manifest: {
-    id: "volume-boost",
-    name: "Volume boost",
-    version: "1.0.0",
-    author: "WhyKnot",
-    description: "Takes the volume slider past 100%. The boosted part of the bar changes colour, and a limiter keeps loud tracks from clipping.",
-    defaultEnabled: false,
-  },
+  manifest: volumeBoostManifest,
 
   activate(ctx) {
     ctx.settings.registerDefaults({ ceiling: 200, limiter: true });
