@@ -3,7 +3,6 @@
 *.bash text eol=lf
 *.sh.tpl text eol=lf
 *.bash.tpl text eol=lf
-.githooks/* text eol=lf
 .shellcheckrc text eol=lf
 .husky/* text eol=lf
 
