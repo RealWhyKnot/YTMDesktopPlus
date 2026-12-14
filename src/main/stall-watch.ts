@@ -103,10 +103,21 @@ export const stallTasks = createTaskRing(128);
 
 export function instrumentIpc(target: IpcRegistrationSource, timeSync: TimeSync): void {
   const emit = target.emit.bind(target);
-  target.emit = (channel, ...args) => timeSync(`ipc ${String(channel)}`, () => emit(channel, ...args));
+  const labels = new Map<string | symbol, string>();
+  const labelFor = (channel: string | symbol): string => {
+    let label = labels.get(channel);
+    if (label === undefined) {
+      label = `ipc ${String(channel)}`;
+      labels.set(channel, label);
+    }
+    return label;
+  };
+  target.emit = (channel, ...args) => timeSync(labelFor(channel), () => emit(channel, ...args));
 
-  const wrap = (original: (channel: string, listener: IpcListener) => unknown) => (channel: string, listener: IpcListener) =>
-    original(channel, (...args: unknown[]) => timeSync(`ipc ${channel}`, () => listener(...args)));
+  const wrap = (original: (channel: string, listener: IpcListener) => unknown) => (channel: string, listener: IpcListener) => {
+    const label = labelFor(channel);
+    return original(channel, (...args: unknown[]) => timeSync(label, () => listener(...args)));
+  };
 
   target.handle = wrap(target.handle.bind(target));
   target.handleOnce = wrap(target.handleOnce.bind(target));

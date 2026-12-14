@@ -39,21 +39,42 @@ function isThumbnail(value: unknown): boolean {
   return isRecord(value) && typeof value.url === "string";
 }
 
+function everyDense(items: unknown[], check: (item: unknown) => boolean): boolean {
+  for (let index = 0; index < items.length; index++) {
+    if (!(index in items) || !check(items[index])) return false;
+  }
+  return true;
+}
+
 function isQueueEntry(value: unknown, ancestors: Set<Record<string, unknown>>): boolean {
   if (!isRecord(value) || ancestors.has(value)) return false;
-  for (const field of ["title", "author", "duration", "videoId"]) {
-    if (typeof value[field] !== "string") return false;
+  if (typeof value.title !== "string" || typeof value.author !== "string" || typeof value.duration !== "string" || typeof value.videoId !== "string") {
+    return false;
   }
-  if (typeof value.selected !== "boolean" || !Array.isArray(value.thumbnails) || !Array.from(value.thumbnails).every(isThumbnail)) return false;
+  if (typeof value.selected !== "boolean" || !Array.isArray(value.thumbnails) || !everyDense(value.thumbnails, isThumbnail)) return false;
   const counterparts = value.counterparts;
+  if (counterparts === null) return true;
+  if (!Array.isArray(counterparts)) return false;
   ancestors.add(value);
-  const isValid = counterparts === null || (Array.isArray(counterparts) && Array.from(counterparts).every((item) => isQueueEntry(item, ancestors)));
+  let isValid = true;
+  for (let index = 0; index < counterparts.length; index++) {
+    if (!(index in counterparts) || !isQueueEntry(counterparts[index], ancestors)) {
+      isValid = false;
+      break;
+    }
+  }
   ancestors.delete(value);
   return isValid;
 }
 
-function isEntryList(value: unknown): boolean {
-  return Array.isArray(value) && Array.from(value).every((item) => item === null || isQueueEntry(item, new Set()));
+function isEntryList(value: unknown, ancestors: Set<Record<string, unknown>>): boolean {
+  if (!Array.isArray(value)) return false;
+  for (let index = 0; index < value.length; index++) {
+    if (!(index in value)) return false;
+    const item: unknown = value[index];
+    if (item !== null && !isQueueEntry(item, ancestors)) return false;
+  }
+  return true;
 }
 
 export function isFiniteNumber(value: unknown): value is number {
@@ -89,15 +110,17 @@ export function isAlbumPayload(value: unknown): value is AlbumPayload | null | u
 
 export function isQueuePayload(value: unknown): value is QueuePayload | null {
   if (value === null) return true;
-  return (
-    isRecord(value) &&
-    isEntryList(value.items) &&
-    isEntryList(value.automixItems) &&
-    typeof value.autoplay === "boolean" &&
-    typeof value.isGenerating === "boolean" &&
-    typeof value.isInfinite === "boolean" &&
-    typeof value.repeatMode === "string"
-  );
+  if (
+    !isRecord(value) ||
+    typeof value.autoplay !== "boolean" ||
+    typeof value.isGenerating !== "boolean" ||
+    typeof value.isInfinite !== "boolean" ||
+    typeof value.repeatMode !== "string"
+  ) {
+    return false;
+  }
+  const ancestors = new Set<Record<string, unknown>>();
+  return isEntryList(value.items, ancestors) && isEntryList(value.automixItems, ancestors);
 }
 
 export function isStoreStatePayload(likeStatus: unknown, volume: unknown, muted: unknown, adPlaying: unknown): boolean {

@@ -126,8 +126,6 @@ export function createAddonContext(manifest: AddonManifest, services: AddonHostS
   const dataPath = path.join(services.userDataPath, "addon-data", id);
   fs.mkdirSync(dataPath, { recursive: true });
 
-  const settingsOf = (state: Pick<StoreSchema, "addons">): Record<string, unknown> => state.addons.settings[id] ?? {};
-
   const reportError = (source: string, error: unknown) => {
     scopedLog.error(`${source} failed`, error);
     bridge.reportError(source, error);
@@ -152,6 +150,22 @@ export function createAddonContext(manifest: AddonManifest, services: AddonHostS
   const defaults = new Map<string, unknown>();
   let numberBounds = new Map<string, NumberBounds>();
   let isNumberGuardInstalled = false;
+  let cachedSettings: Record<string, unknown> | null = null;
+  let isSettingsCacheSubscribed = false;
+
+  const ensureSettingsCache = (): Record<string, unknown> => {
+    if (cachedSettings !== null) return cachedSettings;
+    cachedSettings = services.store.get("addons").settings[id] ?? {};
+    if (!isSettingsCacheSubscribed) {
+      isSettingsCacheSubscribed = true;
+      bridge.addCleanup(
+        services.store.onDidChange("addons", (newValue) => {
+          cachedSettings = newValue?.settings[id] ?? {};
+        })
+      );
+    }
+    return cachedSettings;
+  };
 
   const correctNumber = (key: string, value: unknown, previous: unknown) => {
     const bounds = numberBounds.get(key);
@@ -169,7 +183,10 @@ export function createAddonContext(manifest: AddonManifest, services: AddonHostS
       target[key] = correction.value;
       isChanged = true;
     }
-    if (isChanged) services.store.set("addons", addonsSection);
+    if (isChanged) {
+      cachedSettings = target;
+      services.store.set("addons", addonsSection);
+    }
   };
 
   return {
@@ -192,11 +209,13 @@ export function createAddonContext(manifest: AddonManifest, services: AddonHostS
         }
         if (isChanged) {
           addonsSection.settings[id] = target;
+          cachedSettings = target;
           services.store.set("addons", addonsSection);
         }
       },
       get(key) {
-        return settingsOf(services.store.store)[key];
+        const value = ensureSettingsCache()[key];
+        return value !== null && typeof value === "object" ? structuredClone(value) : value;
       },
       set(key, value) {
         const bounds = numberBounds.get(key);
@@ -208,11 +227,12 @@ export function createAddonContext(manifest: AddonManifest, services: AddonHostS
         const target = addonsSection.settings[id] ?? {};
         target[key] = value;
         addonsSection.settings[id] = target;
+        cachedSettings = target;
         services.store.set("addons", addonsSection);
       },
       onDidChange(key, callback) {
         const guarded = guard(`settings.onDidChange(${key})`, callback);
-        let delivered = settingsOf(services.store.store)[key];
+        let delivered = ensureSettingsCache()[key];
         const unsubscribe = services.store.onDidChange("addons", (newValue) => {
           const next = newValue?.settings[id]?.[key];
           if (Object.is(next, delivered) || correctNumber(key, next, delivered).changed) return;

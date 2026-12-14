@@ -1,0 +1,36 @@
+import { syncYtmViewBounds, type BoundsHostWindow, type BoundsTargetView } from "./ytm-view-bounds";
+
+export const MEMORY_TRIM_CHANNEL = "app:trimMemory";
+
+export type TrimmableContents = {
+  isDestroyed(): boolean;
+  send(channel: string): void;
+};
+
+export type VisibilityWindow = BoundsHostWindow & {
+  isVisible(): boolean;
+  isMinimized(): boolean;
+  readonly webContents: TrimmableContents;
+};
+
+export type VisibilityView = BoundsTargetView & {
+  setVisible(visible: boolean): void;
+  readonly webContents: TrimmableContents;
+};
+
+export function trimWebContentsMemory(contents: TrimmableContents | null | undefined): void {
+  if (!contents || contents.isDestroyed()) return;
+  contents.send(MEMORY_TRIM_CHANNEL);
+}
+
+export function syncYtmViewVisibility(mainWindow: VisibilityWindow | null, ytmView: VisibilityView | null): void {
+  if (mainWindow === null || ytmView === null || mainWindow.isDestroyed() || ytmView.webContents.isDestroyed()) return;
+  const isShown = mainWindow.isVisible() && !mainWindow.isMinimized();
+  ytmView.setVisible(isShown);
+  if (isShown) {
+    syncYtmViewBounds(mainWindow, ytmView);
+  } else {
+    trimWebContentsMemory(mainWindow.webContents);
+    trimWebContentsMemory(ytmView.webContents);
+  }
+}

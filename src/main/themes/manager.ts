@@ -30,12 +30,15 @@ export type ThemeManagerServices = {
 type LoadedTheme = {
   scan: ThemeScan;
   descriptor: ThemeDescriptor;
+  isDescribed: boolean;
   isPreviewLoaded: boolean;
 };
 
 type BaseLayerCache = {
   appCss: string;
   ytmTokensCss: string;
+  ytmUserCss: string | null;
+  addonUiCss: string | null;
   appTokens: ThemeTokens;
   ytmTokens: ThemeTokens;
 };
@@ -68,6 +71,7 @@ function defaultPageTokens(base: BaseLayerCache): string {
 
 export class ThemeManager {
   private themes: LoadedTheme[] = [];
+  private baseLayerCache: BaseLayerCache | null = null;
   private css: ThemeCss = { app: "", ytm: "", addonWindow: "" };
   private tokens: ThemeTokens = {};
   private watchers: fs.FSWatcher[] = [];
@@ -84,16 +88,17 @@ export class ThemeManager {
     const user = scanThemes(this.services.userThemesDir, "user");
     const seen = new Set<string>();
     const baseLayer = this.loadBaseLayer();
+    this.baseLayerCache = baseLayer;
 
     this.themes = [];
     for (const scan of [...bundled, ...user]) {
       const id = scan.manifest?.id ?? scan.folderName;
       if (seen.has(id)) {
-        this.themes.push({ scan, descriptor: this.describe(scan, baseLayer, "id conflicts with an installed theme"), isPreviewLoaded: false });
+        this.themes.push({ scan, descriptor: this.baseDescriptor(scan, "id conflicts with an installed theme"), isDescribed: false, isPreviewLoaded: false });
         continue;
       }
       seen.add(id);
-      this.themes.push({ scan, descriptor: this.describe(scan, baseLayer), isPreviewLoaded: false });
+      this.themes.push({ scan, descriptor: this.baseDescriptor(scan), isDescribed: false, isPreviewLoaded: false });
     }
 
     this.rebuild(baseLayer);
@@ -105,6 +110,8 @@ export class ThemeManager {
     return {
       appCss,
       ytmTokensCss,
+      ytmUserCss: null,
+      addonUiCss: null,
       appTokens: parseTokens(appCss),
       ytmTokens: parseTokens(ytmTokensCss),
     };
@@ -124,7 +131,7 @@ export class ThemeManager {
     return { tokens, warnings };
   }
 
-  private describe(scan: ThemeScan, baseLayer: BaseLayerCache, conflict?: string): ThemeDescriptor {
+  private baseDescriptor(scan: ThemeScan, conflict?: string): ThemeDescriptor {
     const fallback: ThemeManifest = { id: scan.folderName, name: scan.folderName, version: "0.0.0", author: "", description: "" };
     const manifest = scan.manifest ?? fallback;
     const error = conflict ?? scan.error;
@@ -141,28 +148,34 @@ export class ThemeManager {
       }
     }
 
-    const appAndShared = this.bundleThemeFields(scan, ["styles", "appStyles"]);
-    let warnings = scan.warnings ?? [];
-    if (state === "ok") {
-      const ytm = this.bundleThemeFields(scan, ["ytmStyles"]);
-      warnings = this.warningsFromTokens(scan, baseLayer, [...appAndShared.warnings, ...ytm.warnings], { ...appAndShared.tokens, ...ytm.tokens });
-    }
-
     return {
       manifest,
       origin: scan.origin,
       active: false,
       state,
       error: message,
-      warnings,
+      warnings: scan.warnings ?? [],
       previewDataUrl: undefined,
-      swatch: this.swatchFromTokens(baseLayer.appTokens, appAndShared.tokens),
-      previewTokens:
-        scan.origin === "bundled" && appAndShared.tokens["--ytmd-mark"]
-          ? Object.fromEntries(Object.entries(appAndShared.tokens).filter(([name]) => PREVIEW_TOKENS.has(name)))
-          : undefined,
+      swatch: [],
+      previewTokens: undefined,
       watching: false,
     };
+  }
+
+  private ensureDescribed(theme: LoadedTheme, baseLayer: BaseLayerCache): void {
+    if (theme.isDescribed) return;
+    theme.isDescribed = true;
+    const { scan, descriptor } = theme;
+    const appAndShared = this.bundleThemeFields(scan, ["styles", "appStyles"]);
+    if (descriptor.state === "ok") {
+      const ytm = this.bundleThemeFields(scan, ["ytmStyles"]);
+      descriptor.warnings = this.warningsFromTokens(scan, baseLayer, [...appAndShared.warnings, ...ytm.warnings], { ...appAndShared.tokens, ...ytm.tokens });
+    }
+    descriptor.swatch = this.swatchFromTokens(baseLayer.appTokens, appAndShared.tokens);
+    descriptor.previewTokens =
+      scan.origin === "bundled" && appAndShared.tokens["--ytmd-mark"]
+        ? Object.fromEntries(Object.entries(appAndShared.tokens).filter(([name]) => PREVIEW_TOKENS.has(name)))
+        : undefined;
   }
 
   private warningsFromTokens(scan: ThemeScan, baseLayer: BaseLayerCache, bundleWarnings: string[], ownTokens: ThemeTokens): string[] {
@@ -228,25 +241,37 @@ export class ThemeManager {
       theme.descriptor.watching = false;
     }
 
-    const base = baseLayer ?? this.loadBaseLayer();
+    const base = baseLayer ?? this.baseLayerCache ?? this.loadBaseLayer();
+    this.baseLayerCache = base;
     const shared = this.collect(active, ["styles"]);
     const app = this.collect(active, ["appStyles"]);
     const ytm = this.collect(active, ["ytmStyles"]);
 
     if (active) {
-      const ownTokens: ThemeTokens = {
+      const appAndSharedTokens: ThemeTokens = {
         ...parseTokens(shared.css),
         ...parseTokens(app.css),
+      };
+      const ownTokens: ThemeTokens = {
+        ...appAndSharedTokens,
         ...parseTokens(ytm.css),
       };
       active.descriptor.warnings = this.warningsFromTokens(active.scan, base, [...shared.warnings, ...app.warnings, ...ytm.warnings], ownTokens);
+      active.descriptor.swatch = this.swatchFromTokens(base.appTokens, appAndSharedTokens);
+      active.descriptor.previewTokens =
+        active.scan.origin === "bundled" && appAndSharedTokens["--ytmd-mark"]
+          ? Object.fromEntries(Object.entries(appAndSharedTokens).filter(([name]) => PREVIEW_TOKENS.has(name)))
+          : undefined;
       active.descriptor.watching = active.descriptor.origin === "user" || this.services.watchBundled === true;
+      active.isDescribed = true;
     }
 
+    const ytmUserCss = active ? (base.ytmUserCss ??= this.baseFile("ytm.user.css")) : "";
+    const addonUiCss = (base.addonUiCss ??= this.baseFile("addon-ui.css"));
     this.css = {
       app: [base.appCss, shared.css, app.css].filter(Boolean).join("\n"),
-      ytm: active ? [base.appCss, base.ytmTokensCss, this.baseFile("ytm.user.css"), shared.css, ytm.css].filter(Boolean).join("\n") : defaultPageTokens(base),
-      addonWindow: [base.appCss, this.baseFile("addon-ui.css"), shared.css, app.css].filter(Boolean).join("\n"),
+      ytm: active ? [base.appCss, base.ytmTokensCss, ytmUserCss, shared.css, ytm.css].filter(Boolean).join("\n") : defaultPageTokens(base),
+      addonWindow: [base.appCss, addonUiCss, shared.css, app.css].filter(Boolean).join("\n"),
     };
     this.tokens = parseTokens(this.css.app);
 
@@ -312,7 +337,10 @@ export class ThemeManager {
   }
 
   public descriptors(): ThemeDescriptor[] {
+    const baseLayer = this.baseLayerCache ?? this.loadBaseLayer();
+    this.baseLayerCache = baseLayer;
     return this.themes.map((theme) => {
+      this.ensureDescribed(theme, baseLayer);
       if (!theme.isPreviewLoaded) {
         theme.isPreviewLoaded = true;
         theme.descriptor.previewDataUrl = this.previewFor(theme.scan);

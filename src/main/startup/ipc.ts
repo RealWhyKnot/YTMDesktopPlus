@@ -1,5 +1,6 @@
 import { attachYtmView, detachYtmView } from "../windows/ytm-view-lifecycle";
 import { syncYtmViewBounds } from "../windows/ytm-view-bounds";
+import { syncYtmViewVisibility, trimWebContentsMemory } from "../windows/visibility-trim";
 import { app, autoUpdater, dialog, ipcMain, safeStorage, session, shell } from "electron";
 import log from "electron-log";
 import path from "path";
@@ -72,6 +73,8 @@ export function installApplicationIpc(context: MainContext) {
       log.info("YTM view loaded");
       attachYtmView(context.mainWindow, context.ytmView);
       syncYtmViewBounds(context.mainWindow, context.ytmView);
+      syncYtmViewVisibility(context.mainWindow, context.ytmView);
+      trimWebContentsMemory(context.mainWindow.webContents);
       if (process.env.NODE_ENV === "development" && !isTestRun()) {
         context.ytmView.webContents.openDevTools({
           mode: "detach",

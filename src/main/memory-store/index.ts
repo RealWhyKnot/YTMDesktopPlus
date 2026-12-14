@@ -22,6 +22,9 @@ export class MemoryStore<T extends Record<string, unknown>> {
   }
 
   public set<K extends keyof T & string>(key: K, value: T[K]) {
+    if ((value === null || typeof value !== "object") && Object.hasOwn(this.state, key) && Object.is(this.state[key], value)) {
+      return;
+    }
     stallTasks.timeSync(`MemoryStore.set ${key}`, () => {
       this.state[key] = value;
       this.eventEmitter.emit("stateChanged", key, value);

@@ -10,7 +10,6 @@ import { installMainWorldHooks } from "./main-world";
 import {
   createThemeStyleSheet,
   createStyleSheet,
-  createMaterialSymbolsLink,
   createNavigationMenuArrows,
   createKeyboardNavigation,
   createAdditionalPlayerBarControls,
@@ -40,6 +39,10 @@ import devProbeScript from "./scripts/devprobe.script?raw";
 declare const isYtmdDevTools: boolean;
 
 const store = new Store<StoreSchema>(storeGuards);
+
+ipcRenderer.on("app:trimMemory", () => {
+  webFrame.clearCache();
+});
 
 const brokenHookStage: unknown = process.argv.includes("--ytmd-test") ? ipcRenderer.sendSync("ytmdTest:getBrokenHookStage") : null;
 const failingBooleanProbeSource = `(function() { return false; })`;
@@ -110,8 +113,6 @@ const startHooking = async () => {
     ipcRenderer.send("ytmView:hookFailed", "store-hook", { attempts: storeHook.attempts, lastError: storeHook.lastError });
     return;
   }
-
-  document.head.appendChild(createMaterialSymbolsLink());
 
   const playerBar = await pollUntil<PlayerBarProbeSnapshot>(
     () => readPageValue(brokenHookStage === "player-api" ? failingPlayerBarProbeSource : playerBarProbeSource, isPlayerBarProbeSnapshot),

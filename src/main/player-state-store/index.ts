@@ -34,23 +34,30 @@ const YTMVideoState = {
   [5]: "VideoCued",
 } as const;
 
-function mapYTMThumbnails(thumbnail: { url: string; width?: unknown; height?: unknown }): Thumbnail[] {
-  if (typeof thumbnail.width !== "number" || !Number.isFinite(thumbnail.width) || typeof thumbnail.height !== "number" || !Number.isFinite(thumbnail.height)) {
-    return [];
-  }
-  return [
-    {
+function mapYTMThumbnails(thumbnails: readonly { url: string; width?: unknown; height?: unknown }[]): Thumbnail[] {
+  const mapped: Thumbnail[] = [];
+  for (const thumbnail of thumbnails) {
+    if (
+      typeof thumbnail.width !== "number" ||
+      !Number.isFinite(thumbnail.width) ||
+      typeof thumbnail.height !== "number" ||
+      !Number.isFinite(thumbnail.height)
+    ) {
+      continue;
+    }
+    mapped.push({
       url: thumbnail.url,
       width: thumbnail.width,
       height: thumbnail.height,
-    },
-  ];
+    });
+  }
+  return mapped;
 }
 
 function mapQueueItem(item: QueueItemPayload): PlayerQueueItem {
   return {
     ...item,
-    thumbnails: item.thumbnails.flatMap(mapYTMThumbnails),
+    thumbnails: mapYTMThumbnails(item.thumbnails),
     counterparts: item.counterparts === null ? null : item.counterparts.map(mapQueueItem),
   };
 }
@@ -172,6 +179,7 @@ class PlayerStateStore {
   }
 
   public updateVideoProgress(progress: number) {
+    if (this.videoProgress === progress) return;
     this.videoProgress = progress;
     this.eventEmitter.emit("stateChanged", this.getState());
   }
@@ -215,7 +223,7 @@ class PlayerStateStore {
       album: album?.text ?? null,
       albumId: album?.id ?? null,
       likeStatus: transformLikeStatus(likeStatus),
-      thumbnails: videoDetails.thumbnail ? videoDetails.thumbnail.thumbnails.flatMap(mapYTMThumbnails) : [],
+      thumbnails: videoDetails.thumbnail ? mapYTMThumbnails(videoDetails.thumbnail.thumbnails) : [],
       durationSeconds: readIntegerPrefix(String(videoDetails.lengthSeconds)),
       id: videoDetails.videoId,
       videoType: transformVideoType(videoDetails.musicVideoType),

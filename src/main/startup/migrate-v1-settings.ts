@@ -149,7 +149,9 @@ export async function migrateV1Settings(context: MainContext): Promise<void> {
         });
       }
     } catch (error) {
-      console.warn("migrate-v1-settings: operation failed", error);
+      if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
+        console.warn("migrate-v1-settings: operation failed", error);
+      }
     }
   }
 }
