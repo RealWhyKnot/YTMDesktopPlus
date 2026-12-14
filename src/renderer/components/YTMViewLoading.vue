@@ -1,31 +1,32 @@
 <script setup lang="ts">
 import type { AppWindow } from "../app-window";
 declare const window: AppWindow;
-import { onBeforeMount, ref } from "vue";
+import { onUnmounted, ref } from "vue";
 import logo from "~assets/icons/ytmd.png";
 
 const loaderPieces = ["c-top-left", "c-top-right", "c-bottom-left", "c-bottom-right", "c-top-strip", "c-bottom-strip", "c-middle"] as const;
 
 const memoryStore = window.ytmd.memoryStore;
 
-const ytmViewLoading = ref<boolean | undefined>(await memoryStore.get("ytmViewLoading"));
-const ytmViewLoadingError = ref<boolean | undefined>(await memoryStore.get("ytmViewLoadingError"));
-const ytmViewLoadTimedout = ref<boolean | undefined>(await memoryStore.get("ytmViewLoadTimedout"));
-const ytmViewLoadingStatus = ref<string | undefined>((await memoryStore.get("ytmViewLoadingStatus")) ?? "");
+const [isInitialLoading, isInitialError, isInitialTimedout, initialStatus] = await Promise.all([
+  memoryStore.get("ytmViewLoading"),
+  memoryStore.get("ytmViewLoadingError"),
+  memoryStore.get("ytmViewLoadTimedout"),
+  memoryStore.get("ytmViewLoadingStatus"),
+]);
 
-onBeforeMount(async () => {
-  ytmViewLoading.value = await memoryStore.get("ytmViewLoading");
-  ytmViewLoadTimedout.value = await memoryStore.get("ytmViewLoadTimedout");
-  ytmViewLoadingError.value = await memoryStore.get("ytmViewLoadingError");
-  ytmViewLoadingStatus.value = (await memoryStore.get("ytmViewLoadingStatus")) ?? "";
-});
+const ytmViewLoading = ref<boolean | undefined>(isInitialLoading);
+const ytmViewLoadingError = ref<boolean | undefined>(isInitialError);
+const ytmViewLoadTimedout = ref<boolean | undefined>(isInitialTimedout);
+const ytmViewLoadingStatus = ref<string | undefined>(initialStatus ?? "");
 
-memoryStore.onStateChanged((newState) => {
+const unsubscribeMemory = memoryStore.onStateChanged((newState) => {
   ytmViewLoading.value = newState.ytmViewLoading;
   ytmViewLoadingError.value = newState.ytmViewLoadingError;
   ytmViewLoadTimedout.value = newState.ytmViewLoadTimedout;
   ytmViewLoadingStatus.value = newState.ytmViewLoadingStatus;
 });
+onUnmounted(unsubscribeMemory);
 
 function retry() {
   window.ytmd.ytmViewRecreate();

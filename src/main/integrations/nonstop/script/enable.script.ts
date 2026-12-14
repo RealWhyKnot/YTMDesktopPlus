@@ -122,12 +122,12 @@ export function runScript() {
   }
 
   function observeApp() {
-    const app = document.querySelector("ytmusic-app");
-    if (!app) return false;
+    const target = document.querySelector("ytmusic-player") ?? document.querySelector("ytmusic-app");
+    if (!target) return false;
 
     overrideVideoPause();
     state.appObserver = new MutationObserver(overrideVideoPause);
-    state.appObserver.observe(app, { childList: true, subtree: true });
+    state.appObserver.observe(target, { childList: true, subtree: true });
     return true;
   }
 

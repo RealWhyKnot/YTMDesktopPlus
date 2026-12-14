@@ -33,18 +33,31 @@ export function createStyleSheet() {
   document.head.appendChild(css);
 }
 
-export function createMaterialSymbolsLink() {
-  const link = document.createElement("link");
-  link.rel = "stylesheet";
-  link.href = "https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,100,0,0";
-  return link;
+const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+
+function createArrowIcon(direction: "back" | "forward"): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NAMESPACE, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("width", "1em");
+  svg.setAttribute("height", "1em");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.5");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS(SVG_NAMESPACE, "path");
+  path.setAttribute("d", direction === "back" ? "M19 12H5m6 6-6-6 6-6" : "M5 12h14m-6-6 6 6-6 6");
+  svg.appendChild(path);
+  return svg;
 }
 
 export function createNavigationMenuArrows() {
   const historyBackElement = document.createElement("span");
-  historyBackElement.classList.add("material-symbols-outlined", "ytmd-history-back");
+  historyBackElement.classList.add("ytmd-history-back");
   historyBackElement.setAttribute("aria-disabled", "true");
-  historyBackElement.innerText = "west";
+  historyBackElement.setAttribute("aria-label", "Back");
+  historyBackElement.appendChild(createArrowIcon("back"));
 
   historyBackElement.addEventListener("click", function () {
     if (!historyBackElement.hasAttribute("aria-disabled")) {
@@ -53,9 +66,10 @@ export function createNavigationMenuArrows() {
   });
 
   const historyForwardElement = document.createElement("span");
-  historyForwardElement.classList.add("material-symbols-outlined", "ytmd-history-forward");
+  historyForwardElement.classList.add("ytmd-history-forward");
   historyForwardElement.setAttribute("aria-disabled", "true");
-  historyForwardElement.innerText = "east";
+  historyForwardElement.setAttribute("aria-label", "Forward");
+  historyForwardElement.appendChild(createArrowIcon("forward"));
 
   historyForwardElement.addEventListener("click", function () {
     if (!historyForwardElement.hasAttribute("aria-disabled")) {

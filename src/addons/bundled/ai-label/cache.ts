@@ -83,7 +83,10 @@ export function createLabelCache(limit = CACHE_LIMIT) {
     hasAiArtist(name: string): boolean {
       if (!aiArtists) {
         const now = Date.now();
-        aiArtists = new Set([...entries.values()].filter((entry) => entry.label === "ai" && isFresh(entry, now)).map((entry) => artistKey(entry.artist)));
+        aiArtists = new Set<string>();
+        for (const entry of entries.values()) {
+          if (entry.label === "ai" && isFresh(entry, now)) aiArtists.add(artistKey(entry.artist));
+        }
       }
       return aiArtists.has(artistKey(name));
     },
@@ -109,7 +112,13 @@ export function createLabelCache(limit = CACHE_LIMIT) {
       return { videoIds, artistKeys: [...artistKeys] };
     },
     clear() {
-      const hasAi = [...entries.values()].some((entry) => entry.label === "ai");
+      let hasAi = false;
+      for (const entry of entries.values()) {
+        if (entry.label === "ai") {
+          hasAi = true;
+          break;
+        }
+      }
       entries.clear();
       changed(hasAi);
     },

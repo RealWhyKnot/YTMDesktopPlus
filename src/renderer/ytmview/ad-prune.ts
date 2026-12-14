@@ -27,14 +27,16 @@ export function installAdPrune(isEnabled: boolean, contract: AdPruneContract): v
   const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
   const asRecord = (value: unknown): Record<string, unknown> | null => (isRecord(value) ? value : null);
 
-  const pruneObject = (record: Record<string, unknown> | null, removed: string[]): void => {
-    if (!record) return;
+  const pruneObject = (record: Record<string, unknown> | null, removed: string[] | null): string[] | null => {
+    if (!record) return removed;
 
     for (const key of adKeys) {
       if (!(key in record)) continue;
       if (!Reflect.deleteProperty(record, key)) throw new TypeError(`Cannot delete property '${key}'`);
+      removed ??= [];
       removed.push(key);
     }
+    return removed;
   };
 
   const auditObject = (record: Record<string, unknown> | null): void => {
@@ -50,17 +52,15 @@ export function installAdPrune(isEnabled: boolean, contract: AdPruneContract): v
 
   JSON.parse = function (text: string, reviver?: (this: unknown, key: string, value: unknown) => unknown): unknown {
     const result: unknown = nativeParse(text, reviver);
-    if (!state.enabled) return result;
+    if (!state.enabled || result === null || typeof result !== "object" || Array.isArray(result)) return result;
 
     try {
       const root = asRecord(result);
       const nested = asRecord(root?.playerResponse);
-      const removed: string[] = [];
+      let removed = pruneObject(root, null);
+      removed = pruneObject(nested, removed);
 
-      pruneObject(root, removed);
-      pruneObject(nested, removed);
-
-      if (removed.length > 0) {
+      if (removed !== null) {
         state.count++;
         if (!state.reported) {
           state.reported = true;

@@ -37,6 +37,7 @@ export class MemoryStore<TSchema extends Record<string, unknown>> {
   }
 
   public async get<K extends keyof TSchema>(key: K): Promise<TSchema[K] | undefined> {
+    if (this.state !== null) return this.state[key];
     const value: unknown = await ipcRenderer.invoke("memoryStore:get", key);
     if (value === undefined) return value;
     if (!this.guards[key](value)) throw new TypeError(`Invalid memory value: ${String(key)}`);
