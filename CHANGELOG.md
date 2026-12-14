@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- chore(deps): resolve build tooling alerts
+- chore(deps): upgrade vitest to 4.1.12
+- chore(deps): upgrade vite to 6.4.6
+- chore(deps): refresh transitive lockfile
 - chore(deps): refresh vulnerable lockfile entries
 - chore: drop references to removed CI
 
