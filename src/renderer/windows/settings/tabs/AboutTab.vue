@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { useSettingsShell } from "../context";
 import logo from "~assets/icons/ytmd.png";
+import UiIcon from "../../../components/UiIcon.vue";
 
 const shell = useSettingsShell();
 const {
@@ -33,21 +34,15 @@ const releaseUrl = computed(() => `https://github.com/RealWhyKnot/YTMDesktopPlus
         class="update-check-button"
         @click="checkForUpdates"
       >
-        <span class="material-symbols-outlined">update</span>Check for updates
+        <UiIcon name="update" />Check for updates
       </button>
-      <button v-if="updateDownloaded" class="update-button" @click="restartApplicationForUpdate">
-        <span class="material-symbols-outlined">upgrade</span>Restart to update
-      </button>
-      <p v-if="checkingForUpdate && !updateAvailable && !updateDownloaded" class="updating">
-        <span class="material-symbols-outlined">progress_activity</span>Checking for updates...
-      </p>
-      <p v-if="updateAvailable && !updateDownloaded" class="updating"><span class="material-symbols-outlined">progress_activity</span>Downloading update...</p>
+      <button v-if="updateDownloaded" class="update-button" @click="restartApplicationForUpdate"><UiIcon name="upgrade" />Restart to update</button>
+      <p v-if="checkingForUpdate && !updateAvailable && !updateDownloaded" class="updating"><UiIcon name="progress_activity" />Checking for updates…</p>
+      <p v-if="updateAvailable && !updateDownloaded" class="updating"><UiIcon name="progress_activity" />Downloading update…</p>
       <p v-if="updateNotAvailable" class="no-update">Update not available</p>
     </template>
     <template v-if="autoUpdaterDisabled">
-      <a v-if="updateLatestVersion" class="update-link" :href="releaseUrl" target="_blank">
-        <span class="material-symbols-outlined">upgrade</span>{{ updateLatestVersion }} is available
-      </a>
+      <a v-if="updateLatestVersion" class="update-link" :href="releaseUrl" target="_blank"> <UiIcon name="upgrade" />{{ updateLatestVersion }} is available </a>
       <p class="no-auto-updater">Updates install through your package manager</p>
     </template>
     <span class="version-info">

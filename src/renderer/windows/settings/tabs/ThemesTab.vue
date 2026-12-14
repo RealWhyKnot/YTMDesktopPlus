@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import logo from "~assets/icons/ytmd.png";
+import UiIcon from "../../../components/UiIcon.vue";
 import { useSettingsShell } from "../context";
 
 const shell = useSettingsShell();
@@ -25,16 +26,16 @@ function asSentence(text: string | null | undefined): string {
       <details class="tools">
         <summary>Manage themes</summary>
         <div class="header-actions">
-          <button @click="shell.createTheme()"><span class="material-symbols-outlined" aria-hidden="true">add</span>New theme</button>
-          <button @click="shell.installThemeFromFile()"><span class="material-symbols-outlined" aria-hidden="true">archive</span>Install from file</button>
-          <button @click="shell.rescanThemes()"><span class="material-symbols-outlined" aria-hidden="true">refresh</span>Rescan</button>
-          <button @click="shell.openThemesFolder()"><span class="material-symbols-outlined" aria-hidden="true">folder_open</span>Open themes folder</button>
+          <button @click="shell.createTheme()"><UiIcon name="add" />New theme</button>
+          <button @click="shell.installThemeFromFile()"><UiIcon name="archive" />Install from file</button>
+          <button @click="shell.rescanThemes()"><UiIcon name="refresh" />Rescan</button>
+          <button @click="shell.openThemesFolder()"><UiIcon name="folder_open" />Open themes folder</button>
         </div>
       </details>
     </div>
 
     <p v-if="shell.themeError.value" class="theme-error" role="alert">
-      <span class="material-symbols-outlined" aria-hidden="true">error</span>
+      <UiIcon name="error" />
       <span class="theme-error-text">{{ asSentence(shell.themeError.value) }}</span>
     </p>
 
@@ -59,7 +60,7 @@ function asSentence(text: string | null | undefined): string {
         </span>
         <span class="name">
           {{ theme.manifest.name }}
-          <span v-if="theme.watching" class="material-symbols-outlined watching" title="Live reloading while you edit">visibility</span>
+          <UiIcon v-if="theme.watching" class="watching" name="visibility" title="Live reloading while you edit" />
         </span>
         <span v-if="theme.origin === 'user'" class="author">{{ theme.manifest.author }}</span>
         <span v-if="theme.origin === 'user'" class="description">{{ theme.manifest.description }}</span>
@@ -70,17 +71,15 @@ function asSentence(text: string | null | undefined): string {
     <div v-if="active" class="active-actions">
       <p class="active-name">{{ active.manifest.name }}</p>
       <div class="header-actions">
-        <button @click="shell.duplicateTheme(active.manifest.id)">
-          <span class="material-symbols-outlined" aria-hidden="true">content_copy</span>Duplicate to edit
-        </button>
-        <button @click="shell.exportTheme(active.manifest.id)"><span class="material-symbols-outlined" aria-hidden="true">ios_share</span>Export as zip</button>
+        <button @click="shell.duplicateTheme(active.manifest.id)"><UiIcon name="content_copy" />Duplicate to edit</button>
+        <button @click="shell.exportTheme(active.manifest.id)"><UiIcon name="ios_share" />Export as zip</button>
       </div>
     </div>
 
     <div v-if="broken.length > 0" class="broken">
       <p class="broken-title">Not loaded</p>
       <p v-for="theme in broken" :key="theme.manifest.id" class="broken-row">
-        <span class="material-symbols-outlined" aria-hidden="true">block</span>
+        <UiIcon name="block" />
         <span class="broken-text"
           ><strong>{{ theme.manifest.name }}</strong> {{ asSentence(theme.error) }}</span
         >

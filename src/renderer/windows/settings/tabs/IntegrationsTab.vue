@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import YTMDSetting from "../../../components/YTMDSetting.vue";
+import UiIcon from "../../../components/UiIcon.vue";
 import { useStagedSettings } from "../use-staged-settings";
 import { useSettingsShell } from "../context";
 
@@ -100,7 +101,7 @@ function formatLastUsed(lastUsed?: number) {
             <td class="version">{{ authToken.appVersion }}</td>
             <td class="last-used">{{ formatLastUsed(authToken.lastUsed) }}</td>
             <td class="controls">
-              <button @click="deleteCompanionAuthToken(authToken.appId)"><span class="material-symbols-outlined">delete</span></button>
+              <button @click="deleteCompanionAuthToken(authToken.appId)"><UiIcon name="delete" /></button>
             </td>
           </tr>
         </tbody>

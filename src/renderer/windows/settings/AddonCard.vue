@@ -4,6 +4,7 @@ declare const window: AppWindow;
 import { computed, ref } from "vue";
 import ToggleSwitch from "../../components/ToggleSwitch.vue";
 import YTMDSetting from "../../components/YTMDSetting.vue";
+import UiIcon from "../../components/UiIcon.vue";
 import type { AddonDescriptor, AddonSettingsField } from "~shared/addons/sdk";
 import { useStagedSettings } from "./use-staged-settings";
 
@@ -91,29 +92,29 @@ async function copyRecentLog() {
       <span class="pill version" :title="`v${addon.manifest.version}`">v{{ addon.manifest.version }}</span>
       <span v-if="addon.origin === 'bundled'" class="pill origin">bundled</span>
       <span v-else class="pill origin external">external</span>
-      <span v-if="addon.restartRequired" class="pill restart"><span class="material-symbols-outlined">autorenew</span>Restart required</span>
+      <span v-if="addon.restartRequired" class="pill restart"><UiIcon name="autorenew" />Restart required</span>
       <ToggleSwitch class="toggle" :model-value="addon.enabled" :aria-label="addon.manifest.name" @update:model-value="emit('toggle', $event as boolean)" />
     </div>
     <p class="author">
       by {{ addon.manifest.author }}
-      <button v-if="hasHomepage" class="homepage" @click="openHomepage"><span class="material-symbols-outlined">open_in_new</span>Homepage</button>
+      <button v-if="hasHomepage" class="homepage" @click="openHomepage"><UiIcon name="open_in_new" />Homepage</button>
     </p>
     <p class="description">{{ addon.manifest.description }}</p>
     <p v-if="statusText" class="status">
-      <span class="material-symbols-outlined">error</span><span class="status-text">{{ statusText }}</span>
+      <UiIcon name="error" /><span class="status-text">{{ statusText }}</span>
     </p>
     <p v-if="addon.state === 'active' && addon.lastError" class="status runtime">
-      <span class="material-symbols-outlined">warning</span><span class="status-text">Recent error: {{ addon.lastError }}</span>
+      <UiIcon name="warning" /><span class="status-text">Recent error: {{ addon.lastError }}</span>
     </p>
     <p v-for="warning in addon.warnings ?? []" :key="warning" class="status runtime">
-      <span class="material-symbols-outlined">warning</span><span class="status-text">{{ warning }}</span>
+      <UiIcon name="warning" /><span class="status-text">{{ warning }}</span>
     </p>
     <div class="card-actions">
       <button v-if="hasSettings" class="expander" @click="expanded = !expanded">
-        <span class="material-symbols-outlined">{{ expanded ? "expand_less" : "expand_more" }}</span>{{ expanded ? "Hide settings" : "Settings" }}
+        <UiIcon :name="expanded ? 'expand_less' : 'expand_more'" />{{ expanded ? "Hide settings" : "Settings" }}
       </button>
       <button v-if="addon.state === 'active' || addon.state === 'error'" class="expander" @click="copyRecentLog">
-        <span class="material-symbols-outlined">{{ logCopied ? "check" : "content_copy" }}</span>{{ logCopied ? "Copied" : "Copy recent log" }}
+        <UiIcon :name="logCopied ? 'check' : 'content_copy'" />{{ logCopied ? "Copied" : "Copy recent log" }}
       </button>
     </div>
     <div v-if="expanded && hasSettings" class="addon-settings">

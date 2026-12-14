@@ -17,6 +17,7 @@ import ShortcutsTab from "./tabs/ShortcutsTab.vue";
 import AddonsTab from "./tabs/AddonsTab.vue";
 import ThemesTab from "./tabs/ThemesTab.vue";
 import AboutTab from "./tabs/AboutTab.vue";
+import UiIcon from "../../components/UiIcon.vue";
 import "./settings-controls.css";
 import { isAuthToken } from "~shared/integrations/companion-server/validate-auth-token";
 import { arrayOf } from "~shared/validation";
@@ -528,7 +529,7 @@ function saveAndClose() {
             @click="currentTab = tab.id"
             @keydown="tabKeyDown($event, index)"
           >
-            <span class="material-symbols-outlined" aria-hidden="true">{{ tab.icon }}</span><span class="label">{{ tab.label }}</span>
+            <UiIcon :name="tab.icon" /><span class="label">{{ tab.label }}</span>
           </button>
         </template>
       </div>
@@ -539,14 +540,14 @@ function saveAndClose() {
           </KeepAlive>
         </div>
         <div v-if="hasUnsavedChanges" class="save-bar">
-          <p class="message"><span class="material-symbols-outlined">edit</span> You have unsaved changes</p>
+          <p class="message"><UiIcon name="edit" /> You have unsaved changes</p>
           <div class="actions">
             <button class="reset-button" @click="resetChanges">Reset</button>
             <button class="save-button" @click="saveChanges">Save changes</button>
           </div>
         </div>
         <div v-else-if="restartNeeded || addonRestartPending" class="restart-banner">
-          <p class="message"><span class="material-symbols-outlined">autorenew</span> Restart app to apply changes</p>
+          <p class="message"><UiIcon name="autorenew" /> Restart app to apply changes</p>
           <button class="restart-button" @click="restartApplication">Restart</button>
         </div>
       </div>

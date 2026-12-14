@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import AddonCard from "../AddonCard.vue";
+import UiIcon from "../../../components/UiIcon.vue";
 import { useSettingsShell } from "../context";
 
 const shell = useSettingsShell();
@@ -17,14 +18,14 @@ function toggleAddon(id: string, isEnabled: boolean) {
   <div class="addons-tab">
     <div class="addons-header">
       <p class="count">{{ addons.length }} addon{{ addons.length === 1 ? "" : "s" }} installed</p>
-      <button @click="shell.openAddonsFolder()"><span class="material-symbols-outlined">folder_open</span>Open addons folder</button>
+      <button @click="shell.openAddonsFolder()"><UiIcon name="folder_open" />Open addons folder</button>
     </div>
     <p v-if="hasExternal" class="external-warning">
-      <span class="material-symbols-outlined">warning</span>
+      <UiIcon name="warning" />
       External addons run with the same permissions as the app itself. Only install addons you trust.
     </p>
     <div v-if="addons.length === 0" class="empty-state">
-      <span class="material-symbols-outlined">extension_off</span>
+      <UiIcon name="extension_off" />
       <p>No addons installed</p>
       <p class="hint">Drop an addon folder into the addons directory and restart the app.</p>
     </div>

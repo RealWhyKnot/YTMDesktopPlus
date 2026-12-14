@@ -2,6 +2,7 @@
 import { computed, ref, useId } from "vue";
 import { readIntegerPrefix } from "~shared/integer-prefix";
 import ToggleSwitch from "./ToggleSwitch.vue";
+import UiIcon from "./UiIcon.vue";
 
 type ModelValue = {
   checkbox: boolean;
@@ -80,17 +81,13 @@ function selectChanged(event: Event) {
   <div :class="{ 'ytmd-setting': true, indented: props.indented, 'flex-column': props.flexColumn }">
     <p v-if="!disabled && !hasDescription" :id="labelId">
       {{ name }}
-      <span v-if="restartRequired" class="reload-required material-symbols-outlined" role="img" aria-label="Needs a restart" title="Needs a restart"
-        >autorenew</span
-      >
+      <UiIcon v-if="restartRequired" class="reload-required" name="autorenew" role="img" aria-label="Needs a restart" title="Needs a restart" />
       <span v-if="beta" class="beta-tag" title="This is a beta feature and may not work correctly yet.">BETA</span>
     </p>
     <div v-else-if="!disabled && hasDescription" class="name-description">
       <p :id="labelId" class="name">
         {{ name }}
-        <span v-if="restartRequired" class="reload-required material-symbols-outlined" role="img" aria-label="Needs a restart" title="Needs a restart"
-          >autorenew</span
-        >
+        <UiIcon v-if="restartRequired" class="reload-required" name="autorenew" role="img" aria-label="Needs a restart" title="Needs a restart" />
         <span v-if="beta" class="beta-tag" title="This is a beta feature and may not work correctly yet.">BETA</span>
       </p>
       <p :id="descriptionId" class="description">{{ description }}</p>
@@ -98,9 +95,7 @@ function selectChanged(event: Event) {
     <div v-if="disabled" class="disabled-name-message">
       <p :id="labelId" class="name">
         <span class="disabled-tag">DISABLED</span> {{ name }}
-        <span v-if="restartRequired" class="reload-required material-symbols-outlined" role="img" aria-label="Needs a restart" title="Needs a restart"
-          >autorenew</span
-        >
+        <UiIcon v-if="restartRequired" class="reload-required" name="autorenew" role="img" aria-label="Needs a restart" title="Needs a restart" />
         <span v-if="beta" class="beta-tag" title="This is a beta feature and may not work correctly yet.">BETA</span>
       </p>
       <p :id="descriptionId" class="message">{{ disabledMessage }}</p>
@@ -154,9 +149,9 @@ function selectChanged(event: Event) {
     <div v-if="type == 'file'" class="file-picker">
       <input ref="fileInput" :disabled="disabled" type="file" accept=".css" :data-setting="bindSetting" @change="$emit('file-change', $event)" />
       <div class="file-input-button">
-        <button class="choose" @click="fileInput?.click()"><span class="material-symbols-outlined">file_open</span></button>
+        <button class="choose" @click="fileInput?.click()"><UiIcon name="file_open" /></button>
         <input :disabled="disabled" type="text" readonly class="path" placeholder="No file chosen" :value="value" />
-        <button v-if="value" class="remove" @click="$emit('clear')"><span class="material-symbols-outlined">delete</span></button>
+        <button v-if="value" class="remove" @click="$emit('clear')"><UiIcon name="delete" /></button>
       </div>
     </div>
     <select
