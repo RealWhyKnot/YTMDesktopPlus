@@ -3,9 +3,8 @@ import path from "path";
 import { unzipSync } from "fflate";
 import type { ThemeManifest } from "~shared/themes/sdk";
 import { THEME_MANIFEST_NAME } from "./loader";
+import { ALLOWED_THEME_EXTENSIONS } from "./allowed-extensions";
 import { isThemeManifest, validateThemeManifest } from "./validate-manifest";
-
-export const ALLOWED_THEME_EXTENSIONS = new Set([".css", ".json", ".woff2", ".woff", ".ttf", ".otf", ".png", ".jpg", ".jpeg", ".webp", ".svg", ".md", ".txt"]);
 
 export const MAX_THEME_ENTRIES = 200;
 export const MAX_THEME_BYTES = 32 * 1024 * 1024;
