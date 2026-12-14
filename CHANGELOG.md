@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [v2026.1214.0-beta](https://github.com/RealWhyKnot/YTMDesktopPlus/releases/tag/v2026.1214.0-beta) - 2026-12-14
+
 - perf: inline settings and room icons
 - perf: speed up startup and runtime loops
 - perf: lazy-load themes and zip codecs
