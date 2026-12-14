@@ -34,9 +34,9 @@ function retry() {
 </script>
 
 <template>
-  <div class="ytmview-loading-container">
-    <Transition name="fade">
-      <div v-if="ytmViewLoading" class="ytmview-loading">
+  <Transition name="fade">
+    <div v-if="ytmViewLoading" class="ytmview-loading-container">
+      <div class="ytmview-loading">
         <img class="logo" :src="logo" />
         <div class="music-loader">
           <div v-for="bar in 8" :key="bar" class="loader-line">
@@ -47,9 +47,8 @@ function retry() {
         <p v-if="ytmViewLoadTimedout" class="ytmview-loading-timeout">YouTube Music is taking longer than usual to load</p>
         <button v-if="ytmViewLoadingError" class="ytmview-loading-retry" @click="retry">Retry</button>
       </div>
-      <div v-else class="ytmview-loading"></div>
-    </Transition>
-  </div>
+    </div>
+  </Transition>
 </template>
 
 <style scoped>

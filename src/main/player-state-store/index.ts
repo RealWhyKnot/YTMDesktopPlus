@@ -185,27 +185,30 @@ class PlayerStateStore {
   }
 
   public updateVideoState(state: number) {
+    let nextState: VideoState;
     switch (state) {
       case YTMVideoState.Paused: {
-        this.state = VideoState.Paused;
+        nextState = VideoState.Paused;
         break;
       }
 
       case YTMVideoState.Playing: {
-        this.state = VideoState.Playing;
+        nextState = VideoState.Playing;
         break;
       }
 
       case YTMVideoState.Buffering: {
-        this.state = VideoState.Buffering;
+        nextState = VideoState.Buffering;
         break;
       }
 
       default: {
-        this.state = VideoState.Unknown;
+        nextState = VideoState.Unknown;
         break;
       }
     }
+    if (this.state === nextState) return;
+    this.state = nextState;
     this.eventEmitter.emit("stateChanged", this.getState());
   }
 
@@ -257,13 +260,29 @@ class PlayerStateStore {
     isMuted: boolean | null | undefined,
     isAdPlaying: boolean | null | undefined
   ) {
+    let hasChanged = false;
     if (this.videoDetails) {
       const nextLikeStatus = transformLikeStatus(likeStatus);
-      if (nextLikeStatus !== this.videoDetails.likeStatus) this.videoDetails = { ...this.videoDetails, likeStatus: nextLikeStatus };
+      if (nextLikeStatus !== this.videoDetails.likeStatus) {
+        this.videoDetails = { ...this.videoDetails, likeStatus: nextLikeStatus };
+        hasChanged = true;
+      }
     }
-    this.isAdPlaying = isAdPlaying === true;
-    this.isMuted = isMuted === true;
-    if (typeof volume === "number" && volume >= 0) this.volume = volume;
+    const isNextAdPlaying = isAdPlaying === true;
+    if (this.isAdPlaying !== isNextAdPlaying) {
+      this.isAdPlaying = isNextAdPlaying;
+      hasChanged = true;
+    }
+    const isNextMuted = isMuted === true;
+    if (this.isMuted !== isNextMuted) {
+      this.isMuted = isNextMuted;
+      hasChanged = true;
+    }
+    if (typeof volume === "number" && volume >= 0 && this.volume !== volume) {
+      this.volume = volume;
+      hasChanged = true;
+    }
+    if (!hasChanged) return;
 
     this.eventEmitter.emit("stateChanged", this.getState());
   }

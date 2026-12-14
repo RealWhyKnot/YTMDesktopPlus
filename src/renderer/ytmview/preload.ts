@@ -26,6 +26,7 @@ import {
   HOOK_POLL_MAX_ATTEMPTS,
   PLAYER_BAR_SELECTOR,
   type PlayerBarProbeSnapshot,
+  adaptiveHookPollDelay,
   isPlayerBarProbeSnapshot,
   playerBarProbeSource,
   pollUntil,
@@ -102,14 +103,29 @@ const startHooking = async () => {
     return;
   }
 
+  const integrationScripts: ScriptTable = {};
+
+  ipcRenderer.on("ytmView:scriptRegistered", (_event, namespace: string, name: string, script: string) => {
+    mergeScript(integrationScripts, namespace, name, script);
+  });
+
+  const prefetchedIpc = Promise.all([
+    invokeValue("ytmView:getIntegrationScripts", recordOf(recordOf(isString))),
+    store.get("state"),
+    store.get("playback"),
+    store.get("appearance"),
+  ]);
+
   const storeHook = await pollUntil<boolean>(
     () => readPageValue(brokenHookStage === "store-hook" ? failingBooleanProbeSource : storeHookProbeSource, isBoolean),
     (isHooked) => isHooked,
     HOOK_POLL_INTERVAL,
-    HOOK_POLL_MAX_ATTEMPTS
+    HOOK_POLL_MAX_ATTEMPTS,
+    adaptiveHookPollDelay
   );
   console.debug(`[ytmd] hook stage store-hook: done=${storeHook.done} attempts=${storeHook.attempts} lastError=${storeHook.lastError}`);
   if (!storeHook.done) {
+    void prefetchedIpc.catch((error: unknown) => console.debug("[ytmd] prefetched IPC discarded", error));
     ipcRenderer.send("ytmView:hookFailed", "store-hook", { attempts: storeHook.attempts, lastError: storeHook.lastError });
     return;
   }
@@ -118,12 +134,14 @@ const startHooking = async () => {
     () => readPageValue(brokenHookStage === "player-api" ? failingPlayerBarProbeSource : playerBarProbeSource, isPlayerBarProbeSnapshot),
     (snapshot) => snapshot.playerApiReady,
     HOOK_POLL_INTERVAL,
-    HOOK_POLL_MAX_ATTEMPTS
+    HOOK_POLL_MAX_ATTEMPTS,
+    adaptiveHookPollDelay
   );
   console.debug(
     `[ytmd] hook stage player-api: done=${playerBar.done} attempts=${playerBar.attempts} resolvedVia=${playerBar.last?.resolvedVia} lastError=${playerBar.lastError}`
   );
   if (!playerBar.done) {
+    void prefetchedIpc.catch((error: unknown) => console.debug("[ytmd] prefetched IPC discarded", error));
     ipcRenderer.send("ytmView:hookFailed", "player-api", { attempts: playerBar.attempts, lastError: playerBar.lastError, ...playerBar.last });
     return;
   }
@@ -135,12 +153,7 @@ const startHooking = async () => {
     reportContractMiss(`playerApi missing ${playerBar.last.missingMembers.join(",")}`);
   }
 
-  const integrationScripts: ScriptTable = {};
-
-  ipcRenderer.on("ytmView:scriptRegistered", (_event, namespace: string, name: string, script: string) => {
-    mergeScript(integrationScripts, namespace, name, script);
-  });
-  const scriptSnapshot = await invokeValue("ytmView:getIntegrationScripts", recordOf(recordOf(isString)));
+  const [scriptSnapshot, initialState, initialPlaybackSettings, initialAppearance] = await prefetchedIpc;
   for (const [namespace, scripts] of Object.entries(scriptSnapshot)) {
     for (const [name, script] of Object.entries(scripts)) mergeScript(integrationScripts, namespace, name, script);
   }
@@ -182,8 +195,8 @@ const startHooking = async () => {
   await optionalModule("history-button-display", () => overrideHistoryButtonDisplay());
 
   await optionalModule("continue-where-you-left-off", async () => {
-    const state = await store.get("state");
-    const playbackSettings = await store.get("playback");
+    const state = initialState;
+    const playbackSettings = initialPlaybackSettings;
     const isContinueWhereYouLeftOff = playbackSettings.continueWhereYouLeftOff;
 
     if (isContinueWhereYouLeftOff) {
@@ -231,9 +244,8 @@ const startHooking = async () => {
     }
   });
 
-  await optionalModule("persist-volume-slider", async () => {
-    const isAlwaysShowVolumeSlider = (await store.get("appearance")).alwaysShowVolumeSlider;
-    if (isAlwaysShowVolumeSlider) {
+  await optionalModule("persist-volume-slider", () => {
+    if (initialAppearance.alwaysShowVolumeSlider) {
       document.querySelector(`${PLAYER_BAR_SELECTOR} #volume-slider`)?.classList.add("ytmd-persist-volume-slider");
     }
   });
