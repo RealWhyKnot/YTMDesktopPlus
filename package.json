@@ -103,8 +103,13 @@
   },
   "packageManager": "yarn@4.18.0",
   "resolutions": {
+    "@electron/universal/minimatch": "^11.0.12",
+    "editorconfig/minimatch": "^11.0.12",
+    "external-editor/tmp": "^0.2.7",
     "extract-zip/yauzl": "^3.4.0",
+    "js-beautify/glob": "^14.0.9",
     "socket.io-adapter": "~2.5.8",
+    "tar": "^8.1.7",
     "vite": "^6.4.6",
     "electron-installer-redhat@npm:^3.2.0": "patch:electron-installer-redhat@npm%3A3.4.0#~/.yarn/patches/electron-installer-redhat-npm-3.4.0-7f790e86e4.patch"
   }
