@@ -9,8 +9,8 @@ export type ThemeIpcDeps = {
   setActive(id: string | null): { ok: true } | { ok: false; reason: string };
   create(): { ok: true; id: string; dir: string } | { ok: false; reason: string };
   duplicate(id: string): { ok: true; id: string; dir: string } | { ok: false; reason: string };
-  exportTo(id: string, destination: string): { ok: true } | { ok: false; reason: string };
-  install(zipPath: string): { ok: true; id: string } | { ok: false; reason: string };
+  exportTo(id: string, destination: string): Promise<{ ok: true } | { ok: false; reason: string }> | { ok: true } | { ok: false; reason: string };
+  install(zipPath: string): Promise<{ ok: true; id: string } | { ok: false; reason: string }> | { ok: true; id: string } | { ok: false; reason: string };
   openThemesFolder(): void;
   revealPath(target: string): void;
   pickArchive(): Promise<string | null>;

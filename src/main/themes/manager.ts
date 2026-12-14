@@ -3,10 +3,9 @@ import path from "path";
 import type { ActiveTheme, ThemeCss, ThemeDescriptor, ThemeManifest, ThemeTokens } from "~shared/themes/sdk";
 import { CONTRAST_PAIRS, contrast, resolveToken } from "~shared/themes/contrast";
 import { bundleThemeFile, inlineAsset } from "./css-bundle";
-import { BASE_LAYER_FOLDER, scanThemes, type ThemeScan } from "./loader";
+import { BASE_LAYER_FOLDER, scanThemeFolder, scanThemes, type ThemeScan } from "./loader";
 import { themeApiSupported, themeSatisfiesApp } from "./validate-manifest";
-import { createTheme, duplicateTheme, exportTheme } from "./scaffold";
-import { installThemeFromZip } from "./install";
+import { createTheme, duplicateTheme } from "./scaffold";
 import { DEFAULT_TITLE_BAR_OVERLAY, type TitleBarOverlay } from "../windows/title-bar-overlay";
 
 const ROOT_BLOCK = /:root\s*\{([^}]*)\}/g;
@@ -71,6 +70,7 @@ function defaultPageTokens(base: BaseLayerCache): string {
 
 export class ThemeManager {
   private themes: LoadedTheme[] = [];
+  private isCatalogScanned = false;
   private baseLayerCache: BaseLayerCache | null = null;
   private css: ThemeCss = { app: "", ytm: "", addonWindow: "" };
   private tokens: ThemeTokens = {};
@@ -83,12 +83,51 @@ export class ThemeManager {
     this.services = services;
   }
 
+  public initStartup(): void {
+    const baseLayer = this.loadBaseLayer();
+    this.baseLayerCache = baseLayer;
+    this.themes = [];
+    this.isCatalogScanned = false;
+
+    const activeId = this.services.getActiveId();
+    if (activeId !== null && this.isSafeFolderId(activeId)) {
+      const scan = this.scanSingleTheme(activeId);
+      if (scan !== null) {
+        this.themes.push({ scan, descriptor: this.baseDescriptor(scan), isDescribed: false, isPreviewLoaded: false });
+      }
+    }
+
+    this.rebuild(baseLayer);
+  }
+
+  private isSafeFolderId(id: string): boolean {
+    return id.length > 0 && !id.startsWith("_") && !id.startsWith(".") && !id.includes("/") && !id.includes("\\") && !id.includes("..");
+  }
+
+  private scanSingleTheme(id: string): ThemeScan | null {
+    const bundledDir = path.join(this.services.bundledThemesDir, id);
+    if (fs.existsSync(bundledDir)) {
+      return scanThemeFolder(bundledDir, "bundled");
+    }
+    const userDir = path.join(this.services.userThemesDir, id);
+    if (fs.existsSync(userDir)) {
+      return scanThemeFolder(userDir, "user");
+    }
+    return null;
+  }
+
+  private ensureCatalog(): void {
+    if (this.isCatalogScanned) return;
+    this.refresh();
+  }
+
   public refresh(): void {
     const bundled = scanThemes(this.services.bundledThemesDir, "bundled");
     const user = scanThemes(this.services.userThemesDir, "user");
     const seen = new Set<string>();
     const baseLayer = this.loadBaseLayer();
     this.baseLayerCache = baseLayer;
+    this.isCatalogScanned = true;
 
     this.themes = [];
     for (const scan of [...bundled, ...user]) {
@@ -333,10 +372,12 @@ export class ThemeManager {
   }
 
   public count(): number {
+    this.ensureCatalog();
     return this.themes.length;
   }
 
   public descriptors(): ThemeDescriptor[] {
+    this.ensureCatalog();
     const baseLayer = this.baseLayerCache ?? this.loadBaseLayer();
     this.baseLayerCache = baseLayer;
     return this.themes.map((theme) => {
@@ -363,7 +404,11 @@ export class ThemeManager {
 
   public setActive(id: string | null): { ok: true } | { ok: false; reason: string } {
     if (id !== null) {
-      const target = this.themes.find((theme) => theme.descriptor.manifest.id === id);
+      let target = this.themes.find((theme) => theme.descriptor.manifest.id === id);
+      if (!target && !this.isCatalogScanned) {
+        this.ensureCatalog();
+        target = this.themes.find((theme) => theme.descriptor.manifest.id === id);
+      }
       if (!target) return { ok: false, reason: "that theme is not installed" };
       if (target.descriptor.state !== "ok") return { ok: false, reason: target.descriptor.error ?? "that theme cannot be applied" };
     }
@@ -382,6 +427,7 @@ export class ThemeManager {
   }
 
   public duplicate(id: string): { ok: true; id: string; dir: string } | { ok: false; reason: string } {
+    this.ensureCatalog();
     const source = this.themes.find((theme) => theme.descriptor.manifest.id === id);
     if (!source) return { ok: false, reason: "that theme is not installed" };
     const result = duplicateTheme(source.scan.dir, this.services.userThemesDir);
@@ -391,16 +437,19 @@ export class ThemeManager {
     return { ok: true, id: result.manifest.id, dir: result.dir };
   }
 
-  public exportTo(id: string, destination: string): { ok: true } | { ok: false; reason: string } {
+  public async exportTo(id: string, destination: string): Promise<{ ok: true } | { ok: false; reason: string }> {
+    this.ensureCatalog();
     const source = this.themes.find((theme) => theme.descriptor.manifest.id === id);
     if (!source) return { ok: false, reason: "that theme is not installed" };
+    const { exportTheme } = await import("./export-archive");
     const result = exportTheme(source.scan.dir, destination);
     if ("reason" in result) return { ok: false, reason: result.reason };
     return { ok: true };
   }
 
-  public install(zipPath: string): { ok: true; id: string } | { ok: false; reason: string } {
+  public async install(zipPath: string): Promise<{ ok: true; id: string } | { ok: false; reason: string }> {
     fs.mkdirSync(this.services.userThemesDir, { recursive: true });
+    const { installThemeFromZip } = await import("./install");
     const result = installThemeFromZip(zipPath, this.services.userThemesDir);
     if ("reason" in result) return { ok: false, reason: result.reason };
     this.refresh();

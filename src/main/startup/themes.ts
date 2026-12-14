@@ -13,11 +13,7 @@ import type { ThemeCss } from "~shared/themes/sdk";
 
 import type { MainContext } from "../index";
 
-export async function initializeThemes(
-  context: MainContext,
-  addonsDirPath: string,
-  isSettingsSender: (sender: Electron.WebContents) => boolean
-): Promise<void> {
+export function initializeThemes(context: MainContext, addonsDirPath: string, isSettingsSender: (sender: Electron.WebContents) => boolean): void {
   const appearanceRaw = context.store.get("appearance");
   if (appearanceRaw.customCSSPath !== undefined || appearanceRaw.customCSSEnabled !== undefined) {
     try {
@@ -59,7 +55,7 @@ export async function initializeThemes(
 
   const bundledThemesDirPath = process.env.NODE_ENV === "development" ? path.join(app.getAppPath(), "src/themes") : path.join(process.resourcesPath, "themes");
   const userThemesDirPath = path.join(app.getPath("userData"), "themes");
-  await fs.mkdir(userThemesDirPath, { recursive: true });
+  void fs.mkdir(userThemesDirPath, { recursive: true }).catch((error: unknown) => log.warn("Could not prepare user themes directory", error));
 
   const broadcastTheme = (css: ThemeCss) => {
     for (const window of BrowserWindow.getAllWindows()) {
@@ -86,8 +82,8 @@ export async function initializeThemes(
   });
 
   setTitleBarOverlayProvider(() => context.requireThemeManager().titleBarOverlay());
-  context.themeManager.refresh();
-  log.info(`Themes loaded (${context.themeManager.count()} available, active: ${context.themeManager.activeTheme().id ?? "none"})`);
+  context.themeManager.initStartup();
+  log.info(`Themes loaded (active: ${context.themeManager.activeTheme().id ?? "none"})`);
 
   registerThemeIpc(ipcMain, {
     descriptors: () => context.requireThemeManager().descriptors(),
