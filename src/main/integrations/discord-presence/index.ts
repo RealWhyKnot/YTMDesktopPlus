@@ -1,4 +1,4 @@
-import type Conf from "conf";
+import type { ConfigStore } from "../../store/cached-conf";
 
 import { playerStateStore, type PlayerState, type Thumbnail, type VideoDetails, VideoState } from "../../player-state-store";
 import type { Integration } from "../integration";
@@ -77,13 +77,13 @@ function stringLimit(str: string, limit: number, minimum: number) {
 }
 
 export class DiscordPresence implements Integration {
-  private storeValue: Conf<StoreSchema> | undefined;
-  private get store(): Conf<StoreSchema> {
+  private storeValue: ConfigStore<StoreSchema> | undefined;
+  private get store(): ConfigStore<StoreSchema> {
     const value = this.storeValue;
     if (value === undefined) throw new Error("Integration store has not been provided");
     return value;
   }
-  private set store(value: Conf<StoreSchema>) {
+  private set store(value: ConfigStore<StoreSchema>) {
     this.storeValue = value;
   }
   private memoryStoreValue: MemoryStore<MemoryStoreSchema> | undefined;
@@ -242,7 +242,7 @@ export class DiscordPresence implements Integration {
     }, 30 * 1000);
   }
 
-  public provide(store: Conf<StoreSchema>, memoryStore: MemoryStore<MemoryStoreSchema>): void {
+  public provide(store: ConfigStore<StoreSchema>, memoryStore: MemoryStore<MemoryStoreSchema>): void {
     this.store = store;
     this.memoryStore = memoryStore;
   }
