@@ -36,7 +36,8 @@ export class CachedConf<T extends Record<string, unknown>> extends Conf<T> {
       else this.writing ??= this.drain();
     };
     this.prototype[confMethods.get] = function (this: CachedConf<Record<string, unknown>>, key: string, defaultValue: unknown) {
-      return structuredClone(getProperty(this.current, key, defaultValue));
+      const value: unknown = getProperty(this.current, key, defaultValue);
+      return value !== null && typeof value === "object" ? structuredClone(value) : value;
     };
   }
 

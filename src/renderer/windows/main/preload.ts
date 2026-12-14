@@ -1,11 +1,15 @@
 import { memoryGuards } from "~shared/store/validate-memory";
-import { contextBridge, ipcRenderer } from "electron";
+import { contextBridge, ipcRenderer, webFrame } from "electron";
 import { createThemeBridge } from "../theme-bridge";
 import { type WindowsEventArguments } from "~shared/types";
 import { type MemoryStoreSchema } from "~shared/store/schema";
 import { MemoryStore } from "../../store-ipc/memory-store";
 
 const memoryStore = new MemoryStore<MemoryStoreSchema>(memoryGuards);
+
+ipcRenderer.on("app:trimMemory", () => {
+  webFrame.clearCache();
+});
 
 contextBridge.exposeInMainWorld("ytmd", {
   theme: createThemeBridge(),

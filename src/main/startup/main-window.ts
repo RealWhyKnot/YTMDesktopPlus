@@ -7,6 +7,7 @@ import { markWindowMessages, stallTasks } from "../stall-watch";
 
 import { createAppWindow, loadWindowEntry } from "../windows/window-factory";
 import { syncYtmViewBounds } from "../windows/ytm-view-bounds";
+import { syncYtmViewVisibility } from "../windows/visibility-trim";
 
 import { coalesce } from "../windows/coalesce";
 import { applyLaunchVisibility, startsHidden } from "../windows/launch-visibility";
@@ -60,8 +61,20 @@ export function openMainWindow(context: MainContext): void {
   });
   context.mainWindow.on("maximize", context.sendMainWindowStateIpc);
   context.mainWindow.on("unmaximize", context.sendMainWindowStateIpc);
-  context.mainWindow.on("minimize", context.sendMainWindowStateIpc);
-  context.mainWindow.on("restore", context.sendMainWindowStateIpc);
+  context.mainWindow.on("minimize", () => {
+    context.sendMainWindowStateIpc();
+    syncYtmViewVisibility(context.mainWindow, context.ytmView);
+  });
+  context.mainWindow.on("restore", () => {
+    context.sendMainWindowStateIpc();
+    syncYtmViewVisibility(context.mainWindow, context.ytmView);
+  });
+  context.mainWindow.on("hide", () => {
+    syncYtmViewVisibility(context.mainWindow, context.ytmView);
+  });
+  context.mainWindow.on("show", () => {
+    syncYtmViewVisibility(context.mainWindow, context.ytmView);
+  });
   context.mainWindow.on("close", (event) => {
     if (!context.isApplicationQuitting && (context.store.get("general").hideToTrayOnClose || context.isDarwin)) {
       event.preventDefault();

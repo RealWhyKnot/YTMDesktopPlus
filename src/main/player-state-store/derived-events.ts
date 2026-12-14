@@ -40,7 +40,7 @@ export function createPlayerEventDeriver(emit: <K extends PlayerEventName>(event
       if (prev.adPlaying !== state.adPlaying) {
         emit("adStateChanged", { adPlaying: state.adPlaying });
       }
-      if (queueSignature(prev.queue) !== queueSignature(state.queue)) {
+      if (prev.queue !== state.queue && queueSignature(prev.queue) !== queueSignature(state.queue)) {
         emit("queueChanged", { queue: state.queue });
       }
       const previousLike = prev.videoDetails?.likeStatus;

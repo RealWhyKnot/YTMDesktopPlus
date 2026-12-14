@@ -12,9 +12,12 @@ const RENDERER_LEVEL = {
 const rendererLevels = new Map<string, log.LogLevel>(Object.entries(RENDERER_LEVEL));
 type RendererConsoleDetails = { message: string; level: string; frame?: { url: string } };
 
+let isLogOutputActive = true;
+
 function spyRendererConsole() {
   app.on("web-contents-created", (_event, contents) => {
     contents.on("console-message", (details: RendererConsoleDetails) => {
+      if (!isLogOutputActive) return;
       if (isInitialDocumentBootstrapError(details.message, details.frame?.url)) return;
       log.processMessage({
         data: [details.message],
@@ -53,16 +56,19 @@ export function setupLogging(isStartSilenced: boolean) {
 
   if (isStartSilenced) {
     setLogOutputEnabled(false);
+  } else {
+    isLogOutputActive = true;
   }
 
   log.initialize({
-    preload: true,
+    preload: false,
     spyRendererConsole: false,
   });
   spyRendererConsole();
 }
 
 export function setLogOutputEnabled(isEnabled: boolean) {
+  isLogOutputActive = isEnabled;
   log.transports.file.level = isEnabled ? "silly" : false;
   log.transports.console.level = isEnabled ? "silly" : false;
 }

@@ -124,12 +124,12 @@ export async function initializeThemes(
   });
 
   const retiredAddonDataPath = path.join(app.getPath("userData"), "addon-data", "dj");
-  if (
-    await fs.rm(retiredAddonDataPath, { recursive: true }).then(
-      () => true,
-      () => false
-    )
-  ) {
-    log.info("Removed data left by the retired dj addon");
-  }
+  void fs
+    .rm(retiredAddonDataPath, { recursive: true })
+    .then(() => log.info("Removed data left by the retired dj addon"))
+    .catch((error: unknown) => {
+      if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
+        log.warn("Removing retired dj addon data failed", error);
+      }
+    });
 }
