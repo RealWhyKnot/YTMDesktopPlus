@@ -2,17 +2,15 @@ import type { Integration } from "../integration";
 import type { FastifyInstance } from "fastify";
 import type { CompanionYtmView } from "./api/v1";
 import { type MemoryStoreSchema, type StoreSchema } from "~shared/store/schema";
-import Conf from "conf";
-import { type TypeBoxTypeProvider } from "@fastify/type-provider-typebox";
-import { type RemoteSocket, type DefaultEventsMap } from "socket.io";
+import type Conf from "conf";
 import { MemoryStore } from "../../memory-store";
 import log from "electron-log";
-import { isDefinedAPIError } from "./api-shared/errors";
-import { getAuthTokens } from "./api-shared/auth";
-import { isAllowedHost, isAllowedOrigin } from "./host-check";
+
+type ServerRuntimeModule = typeof import("./server-runtime");
 
 export class CompanionServer implements Integration {
   private fastifyServerValue: FastifyInstance | null = null;
+  private runtimeModule: ServerRuntimeModule | null = null;
   private enableGeneration = 0;
   private transitionQueue: Promise<void> = Promise.resolve();
   private storeValue: Conf<StoreSchema> | undefined;
@@ -50,82 +48,21 @@ export class CompanionServer implements Integration {
   }
 
   private async createServer(isAllowLan: boolean, generation: number) {
-    const [{ default: Fastify }, { default: cors }, { default: FastifyIO }, { CompanionServerAPIv1 }, { socketServer }, { WebSocketServer }] =
-      await Promise.all([
-        import("fastify"),
-        import("@fastify/cors"),
-        import("fastify-socket.io/dist/index"),
-        import("./api/v1"),
-        import("./api-shared/socket-server"),
-        import("ws"),
-      ]);
+    const runtime = (this.runtimeModule ??= await import("./server-runtime"));
 
     if (this.enableGeneration !== generation) return null;
 
     const isCorsWildcard = this.store.get("integrations.companionServerCORSWildcardEnabled", false);
-    const server: FastifyInstance = Fastify().withTypeProvider<TypeBoxTypeProvider>();
+    const server = runtime.buildCompanionServer({
+      isAllowLan,
+      isCorsWildcard,
+      getYtmView: () => this.ytmView,
+      getStore: () => this.store,
+      getMemoryStore: () => this.memoryStore,
+      isCurrentServer: (candidate) => this.fastifyServerValue === candidate,
+    });
     this.fastifyServerValue = server;
-    server.addHook("onRequest", async (request, reply) => {
-      if (!isAllowedHost(request.headers.host, isAllowLan)) {
-        return reply.code(403).send({
-          error: "INVALID_HOST",
-        });
-      }
-    });
-    server.register(cors, {
-      origin: isCorsWildcard ? "*" : false,
-    });
-    server.register(FastifyIO, {
-      transports: ["websocket"],
-      allowUpgrades: false,
-
-      wsEngine: WebSocketServer,
-      allowRequest: (request, callback) => {
-        callback(null, isAllowedHost(request.headers.host, isAllowLan) && isAllowedOrigin(request.headers.origin, request.headers.host, isCorsWildcard));
-      },
-
-      cors: {
-        origin: isCorsWildcard ? "*" : false,
-      },
-    });
-    server.register(CompanionServerAPIv1, {
-      prefix: "/api/v1",
-      getYtmView: () => {
-        return this.ytmView;
-      },
-      getStore: () => {
-        return this.store;
-      },
-      getMemoryStore: () => {
-        return this.memoryStore;
-      },
-    });
-    server.setErrorHandler((error, _request, reply) => {
-      if (!isDefinedAPIError(error)) {
-        const statusCode = error instanceof Error && "statusCode" in error && typeof error.statusCode === "number" ? error.statusCode : undefined;
-        if (!statusCode || statusCode >= 500) {
-          log.error(error);
-          reply.send(new Error("An internal server error occurred"));
-          return;
-        }
-      }
-
-      reply.send(error);
-    });
-    server.get("/metadata", (_request, reply) => {
-      reply.send({
-        apiVersions: ["v1"],
-      });
-    });
-
-    void Promise.resolve(server.ready())
-      .then(() => {
-        if (this.fastifyServerValue !== server) return;
-        socketServer(server).on("connection", (socket) => socket.disconnect());
-      })
-      .catch((error: unknown) => log.warn("createServer failed", error));
-
-    return { server, socketServer };
+    return { server, runtime };
   }
 
   public provide(store: Conf<StoreSchema>, memoryStore: MemoryStore<MemoryStoreSchema>, ytmView: CompanionYtmView | null): void {
@@ -155,7 +92,7 @@ export class CompanionServer implements Integration {
         const isAllowLan = this.lanEnabled();
         const created = await this.createServer(isAllowLan, generation);
         if (!created) return;
-        const { server, socketServer } = created;
+        const { server, runtime } = created;
         await server.listen({
           host: isAllowLan ? "0.0.0.0" : "127.0.0.1",
           port: this.listenPort,
@@ -164,28 +101,12 @@ export class CompanionServer implements Integration {
           await server.close();
           return;
         }
-        const revokeSockets = async () => {
-          const currentServer = this.fastifyServerValue;
-          if (!currentServer?.server.listening) return;
-          const validTokenIds = getAuthTokens(this.store).map((authToken) => authToken.id);
-          const namespaces = socketServer(currentServer)._nsps.keys();
-          let sockets: RemoteSocket<DefaultEventsMap, { tokenId: string }>[] = [];
-
-          for (const namespace of namespaces) {
-            if (!this.isActiveServer(currentServer)) return;
-            const namespacedSockets = await socketServer(currentServer).of(namespace).fetchSockets();
-            sockets = sockets.concat(namespacedSockets);
-          }
-
-          if (!this.isActiveServer(currentServer)) return;
-          for (const socket of sockets) {
-            if (!validTokenIds.includes(socket.data.tokenId)) {
-              socket.disconnect(true);
-            }
-          }
-        };
         this.storeListener = this.store.onDidChange("integrations.companionServerAuthTokens", () => {
-          void revokeSockets().catch((error: unknown) => log.error("Companion token revocation failed", error));
+          const currentServer = this.fastifyServerValue;
+          if (!currentServer) return;
+          void runtime
+            .revokeCompanionSockets(currentServer, this.store, (candidate) => this.isActiveServer(candidate))
+            .catch((error: unknown) => log.error("Companion token revocation failed", error));
         });
       }
     });
