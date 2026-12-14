@@ -1,6 +1,5 @@
 import type { AppWindow } from "../app-window";
 declare const window: AppWindow;
-import "material-symbols/outlined.css";
 import "~assets/app.css";
 
 import { createApp, type Component } from "vue";

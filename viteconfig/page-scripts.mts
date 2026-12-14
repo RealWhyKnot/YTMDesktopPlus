@@ -11,7 +11,7 @@ export async function compilePageScript(source: string, file: string): Promise<s
         write: false,
         emptyOutDir: false,
         target: "esnext",
-        minify: false,
+        minify: "esbuild",
         lib: { entry: resolve(file), name: "pageScript", formats: ["iife"] },
       },
     });
@@ -23,7 +23,7 @@ export async function compilePageScript(source: string, file: string): Promise<s
     }
     throw new Error(`No compiled page script for ${file}`);
   }
-  const result = await transformWithEsbuild(source, file, { loader: "ts", target: "esnext" });
+  const result = await transformWithEsbuild(source, file, { loader: "ts", target: "esnext", minify: true });
   return result.code.trim();
 }
 

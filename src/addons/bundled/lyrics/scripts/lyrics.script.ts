@@ -13,10 +13,12 @@ export function runScript(payload: unknown) {
     frame: number;
     timer: ReturnType<typeof setInterval> | 0;
     holdUntil: number;
+    bar: Element | null;
     tab: Element | null;
     video: HTMLVideoElement | null;
     layout: string;
     snapNext: boolean;
+    onVisibilityChange?: () => void;
     apply?: (next: unknown) => unknown;
   };
   const pageWindow: Omit<Window, "matchMedia" | "getSelection"> & {
@@ -76,6 +78,7 @@ export function runScript(payload: unknown) {
     frame: 0,
     timer: 0,
     holdUntil: 0,
+    bar: null,
     tab: null,
     video: null,
     layout: "",
@@ -83,7 +86,8 @@ export function runScript(payload: unknown) {
   };
 
   const playerApi = () => {
-    const bar = document.querySelector("ytmusic-app-layout>ytmusic-player-bar");
+    if (!state.bar?.isConnected) state.bar = document.querySelector("ytmusic-app-layout>ytmusic-player-bar");
+    const bar = state.bar;
     const api = bar && "playerApi" in bar ? bar.playerApi : undefined;
     return isPlayerApi(api) ? api : undefined;
   };
@@ -121,15 +125,12 @@ export function runScript(payload: unknown) {
     if (event.target === event.currentTarget) hold();
   };
 
+  const isDocumentHidden = () => document.hidden;
+
+  const isTabShown = (tab: Element | null) => tab !== null && !isDocumentHidden() && !tab.hasAttribute("hidden") && tab.getClientRects().length > 0;
+
   const kick = () => {
-    if (
-      !state.frame &&
-      state.tab &&
-      state.root?.isConnected &&
-      state.data?.timed &&
-      !state.tab.hasAttribute("hidden") &&
-      state.tab.getClientRects().length > 0
-    ) {
+    if (!state.frame && state.root?.isConnected && state.data?.timed && isTabShown(state.tab)) {
       state.frame = requestAnimationFrame(tick);
     }
   };
@@ -266,11 +267,11 @@ export function runScript(payload: unknown) {
   const tick = () => {
     state.frame = 0;
     const tab = state.tab;
-    if (!tab || !state.root || !state.root.isConnected || !state.data || !state.data.timed || tab.hasAttribute("hidden") || tab.getClientRects().length === 0) {
+    if (!tab || !state.root || !state.root.isConnected || !state.data || !state.data.timed || isDocumentHidden() || tab.hasAttribute("hidden")) {
       return;
     }
 
-    const video = document.querySelector("video");
+    const video = state.video?.isConnected ? state.video : document.querySelector("video");
     bindVideo(video);
     const time = video && !adPlaying() ? video.currentTime * 1000 + leadMs : -1;
     const spot = time < 0 ? { passed: -1, active: -1 } : locate(time);
@@ -320,7 +321,8 @@ export function runScript(payload: unknown) {
   };
 
   const sync = () => {
-    const tab = document.querySelector(TAB);
+    if (isDocumentHidden()) return;
+    const tab = state.tab?.isConnected ? state.tab : document.querySelector(TAB);
     if (tab !== state.tab) {
       detachTab();
       state.tab = tab;
@@ -348,28 +350,38 @@ export function runScript(payload: unknown) {
       state.snapNext = true;
     }
     tab.classList.add("ytmd-lyrics-on");
-    const isVisible = !tab.hasAttribute("hidden") && tab.getClientRects().length > 0;
+    if (tab.hasAttribute("hidden")) {
+      state.snapNext = true;
+      return;
+    }
+    const isVisible = tab.getClientRects().length > 0;
     if (!isVisible) {
       state.snapNext = true;
       return;
     }
-    const layout = `${tab.clientHeight}x${state.root.clientWidth}x${getComputedStyle(state.root).fontSize}`;
+    const height = tab.clientHeight;
+    const layout = `${height}x${state.root.clientWidth}x${getComputedStyle(state.root).fontSize}`;
     if (layout !== state.layout) {
       state.layout = layout;
       state.snapNext = true;
-      state.root.style.setProperty("--ytmd-lyrics-tail", `${Math.round(tab.clientHeight * (1 - ANCHOR))}px`);
+      state.root.style.setProperty("--ytmd-lyrics-tail", `${Math.round(height * (1 - ANCHOR))}px`);
     }
-    const video = document.querySelector("video");
+    const video = state.video?.isConnected ? state.video : document.querySelector("video");
     bindVideo(video);
     if (data.timed && !state.frame && ((video !== null && !video.paused) || state.snapNext || state.holdUntil > 0)) {
       state.frame = requestAnimationFrame(tick);
     }
   };
 
+  state.onVisibilityChange = () => {
+    if (!isDocumentHidden()) sync();
+  };
+
   state.apply = (next: unknown) => {
     if (isRecord(next) && next.disable) {
       clearInterval(state.timer);
       if (state.frame) cancelAnimationFrame(state.frame);
+      if (state.onVisibilityChange) document.removeEventListener("visibilitychange", state.onVisibilityChange);
       detachVideo();
       detachTab();
       if (state.root) state.root.remove();
@@ -378,6 +390,7 @@ export function runScript(payload: unknown) {
     }
     if (isData(next)) {
       state.data = next;
+      state.layout = "";
       render();
       sync();
     }
@@ -385,6 +398,7 @@ export function runScript(payload: unknown) {
   };
 
   state.root = build();
+  document.addEventListener("visibilitychange", state.onVisibilityChange);
   state.timer = setInterval(sync, 400);
   pageWindow.__ytmdLyrics = state;
   return state.apply(payload);

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { AppWindow } from "../app-window";
 declare const window: AppWindow;
-import { onBeforeMount, ref } from "vue";
+import { onBeforeMount, onUnmounted, ref } from "vue";
 import type { AddonTitlebarBadge } from "~shared/addons/sdk";
+import TitleBarIcon from "./TitleBarIcon.vue";
 
 const props = withDefaults(
   defineProps<{
@@ -56,16 +57,22 @@ if (props.isMainWindow) {
   const memoryStore = window.ytmd.memoryStore;
 
   onBeforeMount(async () => {
-    ytmViewUnresponsive.value = (await memoryStore.get("ytmViewUnresponsive")) ?? false;
-    appUpdateDownloaded.value = (await memoryStore.get("appUpdateDownloaded")) ?? false;
-    badges.value = (await memoryStore.get("addonTitlebarBadges")) ?? [];
+    const [isUnresponsive, isDownloaded, currentBadges] = await Promise.all([
+      memoryStore.get("ytmViewUnresponsive"),
+      memoryStore.get("appUpdateDownloaded"),
+      memoryStore.get("addonTitlebarBadges"),
+    ]);
+    ytmViewUnresponsive.value = isUnresponsive ?? false;
+    appUpdateDownloaded.value = isDownloaded ?? false;
+    badges.value = currentBadges ?? [];
   });
 
-  memoryStore.onStateChanged((newState) => {
+  const unsubscribeMemory = memoryStore.onStateChanged((newState) => {
     ytmViewUnresponsive.value = newState.ytmViewUnresponsive;
     appUpdateDownloaded.value = newState.appUpdateDownloaded;
     badges.value = newState.addonTitlebarBadges ?? [];
   });
+  onUnmounted(unsubscribeMemory);
 }
 </script>
 
@@ -73,7 +80,7 @@ if (props.isMainWindow) {
   <div v-if="!windowFullscreen" class="titlebar">
     <div class="left">
       <div class="title">
-        <span v-if="icon" class="icon material-symbols-outlined">{{ icon }}</span>
+        <TitleBarIcon v-if="icon" class="icon" :name="icon" :stroke-width="1.4" />
         <img v-if="iconFile" class="icon" :src="iconFile" />
         <p v-if="title && !centerTitleText" class="title-text">{{ title }}{{ ytmViewUnresponsive ? " (Unresponsive)" : "" }}</p>
       </div>
@@ -90,7 +97,7 @@ if (props.isMainWindow) {
           title="Update ready! Click to restart"
           @click="restartApplicationForUpdate"
         >
-          <span class="material-symbols-outlined">upgrade</span>
+          <TitleBarIcon name="upgrade" />
         </button>
       </div>
       <div class="app-buttons">
@@ -104,28 +111,28 @@ if (props.isMainWindow) {
           :title="badge.tooltip || badge.text"
           @click="badgeClicked(badge.addonId)"
         >
-          <span class="material-symbols-outlined">{{ badge.icon }}</span>
+          <TitleBarIcon :name="badge.icon" />
           <span v-if="badge.text" class="badge-text">{{ badge.text }}</span>
         </button>
         <button v-if="hasHomeButton" class="app-button" tabindex="2" @click="navigateToDefault">
-          <span class="material-symbols-outlined">home</span>
+          <TitleBarIcon name="home" />
         </button>
         <button v-if="hasSettingsButton" class="app-button" tabindex="3" @click="openSettingsWindow">
-          <span class="material-symbols-outlined">settings</span>
+          <TitleBarIcon name="settings" />
         </button>
       </div>
       <div v-if="!wcoVisible" class="windows-action-buttons">
         <button v-if="hasMinimizeButton" class="action-button window-minimize" tabindex="4" @click="minimizeWindow">
-          <span class="material-symbols-outlined">remove</span>
+          <TitleBarIcon name="remove" :stroke-width="1.2" />
         </button>
         <button v-if="hasMaximizeButton && !windowMaximized" class="action-button window-maximize" tabindex="5" @click="maximizeWindow">
-          <span class="material-symbols-outlined">square</span>
+          <TitleBarIcon name="square" :stroke-width="1.2" />
         </button>
         <button v-if="hasMinimizeButton && windowMaximized" class="action-button window-restore" tabindex="6" @click="restoreWindow">
-          <span class="material-symbols-outlined">filter_none</span>
+          <TitleBarIcon name="filter_none" :stroke-width="1.2" />
         </button>
         <button class="action-button window-close" tabindex="7" @click="closeWindow">
-          <span class="material-symbols-outlined">close</span>
+          <TitleBarIcon name="close" :stroke-width="1.2" />
         </button>
       </div>
     </div>
@@ -192,6 +199,7 @@ if (props.isMainWindow) {
   justify-content: center;
 }
 
+.title .icon.titlebar-icon,
 .title .icon.material-symbols-outlined {
   font-size: calc(18rem / var(--font-size-reference));
 }
@@ -230,6 +238,7 @@ if (props.isMainWindow) {
   background-color: var(--bg-control);
 }
 
+.app-button > .titlebar-icon,
 .app-button > .material-symbols-outlined {
   font-size: calc(20rem / var(--font-size-reference));
   color: var(--titlebar-symbol);
@@ -274,6 +283,7 @@ if (props.isMainWindow) {
   background-color: var(--bg-control);
 }
 
+.action-button > .titlebar-icon,
 .action-button > .material-symbols-outlined {
   font-size: calc(24rem / var(--font-size-reference));
 }
@@ -283,6 +293,7 @@ if (props.isMainWindow) {
   margin-left: 8px;
 }
 
+.window-restore > .titlebar-icon,
 .window-restore > .material-symbols-outlined {
   transform: rotate(180deg);
 }
@@ -305,6 +316,7 @@ if (props.isMainWindow) {
   gap: 3px;
 }
 
+.badge-button > .titlebar-icon,
 .badge-button > .material-symbols-outlined {
   flex-shrink: 0;
 }
@@ -320,6 +332,7 @@ if (props.isMainWindow) {
   color: var(--titlebar-symbol);
 }
 
+.badge-button[data-active="true"] > .titlebar-icon,
 .badge-button[data-active="true"] > .material-symbols-outlined,
 .badge-button[data-active="true"] > .badge-text {
   color: var(--success);

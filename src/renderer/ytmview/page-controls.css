@@ -5,6 +5,9 @@
 
 .ytmd-history-back,
 .ytmd-history-forward {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
   margin: 0 18px 0 2px;
   font-size: 2.4rem;

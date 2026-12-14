@@ -30,8 +30,10 @@ type State = {
   watches: Watch[];
   rafId: number | null;
   isQueued: boolean;
+  isPendingWhileHidden: boolean;
   isDisposed: boolean;
   schedule: () => void;
+  onVisibilityChange: () => void;
 };
 
 type PlannedPlacement = {
@@ -399,6 +401,7 @@ function stopState(state: State) {
   state.watches = [];
   window.removeEventListener("yt-navigate-finish", state.schedule);
   window.removeEventListener("popstate", state.schedule);
+  document.removeEventListener("visibilitychange", state.onVisibilityChange);
   if (state.rafId !== null && typeof window.cancelAnimationFrame === "function") {
     window.cancelAnimationFrame(state.rafId);
   }
@@ -456,19 +459,30 @@ export function runScript(payload: unknown) {
     watches: [],
     rafId: null,
     isQueued: false,
+    isPendingWhileHidden: false,
     isDisposed: false,
     schedule: () => undefined,
+    onVisibilityChange: () => undefined,
   };
 
   const flush = () => {
     state.rafId = null;
     state.isQueued = false;
     if (state.isDisposed || Reflect.get(window, GLOBAL) !== state) return;
+    if (document.hidden) {
+      state.isPendingWhileHidden = true;
+      return;
+    }
+    state.isPendingWhileHidden = false;
     render(state);
   };
 
   state.schedule = () => {
     if (state.isDisposed || state.rafId !== null || state.isQueued) return;
+    if (document.hidden) {
+      state.isPendingWhileHidden = true;
+      return;
+    }
     if (typeof window.requestAnimationFrame === "function") {
       state.rafId = window.requestAnimationFrame(flush);
     } else {
@@ -477,8 +491,16 @@ export function runScript(payload: unknown) {
     }
   };
 
+  state.onVisibilityChange = () => {
+    if (!document.hidden && state.isPendingWhileHidden) {
+      state.isPendingWhileHidden = false;
+      state.schedule();
+    }
+  };
+
   window.addEventListener("yt-navigate-finish", state.schedule);
   window.addEventListener("popstate", state.schedule);
+  document.addEventListener("visibilitychange", state.onVisibilityChange);
   Reflect.set(window, GLOBAL, state);
   render(state);
   return true;
