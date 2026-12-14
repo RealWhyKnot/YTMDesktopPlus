@@ -1,4 +1,5 @@
 import type { BundledAddonDefinition } from "../../../main/addons/managed-addon";
+import { mobileBridgeManifest } from "./manifest";
 import { VideoState } from "~shared/addons/sdk";
 import { MirrorEngine, type Mirror } from "./mirror-engine";
 import { extractDurationSeconds, extractHistoryHead } from "./history-parse";
@@ -7,14 +8,7 @@ import bannerScript from "./scripts/banner.script?raw";
 import bannerCss from "./banner.css?raw";
 
 const mobileBridgeAddon = {
-  manifest: {
-    id: "mobile-bridge",
-    name: "Phone playback",
-    version: "1.0.0",
-    author: "WhyKnot",
-    description: "While nothing plays here, shows what your phone is playing by the player bar and on your Discord presence.",
-    defaultEnabled: false,
-  },
+  manifest: mobileBridgeManifest,
 
   activate(ctx) {
     ctx.settings.registerDefaults({ discordMirrorEnabled: true });

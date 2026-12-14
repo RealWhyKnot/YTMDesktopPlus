@@ -1,4 +1,5 @@
 import type { BundledAddonDefinition } from "../../../main/addons/managed-addon";
+import { blendManifest } from "./manifest";
 import { isRecord } from "~shared/unknown";
 import { RepeatMode } from "../../../shared/addons/sdk";
 
@@ -6,14 +7,7 @@ import blendScript from "./scripts/blend.script?raw";
 import blendDisableScript from "./scripts/blend-disable.script?raw";
 
 const blendAddon = {
-  manifest: {
-    id: "blend",
-    name: "Blend",
-    version: "1.0.0",
-    author: "WhyKnot",
-    description: "Overlaps the end of one song with the start of the next, whether it ran out or you skipped it.",
-    defaultEnabled: false,
-  },
+  manifest: blendManifest,
 
   activate(ctx) {
     ctx.settings.registerDefaults({ seconds: 5, blendSkips: false });

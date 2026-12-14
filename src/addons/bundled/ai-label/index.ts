@@ -2,6 +2,7 @@ import path from "node:path";
 import type { BundledAddonDefinition } from "../../../main/addons/managed-addon";
 import { RepeatMode, type AddonSettingsSection, type PlayerQueue, type Unsubscribe, type VideoDetails } from "../../../shared/addons/sdk";
 import { YtmViewUnavailableError } from "~shared/addons/errors";
+import { aiLabelManifest } from "./manifest";
 import { createLabelCache } from "./cache";
 import { createChecker } from "./checker";
 import { createCommunityList, type CommunityChangeEvent } from "./community";
@@ -77,14 +78,7 @@ function clip(text: string): string {
 }
 
 const aiLabelAddon = {
-  manifest: {
-    id: "ai-label",
-    name: "AI song labels",
-    version: "1.0.0",
-    author: "WhyKnot",
-    description: "Shows when YouTube Music labels a song as AI-generated, and can skip those songs for you.",
-    defaultEnabled: false,
-  },
+  manifest: aiLabelManifest,
 
   activate(ctx) {
     ctx.settings.registerDefaults({

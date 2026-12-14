@@ -1,9 +1,10 @@
 import { socketText } from "~shared/socket-text";
-import WebSocket from "ws";
+import type WebSocket from "ws";
 
 import { RELAY_URL, encodeClientFrame, parseServerFrame, type RoomClientFrame, type RoomServerFrame } from "~shared/room-protocol";
 
 export const LIVENESS_TIMEOUT_MS = 45_000;
+const WEBSOCKET_OPEN = 1;
 
 export type RelayHandlers = {
   onOpen(): void;
@@ -21,7 +22,21 @@ export type LiveSocket = Pick<WebSocket, "close" | "terminate" | "send" | "ready
 
 export type SocketFactory = (url: string) => LiveSocket;
 
-export const openSocket: SocketFactory = (url) => new WebSocket(url);
+type WsModule = typeof import("ws");
+let wsModulePromise: Promise<WsModule> | null = null;
+
+function loadWsModule(): Promise<WsModule> {
+  wsModulePromise ??= import("ws").catch((error: unknown) => {
+    wsModulePromise = null;
+    throw error;
+  });
+  return wsModulePromise;
+}
+
+export async function openSocketAsync(url: string): Promise<LiveSocket> {
+  const { default: WebSocketImpl } = await loadWsModule();
+  return new WebSocketImpl(url);
+}
 
 export function describeClose(code: number, reason: Buffer, failure: string): string {
   const text = reason.toString("utf8");
@@ -53,24 +68,22 @@ export function watchLiveness(socket: LiveSocket, onSilent: () => void, timeoutM
 export class RelayClient {
   private socket: LiveSocket | null = null;
   private stopWatch: (() => void) | null = null;
+  private connectGeneration = 0;
 
   private readonly handlers: RelayHandlers;
   private readonly url: string;
-  private readonly createSocket: SocketFactory;
-  constructor(handlers: RelayHandlers, url: string = RELAY_URL, createSocket: SocketFactory = openSocket) {
+  private readonly createSocket: SocketFactory | undefined;
+  constructor(handlers: RelayHandlers, url: string = RELAY_URL, createSocket?: SocketFactory) {
     this.handlers = handlers;
     this.url = url;
     this.createSocket = createSocket;
   }
 
   get isOpen(): boolean {
-    return this.socket?.readyState === WebSocket.OPEN;
+    return this.socket?.readyState === WEBSOCKET_OPEN;
   }
 
-  connect() {
-    this.close();
-
-    const socket = this.createSocket(this.url);
+  private attachSocket(socket: LiveSocket): void {
     this.socket = socket;
 
     socket.on("open", () => this.handlers.onOpen());
@@ -92,13 +105,40 @@ export class RelayClient {
     });
   }
 
+  connect() {
+    this.close();
+    const generation = ++this.connectGeneration;
+
+    if (this.createSocket) {
+      this.attachSocket(this.createSocket(this.url));
+      return;
+    }
+
+    void openSocketAsync(this.url)
+      .then((socket) => {
+        if (this.connectGeneration !== generation) {
+          socket.removeAllListeners();
+          socket.on("error", () => undefined);
+          socket.close();
+          return;
+        }
+        this.attachSocket(socket);
+      })
+      .catch((error: unknown) => {
+        if (this.connectGeneration !== generation) return;
+        const message = error instanceof Error ? error.message : String(error);
+        this.handlers.onClose(`1006 (${message})`);
+      });
+  }
+
   send(frame: RoomClientFrame) {
-    if (this.socket?.readyState === WebSocket.OPEN) {
+    if (this.socket?.readyState === WEBSOCKET_OPEN) {
       this.socket.send(encodeClientFrame(frame));
     }
   }
 
   close() {
+    this.connectGeneration++;
     this.stopWatch?.();
     this.stopWatch = null;
     const socket = this.socket;

@@ -1,6 +1,7 @@
 import { isRoomId, isRoomLive, otherListenerCount, relayUrlFor, type RoomSnapshot } from "~shared/room-protocol";
 import { isRecord } from "~shared/unknown";
 import type { BundledAddonDefinition } from "../../../main/addons/managed-addon";
+import { roomsManifest } from "./manifest";
 import type { AddonWindowHandle } from "~shared/addons/sdk";
 import { AudioStreamCapture } from "./audio-capture";
 import { AutoRoom } from "../../../main/integrations/listen-along/auto-room";
@@ -13,14 +14,7 @@ import { onSystemResume } from "../../../main/integrations/listen-along/system-r
 import { cancelCue } from "../../../main/playback";
 
 const roomsAddon = {
-  manifest: {
-    id: "rooms",
-    name: "Listen Along rooms",
-    version: "1.0.0",
-    author: "WhyKnot",
-    description: "Host or join Listen Along rooms so friends can hear your playback live, in the app or in a browser.",
-    defaultEnabled: true,
-  },
+  manifest: roomsManifest,
 
   activate(ctx) {
     ctx.settings.registerDefaults({ displayName: null, audioStreamEnabled: true, autoRoomEnabled: true });
