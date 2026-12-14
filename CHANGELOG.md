@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- perf: inline settings and room icons
+- perf: speed up startup and runtime loops
+- perf: lazy-load themes and zip codecs
+- perf: narrow ad-blocker filter rules
+- perf: replace fastify companion server
+- perf: replace conf with zero-ajv store
+- perf: lighten renderer icons and scripts
+- perf: trim hidden view and boot overhead
+- perf: offload adblock and list builders
+- perf: lazy-load relay and bundled addons
+- perf: route main fetches through net.fetch
+- perf: lazy-load companion server runtime
+
 ## [v2026.1213.1-beta](https://github.com/RealWhyKnot/YTMDesktopPlus/releases/tag/v2026.1213.1-beta) - 2026-12-13
 
 - fix: strip build stamps from release changelogs
