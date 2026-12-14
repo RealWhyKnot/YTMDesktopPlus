@@ -204,6 +204,16 @@ const config: ForgeConfig = {
           config: "viteconfig/main.config.ts",
           target: "main",
         },
+        {
+          entry: "src/main/services/ad-blocker-builder.ts",
+          config: "viteconfig/main.config.ts",
+          target: "main",
+        },
+        {
+          entry: "src/main/services/community-list-builder.ts",
+          config: "viteconfig/main.config.ts",
+          target: "main",
+        },
 
         {
           entry: "src/renderer/windows/main/preload.ts",
