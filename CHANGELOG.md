@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- fix: resolve shellcheck warnings
+- perf: pause upload with zero listeners
 - chore(deps): resolve build tooling alerts
 - chore(deps): upgrade vitest to 4.1.12
 - chore(deps): upgrade vite to 6.4.6
