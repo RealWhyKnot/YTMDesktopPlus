@@ -351,7 +351,7 @@ jobs:
             tail -n 40 "$logfile" || true
           else
             sleep 60
-            flatpak ps --columns=application | grep -qx dev.whyknot.YTMDesktopPlus && ok=1
+            grep -qx dev.whyknot.YTMDesktopPlus < <(flatpak ps --columns=application) && ok=1
           fi
           flatpak kill dev.whyknot.YTMDesktopPlus || true
           [ -n "$ok" ]

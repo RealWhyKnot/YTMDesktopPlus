@@ -22,4 +22,4 @@ node "${yarn}" install --immutable
 node "${yarn}" make --arch x64 --targets flatpak
 
 mkdir -p "${SOURCE}/out/make/flatpak"
-cp -r "${BUILD_DIR}"/out/make/flatpak/. "${SOURCE}/out/make/flatpak/"
+cp -R "${BUILD_DIR}"/out/make/flatpak/. "${SOURCE}/out/make/flatpak/"
