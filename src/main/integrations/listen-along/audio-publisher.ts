@@ -229,7 +229,7 @@ export class AudioPublisher {
     if (this.phase !== "ready" || !this.transport?.isOpen) return;
 
     const isPaused = this.pausedSince !== null && this.deps.now() - this.pausedSince > PAUSE_GATE_MS;
-    if (isPaused || this.transport.bufferedAmount > MAX_BUFFERED_BYTES) {
+    if (this.webListeners <= 0 || isPaused || this.transport.bufferedAmount > MAX_BUFFERED_BYTES) {
       this.isPendingDiscontinuity = true;
       return;
     }
