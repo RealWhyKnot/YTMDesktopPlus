@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [v2026.1216.0-beta](https://github.com/RealWhyKnot/YTMDesktopPlus/releases/tag/v2026.1216.0-beta) - 2026-12-18
+
 - fix: resolve shellcheck warnings
 - perf: pause upload with zero listeners
 - chore(deps): resolve build tooling alerts
