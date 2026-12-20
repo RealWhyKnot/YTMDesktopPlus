@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feat: draw themes behind the music
 - feat: redraw all 16 bundled themes
 
 ## [v2026.1216.0-beta](https://github.com/RealWhyKnot/YTMDesktopPlus/releases/tag/v2026.1216.0-beta) - 2026-12-18
