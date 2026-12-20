@@ -25,7 +25,7 @@ export function createThemeStyleSheet() {
   let playhead: AbortController | undefined;
   function apply(cssText: string) {
     applyThemeStyle(cssText);
-    if (/--ytmd-sleeve\s*:/.test(cssText)) {
+    if (/--ytmd-light\s*:/.test(cssText)) {
       if (playhead) return;
       playhead = new AbortController();
       followThemePlayhead(playhead.signal);

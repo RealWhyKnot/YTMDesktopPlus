@@ -32,10 +32,75 @@
   --ytmd-key: 4px;
   --ytmd-glint: #29ad76;
   --ytmd-scene:
-    repeating-linear-gradient(transparent 0 3px, color-mix(in srgb, var(--accent) 4%, transparent) 3px 4px), linear-gradient(transparent, var(--bg) 580px),
-    linear-gradient(90deg, color-mix(in srgb, var(--accent) 5%, transparent) 1px, transparent 1px) 0 0 / 48px 48px,
-    linear-gradient(color-mix(in srgb, var(--accent) 5%, transparent) 1px, transparent 1px) 0 0 / 48px 48px,
-    radial-gradient(ellipse 86% 380px at 50% 0%, var(--bg-control), var(--bg));
+    repeating-linear-gradient(90deg, #84e99716 0 1px, transparent 1px 12px) 0 68% / 100% 7px no-repeat,
+    linear-gradient(transparent 67.9%, #6edb9f14 68%, transparent 68.2%), repeating-linear-gradient(#010b071f 0 1px, transparent 1px 4px),
+    linear-gradient(90deg, #73df9220 1px, transparent 1px) center / 72px 72px, linear-gradient(#73df9219 1px, transparent 1px) center / 72px 72px,
+    radial-gradient(ellipse 75% 68% at 40% 52%, #103220, var(--bg));
+  --ytmd-light:
+    linear-gradient(90deg, transparent 31%, #46cb6112 44%, #92ff772b 47.8%, #b4fa9730 48%, transparent 48.2%),
+    radial-gradient(ellipse 19% 17% at 48% 67%, #82e35219, transparent);
+  --ytmd-pan: 80%;
+  --ytmd-foreground: linear-gradient(90deg, #1e5635, #385e2f 21%, #1e593c 48%, #2e5e39 82%, #1f503e);
+  --ytmd-contour: polygon(
+    0 67.8%,
+    8% 67.8%,
+    10% 65%,
+    12% 71%,
+    14% 59%,
+    16% 74%,
+    19% 40%,
+    22% 86%,
+    25% 52%,
+    28% 72%,
+    30% 64%,
+    32% 67.8%,
+    51% 67.8%,
+    53% 65%,
+    56% 71%,
+    59% 58%,
+    61% 74%,
+    63% 66%,
+    65% 67.8%,
+    75% 67.8%,
+    77% 61%,
+    79% 76%,
+    82% 48%,
+    85% 80%,
+    87% 56%,
+    90% 71%,
+    93% 65%,
+    95% 67.8%,
+    100% 67.8%,
+    100% 68.2%,
+    95% 68.2%,
+    93% 65.5%,
+    90% 71.6%,
+    87% 57.5%,
+    85% 82%,
+    82% 50%,
+    79% 77.6%,
+    77% 62%,
+    75% 68.2%,
+    65% 68.2%,
+    63% 66.6%,
+    61% 75%,
+    59% 59%,
+    56% 71.6%,
+    53% 65.5%,
+    51% 68.2%,
+    32% 68.2%,
+    30% 64.6%,
+    28% 73%,
+    25% 53.5%,
+    22% 88%,
+    19% 42.5%,
+    16% 75.5%,
+    14% 60%,
+    12% 72%,
+    10% 65.5%,
+    8% 68.2%,
+    0 68.2%
+  );
   --ytmd-sleeve:
     linear-gradient(90deg, color-mix(in srgb, var(--ytmd-glint) 21%, transparent) 1px, transparent 1px) 0 0 / 10% 10%,
     linear-gradient(color-mix(in srgb, var(--ytmd-glint) 21%, transparent) 1px, transparent 1px) 0 0 / 10% 10%,
@@ -79,7 +144,6 @@
     repeating-linear-gradient(90deg, var(--ytmd-glint) 0 1%, transparent 1% 5%) center 86% / 80% 2% no-repeat,
     linear-gradient(transparent 77%, var(--bg) 78%, transparent 78.5%), radial-gradient(ellipse, transparent 48%, var(--bg) 86%);
   --ytmd-lift: translateY(-4%) scaleY(1.1);
-  --ytmd-zoom: 0.14;
   --ytmd-selection:
     repeating-linear-gradient(transparent 0 3px, color-mix(in srgb, var(--accent) 5%, transparent) 3px 4px),
     linear-gradient(90deg, var(--bg-control), var(--bg-raised));

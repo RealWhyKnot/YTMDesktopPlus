@@ -33,17 +33,31 @@
   --ytmd-key: 6px;
   --ytmd-glint: #d24e27;
   --ytmd-scene:
-    linear-gradient(transparent, var(--bg) 580px),
-    repeating-linear-gradient(93deg, transparent 0 3px, color-mix(in srgb, var(--accent) 4%, transparent) 4px, transparent 6px),
-    linear-gradient(
-      117deg,
-      transparent 62%,
-      color-mix(in srgb, var(--accent) 10%, transparent) 62% 65%,
-      transparent 65% 66%,
-      color-mix(in srgb, var(--ytmd-highlight) 12%, transparent) 66% 69%,
-      transparent 69%
+    radial-gradient(circle at 70% 10%, #ffcb7822 0.5px, transparent 1px) 0 0 / 5px 5px, radial-gradient(ellipse 94% 80% at 39% -13%, #493323, transparent),
+    linear-gradient(155deg, #201812 28%, var(--bg) 68%, #321c14);
+  --ytmd-light: radial-gradient(ellipse 24% 72% at 36% 84%, #f8763b24, transparent), radial-gradient(ellipse 18% 34% at 40% 3%, #ffda7e22, transparent);
+  --ytmd-pan: 42%;
+  --ytmd-foreground:
+    radial-gradient(
+      ellipse 88% 130% at -10% -25%,
+      transparent 67%,
+      #f9ba5229 67.2% 70%,
+      transparent 70.2% 71%,
+      #ef782930 71.2% 76%,
+      transparent 76.2% 77%,
+      #d04c1b45 77.2% 85%,
+      transparent 85.2%
     ),
-    linear-gradient(120deg, var(--bg-control), var(--bg) 75%);
+    radial-gradient(
+      ellipse 74% 120% at 109% 126%,
+      transparent 50%,
+      #ffb35e26 50.2% 51%,
+      transparent 51.2% 52%,
+      #e567313d 52.2% 55%,
+      transparent 55.2% 56%,
+      #eb66352b 56.2% 62%,
+      transparent 62.2%
+    );
   --ytmd-sleeve:
     linear-gradient(
       118deg,
@@ -70,7 +84,6 @@
   --ytmd-cut: inset(18% 0 round 5%);
   --ytmd-foil: linear-gradient(115deg, transparent 24%, color-mix(in srgb, var(--text) 9%, transparent) 24.3% 30%, transparent 30.3%);
   --ytmd-lift: translateY(-3%) rotate(-2deg);
-  --ytmd-rise: -4%;
   --ytmd-selection:
     linear-gradient(
       115deg,

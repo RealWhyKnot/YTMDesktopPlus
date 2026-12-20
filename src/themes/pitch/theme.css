@@ -26,7 +26,15 @@
   --ytmd-key: 50%;
   --ytmd-key-ink: var(--accent);
   --ytmd-glint: #277bb1;
-  --ytmd-scene: var(--bg);
+  --ytmd-scene:
+    radial-gradient(circle at 19% 31%, #b1dcf04d 0.5px, transparent 1px), radial-gradient(circle at 7% 16%, #87ccff52 0.5px, transparent 1.5px),
+    radial-gradient(circle at 42% 61%, #92b6cb42 0.5px, transparent 1.5px),
+    radial-gradient(ellipse 84% 42% at 77% 121%, #19384a 58%, #03111c 83%, transparent 100%), var(--bg);
+  --ytmd-light: radial-gradient(ellipse 19% 7% at 66% 85%, #50bcff23, transparent), radial-gradient(ellipse 35% 0.4% at 66% 85%, #98e7ff20, transparent);
+  --ytmd-pan: -38%;
+  --ytmd-foreground:
+    radial-gradient(ellipse 78% 48% at 71% 132%, var(--bg) 99%, #153349 99.4%, #bdecff36 99.6%, #34759b42 99.85%, transparent 101%),
+    radial-gradient(ellipse 80% 49% at 71% 132%, transparent 93%, #1d648429 98%, transparent 110%);
   --ytmd-sleeve:
     radial-gradient(circle at 78% 21%, var(--ytmd-highlight) 0.45%, transparent 0.85%),
     radial-gradient(circle at 19% 75%, var(--accent) 0.4%, transparent 0.85%), radial-gradient(circle at 26% 19%, var(--ytmd-glint) 0.5%, transparent 0.9%),
@@ -40,7 +48,6 @@
     radial-gradient(circle at 75% 72%, var(--text) 0.5%, transparent 2%), radial-gradient(ellipse 16% 0.8% at 75% 72%, var(--accent), transparent),
     radial-gradient(ellipse 0.7% 8% at 75% 72%, var(--text), transparent);
   --ytmd-lift: rotate(-20deg);
-  --ytmd-sweep: 32deg;
   --ytmd-selection: var(--bg-raised);
   --ytmd-frame: 0 0 0 1px var(--bg-control-hover);
   --ytmd-cap: linear-gradient(var(--bg), var(--bg));

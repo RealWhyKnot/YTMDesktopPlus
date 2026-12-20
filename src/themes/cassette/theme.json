@@ -2,7 +2,7 @@
   "apiVersion": 1,
   "appStyles": ["app.css"],
   "author": "WhyKnot",
-  "description": "A smoked tape deck with amber keys and a segmented tape counter.",
+  "description": "Curved tape stripes and amber keys.",
   "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
   "id": "cassette",
   "name": "Cassette",
@@ -11,6 +11,6 @@
     "color": "#1b1612",
     "symbolColor": "#f0dab8"
   },
-  "version": "4.0.0",
+  "version": "4.1.0",
   "ytmStyles": ["ytm.user.css"]
 }

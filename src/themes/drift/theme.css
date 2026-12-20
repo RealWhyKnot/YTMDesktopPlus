@@ -26,9 +26,55 @@
   --ytmd-key: 50% 50% 38% 38%;
   --ytmd-glint: #fbb692;
   --ytmd-scene:
-    radial-gradient(ellipse 82% 300px at 14% -35px, transparent 72%, color-mix(in srgb, var(--accent) 10%, transparent) 73%, transparent 89%),
-    radial-gradient(ellipse 67% 390px at 92% -80px, transparent 68%, color-mix(in srgb, var(--ytmd-glint) 11%, transparent) 69%, transparent 92%),
-    linear-gradient(168deg, var(--bg-control) 0, var(--bg-raised) 230px, var(--bg) 560px);
+    radial-gradient(ellipse 66% 36% at 68% 61%, #76475585, transparent), linear-gradient(174deg, #102237, #284361 44%, #42556b 62%, #29394c 70%, var(--bg));
+  --ytmd-light:
+    radial-gradient(ellipse 39% 5% at 58% 44%, #ffc5ab21, transparent), radial-gradient(ellipse 32% 4% at 34% 49%, #bad8f230, transparent),
+    radial-gradient(ellipse 25% 8% at 40% 64%, #ffe1ba25, transparent), radial-gradient(ellipse 19% 3% at 69% 52%, #ffc39f2e, transparent);
+  --ytmd-pan: -24%;
+  --ytmd-foreground:
+    linear-gradient(168deg, transparent 0 72%, #1b2a3b 72.2%, #101b29), linear-gradient(201deg, transparent 66%, #21364c 66.3%, var(--bg)),
+    radial-gradient(ellipse 70% 11% at 38% 76%, #7198bc64, transparent),
+    conic-gradient(from 129deg at 22% 47%, #233752 11deg, #26384c 49deg, #3b5268 50deg 88deg, #2b4056 89deg), var(--bg);
+  --ytmd-contour: polygon(
+    0 49%,
+    5% 56%,
+    7% 55%,
+    9% 58%,
+    13% 55%,
+    15% 50%,
+    16% 51%,
+    18% 48%,
+    20% 49%,
+    22% 47%,
+    26% 53%,
+    28% 54%,
+    29% 56%,
+    32% 58%,
+    35% 56%,
+    37% 59%,
+    41% 60%,
+    45% 65%,
+    48% 63%,
+    52% 64%,
+    57% 57%,
+    59% 56%,
+    61% 57%,
+    65% 51%,
+    68% 54%,
+    71% 53%,
+    76% 59%,
+    78% 59%,
+    81% 55%,
+    83% 55%,
+    85% 52%,
+    87% 53%,
+    91% 45%,
+    94% 47%,
+    96% 43%,
+    100% 46%,
+    100% 100%,
+    0 100%
+  );
   --ytmd-sleeve:
     conic-gradient(from 151deg at 59.4% 19.4%, var(--bg-control) 0deg 59deg, transparent 59.5deg),
     radial-gradient(circle at 31% 34%, var(--ytmd-glint) 0 12%, transparent 12.4%),
@@ -42,7 +88,6 @@
     linear-gradient(206deg, transparent 0 65%, var(--bg-control-hover) 65.3%, var(--bg-control) 90%),
     linear-gradient(transparent 52%, color-mix(in srgb, var(--text) 25%, transparent) 72%, var(--bg) 98%);
   --ytmd-lift: translateY(-3%);
-  --ytmd-rise: -4%;
   --ytmd-selection: linear-gradient(172deg, var(--bg-control), var(--bg-raised));
   --ytmd-frame: 0 0 0 1px var(--accent), 0 8px 28px var(--bg), 0 -10px 56px color-mix(in srgb, var(--accent) 19%, transparent);
   --ytmd-cap: linear-gradient(160deg, var(--text), var(--accent));

@@ -34,11 +34,33 @@
   --ytmd-key: 2px;
   --ytmd-glint: #7ea7e6;
   --ytmd-scene:
-    linear-gradient(90deg, color-mix(in srgb, var(--accent) 6%, transparent) 1px, transparent 1px) 0 0 / 24px 24px,
-    linear-gradient(color-mix(in srgb, var(--accent) 6%, transparent) 1px, transparent 1px) 0 0 / 24px 24px,
-    radial-gradient(circle, color-mix(in srgb, var(--ytmd-highlight) 52%, transparent) 1px, transparent 1.3px) 24px 24px / 48px 48px,
-    repeating-radial-gradient(circle at 85% 140px, transparent 0 102px, color-mix(in srgb, var(--accent) 8%, transparent) 103px, transparent 104px 127px),
-    var(--bg);
+    linear-gradient(90deg, #1769aa15 1px, transparent 1px) 50% 50% / 100px 100px, linear-gradient(#1769aa15 1px, transparent 1px) 50% 50% / 100px 100px,
+    linear-gradient(90deg, #1769aa0e 1px, transparent 1px) 50% 50% / 20px 20px, linear-gradient(#1769aa0e 1px, transparent 1px) 50% 50% / 20px 20px,
+    linear-gradient(133deg, #d1e4fb, #f3faff 48%, #d2ecfc);
+  --ytmd-light:
+    linear-gradient(90deg, transparent 20%, #14a5c215 42%, #1683b130 42%, #1683b130 calc(42% + 1px), transparent calc(42% + 1px)),
+    radial-gradient(ellipse 23% 60% at 48% 50%, #ffffff86, transparent);
+  --ytmd-pan: 52%;
+  --ytmd-foreground:
+    linear-gradient(90deg, #256bb52f, #256bb52f) 9% 0 / 1px 100% no-repeat, linear-gradient(#256bb52f, #256bb52f) 0 82% / 100% 1px no-repeat,
+    repeating-linear-gradient(90deg, #236eb32c 0 1px, transparent 1px 8px) 0 82% / 100% 7px no-repeat,
+    radial-gradient(
+      circle at 9% 82%,
+      transparent 13%,
+      #2860ae4d calc(13% + 1px),
+      transparent calc(13% + 2px) 19%,
+      #2860ae36 calc(19% + 1px),
+      transparent calc(19% + 2px)
+    ),
+    linear-gradient(
+      146deg,
+      transparent 43%,
+      #16738745 calc(43% + 1px),
+      transparent calc(43% + 2px) 69%,
+      #16738742 calc(69% + 1px),
+      transparent calc(69% + 2px)
+    ),
+    repeating-linear-gradient(135deg, #146fa829 0 1px, transparent 1px 6px) right top / 7% 64% no-repeat;
   --ytmd-sleeve:
     linear-gradient(90deg, var(--ytmd-glint) 1px, transparent 1px) center / 10% 10%, linear-gradient(var(--ytmd-glint) 1px, transparent 1px) center / 10% 10%,
     radial-gradient(circle, var(--bg-raised), var(--bg-control));
@@ -70,7 +92,6 @@
     repeating-linear-gradient(90deg, var(--accent) 0 1px, transparent 1px 4%) center 95% / 70% 4% no-repeat,
     repeating-linear-gradient(var(--accent) 0 1px, transparent 1px 4%) 5% center / 4% 70% no-repeat;
   --ytmd-lift: rotate(45deg);
-  --ytmd-sweep: 90deg;
   --ytmd-selection: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--accent) 7%, transparent) 5px 6px), var(--bg-control);
   --ytmd-frame: 0 0 0 3px var(--bg-raised), 0 0 0 4px var(--accent), 6px 6px 0 4px var(--bg-control-hover);
   --ytmd-cap: linear-gradient(135deg, var(--accent) 56%, color-mix(in srgb, var(--ytmd-highlight) 74%, var(--accent)));

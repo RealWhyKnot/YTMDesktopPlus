@@ -35,15 +35,18 @@
   --ytmd-key: 3px;
   --ytmd-glint: #82ebe6;
   --ytmd-scene:
-    linear-gradient(transparent, var(--bg) 490px), repeating-linear-gradient(transparent 0 2px, color-mix(in srgb, var(--text) 4%, transparent) 2px 3px),
-    linear-gradient(
-      122deg,
-      var(--bg-raised) 14%,
-      var(--bg-control) 37%,
-      var(--bg) 49%,
-      color-mix(in srgb, var(--ytmd-glint) 23%, var(--bg-raised)) 78%,
-      var(--bg-control)
-    );
+    repeating-linear-gradient(176deg, #34416d0a 0 1px, transparent 1px 4px),
+    radial-gradient(ellipse 76% 132% at 13% -28%, transparent 62%, #ffffff9c 62.3%, #dbe2f0 63%, transparent 76%),
+    linear-gradient(136deg, #e8edea, #d3daed 33%, #f6f4fb 65%, #cbd8e9);
+  --ytmd-light:
+    linear-gradient(121deg, transparent 26%, #8bb7ff4d 31%, #9ef8f782 34%, #fef4cdb3 37%, #f8d6ff9e 40%, transparent 45%),
+    radial-gradient(ellipse 21% 70% at 52% 52%, #b1fdff84, transparent);
+  --ytmd-pan: 36%;
+  --ytmd-foreground:
+    radial-gradient(ellipse 100% 89% at 92% 130%, transparent 77%, #fff9 77.4%, #94abd02e 78%, transparent 80%),
+    radial-gradient(ellipse 93% 74% at 98% 120%, transparent 72%, #7787cc38 73%, #ace4f66b 76%, #fff9 79%, #e8abdb33 84%, transparent 86%),
+    radial-gradient(ellipse 90% 74% at 93% 135%, #94aacc44 79%, #e6eefe7a 80%, transparent 81%),
+    radial-gradient(ellipse 93% 86% at 84% 141%, transparent 72%, #fff9 72.3%, transparent 72.5% 78%, #fff9 78.3%, transparent 78.5%);
   --ytmd-sleeve:
     radial-gradient(circle, var(--text) 55%, var(--bg-control) 56%, var(--bg-raised) 57%, transparent 58%),
     linear-gradient(120deg, var(--bg-raised), transparent 34% 62%, var(--bg-raised)), repeating-linear-gradient(var(--bg-control) 0 1%, var(--bg) 1% 2%);
@@ -88,7 +91,6 @@
     repeating-linear-gradient(90deg, var(--text) 0 5%, transparent 6% 10%) 95% 95% / 23% 3% no-repeat,
     linear-gradient(var(--ytmd-highlight), var(--ytmd-highlight)) 5% 5% / 18% 3% no-repeat;
   --ytmd-lift: rotate(50deg);
-  --ytmd-sweep: 360deg;
   --ytmd-selection:
     repeating-linear-gradient(transparent 0 2px, color-mix(in srgb, var(--ytmd-highlight) 7%, transparent) 2px 3px),
     color-mix(in srgb, var(--ytmd-glint) 40%, var(--bg));

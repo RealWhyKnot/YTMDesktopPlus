@@ -2,7 +2,7 @@
   "apiVersion": 1,
   "appStyles": ["app.css"],
   "author": "WhyKnot",
-  "description": "A cherry blossom player with folded petals and ink-purple stems.",
+  "description": "Petals drifting across pale pink paper.",
   "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
   "id": "sakura",
   "name": "Sakura",
@@ -11,6 +11,6 @@
     "color": "#fff3f6",
     "symbolColor": "#652d4b"
   },
-  "version": "4.0.0",
+  "version": "4.1.0",
   "ytmStyles": ["ytm.user.css"]
 }

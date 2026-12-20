@@ -26,10 +26,44 @@
   --ytmd-key: 50% 24%;
   --ytmd-glint: #428edb;
   --ytmd-scene:
-    linear-gradient(transparent, var(--bg) 520px),
-    radial-gradient(ellipse 66% 370px at 22% -80px, transparent 36%, color-mix(in srgb, var(--accent) 23%, transparent) 55%, transparent 73%),
-    radial-gradient(ellipse 69% 380px at 81% -90px, transparent 25%, color-mix(in srgb, var(--ytmd-highlight) 32%, transparent) 51%, transparent 76%),
-    radial-gradient(ellipse 83% 410px at 65% -57px, transparent 42%, color-mix(in srgb, var(--ytmd-glint) 23%, transparent) 55%, transparent 70%), var(--bg);
+    radial-gradient(circle at 21% 37%, #daf7ff1a 0.5px, transparent 1.5px) 0 0 / 167px 139px,
+    radial-gradient(circle at 53% 45%, #efffff1a 0.5px, transparent 1px) 0 0 / 101px 87px,
+    radial-gradient(ellipse 78% 67% at 90% -9%, transparent 38%, #5871c333 60%, #9370cc4d 69%, transparent 72%),
+    radial-gradient(ellipse 100% 50% at 42% 83%, #253a60, transparent 66%), linear-gradient(168deg, #091326, #111832 44%, #15142e 74%, #233454);
+  --ytmd-light:
+    radial-gradient(ellipse 49% 73% at 27% -22%, transparent 49%, #10888246 62%, #5ce8b33e 76%, transparent 79%),
+    radial-gradient(ellipse 66% 62% at 64% 91%, transparent 82%, #4e9eec30 85%, #9b8bf43d 89%, transparent 102%),
+    radial-gradient(ellipse 48% 68% at 23% -22%, transparent 68%, #90ffe62a 79%, transparent 82%),
+    radial-gradient(ellipse 48% 55% at 38% -10%, #1ccba22b, transparent);
+  --ytmd-pan: -9%;
+  --ytmd-foreground:
+    radial-gradient(ellipse 68% 19% at 67% 76%, #8393ca33, transparent), linear-gradient(167deg, #101b38 54%, #151c3b 74%, #0a1128 74.4%, #0c142e);
+  --ytmd-contour: polygon(
+    0 78%,
+    6% 76%,
+    10% 79%,
+    18% 81%,
+    23% 78%,
+    25% 79%,
+    30% 75%,
+    34% 81%,
+    38% 80%,
+    44% 84%,
+    48% 82%,
+    54% 76%,
+    57% 77%,
+    63% 70%,
+    67% 72%,
+    72% 67%,
+    76% 71%,
+    78% 71%,
+    82% 76%,
+    88% 71%,
+    95% 73%,
+    100% 68%,
+    100% 100%,
+    0 100%
+  );
   --ytmd-sleeve:
     radial-gradient(circle at 64% 24%, var(--text) 0.45%, transparent 1%), radial-gradient(circle at 31% 16%, var(--accent) 0.55%, transparent 0.9%),
     radial-gradient(circle, var(--text) 0.5%, transparent 2%) 7% 0 / 23% 19%,
@@ -69,7 +103,6 @@
     conic-gradient(from 130deg at 66% 64%, var(--bg-control) 0deg 107deg, transparent 108deg),
     conic-gradient(from 132deg at 26% 60%, var(--bg-raised) 0deg 98deg, transparent 99%);
   --ytmd-lift: translate(4%, -4%) skewY(-6deg);
-  --ytmd-rise: -8%;
   --ytmd-selection: linear-gradient(
     110deg,
     color-mix(in srgb, var(--accent) 18%, var(--bg)),

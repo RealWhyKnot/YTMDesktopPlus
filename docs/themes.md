@@ -19,10 +19,9 @@ Open Settings and choose Themes. Pick a theme to try it immediately. A checkmark
 shows which one is active. Choose Default to use YouTube Music’s own styling.
 Your add-ons and desktop controls stay available.
 
-Pick [Velvet](https://ytmdesktopplus.com/?theme=velvet#themes) and drag the
-little dot back and forth. The record turns under the needle. You can stop
-halfway through the song, switch to Neon Drive and pick up where you left
-off. The preview is silent.
+Try [Velvet](https://ytmdesktopplus.com/?theme=velvet#themes) on the website.
+Drag the playhead to move the light across the curtains. Switch themes at any
+point to compare them at the same line in the song. The preview is silent.
 
 ## Making one
 
@@ -158,17 +157,19 @@ properties for artwork and playback controls.
 
 | Token               | What it colours                                                                                                                            |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `--ytmd-scene`      | Background for browsing, the player page and the settings sidebar. Use a complete CSS background value.                                    |
-| `--ytmd-mark`       | Background for the small graphic beside shelf headings. Bundled previews use it too.                                                       |
-| `--ytmd-cut`        | Clip path for the graphic.                                                                                                                 |
-| `--ytmd-sleeve`     | Background of the sleeve in the expanded sidebar and in bundled theme previews                                                             |
-| `--ytmd-inset`      | Space around the graphic, in CSS shorthand order (top, right, bottom, left)                                                                |
-| `--ytmd-foil`       | Background painted over the graphic, such as the arm on Velvet's turntable                                                                 |
+| `--ytmd-scene`      | Background behind the library and player                                                                                                   |
+| `--ytmd-light`      | A second background that moves with the song. Leave parts of it transparent so the scene shows through.                                    |
+| `--ytmd-foreground` | Fixed layer in front of the light, behind the music and controls                                                                           |
+| `--ytmd-contour`    | Optional clip path for the foreground, such as the skyline in Neon Drive                                                                   |
+| `--ytmd-position`   | Playback progress from 0 to 1. The app sets it on the browse and player panels.                                                            |
+| `--ytmd-pan`        | Horizontal travel of the light over one track. Negative values move it left.                                                               |
+| `--ytmd-rise`       | Vertical travel of the light over one track. Negative values move it up.                                                                   |
+| `--ytmd-sleeve`     | Background for a bundled theme’s thumbnail in the picker                                                                                   |
+| `--ytmd-mark`       | Graphic on the thumbnail                                                                                                                   |
+| `--ytmd-cut`        | Clip path for the graphic                                                                                                                  |
+| `--ytmd-inset`      | Space around the graphic in CSS shorthand order (top, right, bottom, left)                                                                 |
+| `--ytmd-foil`       | Layer over the graphic, such as the tonearm on Velvet’s record player                                                                      |
 | `--ytmd-lift`       | Transform on hover or keyboard focus in the theme picker                                                                                   |
-| `--ytmd-position`   | Playback progress on the sidebar, from 0 to 1. The app supplies this value.                                                                |
-| `--ytmd-sweep`      | Rotation over a whole track, e.g. `360deg` for one turn                                                                                    |
-| `--ytmd-rise`       | Vertical travel over a whole track. Negative values move up.                                                                               |
-| `--ytmd-zoom`       | Change in scale over a whole track, e.g. `0.2` goes from 90% to 110%                                                                       |
 | `--ytmd-selection`  | Background of the current queue item, lyric line and active navigation items                                                               |
 | `--ytmd-frame`      | Box shadow around the player                                                                                                               |
 | `--ytmd-key-ink`    | Play and pause icon colour                                                                                                                 |
@@ -216,11 +217,10 @@ want to go past colours.
 
 ## Motion
 
-If you're drawing a sleeve, it helps to look at Velvet's `theme.css`. The
-turntable is the background. The record goes on top of it, with the arm over
-the record. That way you can turn the record and leave the arm where it is.
-You'll see the sleeve at the bottom of the sidebar if there's room. It stays
-still with reduced motion on.
+In Neon Drive’s `theme.css`, the sky sits behind a strip of buildings.
+The light moves between the two as the song plays. Drag the playhead to
+see how it looks behind track names at either end of the song. With reduced
+motion on, the light stays in the middle of its path.
 
 Themes can animate. Write ordinary `transition` and `animation` rules in any of
 your stylesheets and take durations and easing from the tokens:

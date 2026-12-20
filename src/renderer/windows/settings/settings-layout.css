@@ -34,7 +34,6 @@
 }
 
 .sidebar {
-  background: var(--ytmd-scene, transparent);
   flex: 0 0 190px;
   list-style-type: none;
   margin: unset;

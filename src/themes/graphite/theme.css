@@ -26,9 +26,18 @@
   --ytmd-key: 7px;
   --ytmd-glint: #819197;
   --ytmd-scene:
-    linear-gradient(180deg, transparent, var(--bg) 400px), radial-gradient(circle, var(--bg) 1.2px, transparent 1.55px) 0 0 / 6px 6px,
-    radial-gradient(circle, var(--bg) 1.2px, transparent 1.55px) 3px 3px / 6px 6px,
-    linear-gradient(105deg, var(--bg-raised), var(--bg-control-hover) 45%, var(--bg-raised));
+    repeating-linear-gradient(0deg, #c5d5da05 0 1px, transparent 1px 3px),
+    linear-gradient(114deg, transparent 30%, #0003 30.1%, #d3e9f722 30.24%, transparent 30.35%),
+    linear-gradient(114deg, #141719, #24292b 18%, #1b1d1e 30%, #23272a 30%, #141618 64%, #2b2e30);
+  --ytmd-light:
+    linear-gradient(114deg, transparent 22%, #d9f6ff0a 39%, #e4faff18 42%, #f8ffff09 47%, transparent 65%),
+    radial-gradient(ellipse 31% 63% at 44% 85%, #84acbc1a, transparent);
+  --ytmd-pan: 29%;
+  --ytmd-foreground:
+    linear-gradient(114deg, transparent 66%, #dadee333 calc(66% + 1px), #08090a8c calc(66% + 2px), transparent calc(66% + 5px)),
+    linear-gradient(114deg, transparent 68%, #6f81882b calc(68% + 1px), #0e1011 calc(68% + 2px), transparent 72%),
+    repeating-linear-gradient(114deg, #b9d3d90d 0 1px, #0003 1px 3px, transparent 3px 8px);
+  --ytmd-contour: polygon(94.3% 0, 100% 0, 100% 100%, 39% 100%);
   --ytmd-sleeve:
     radial-gradient(circle, var(--bg) 0 54%, var(--ytmd-highlight) 54.5%, var(--bg) 55% 57%, transparent 58%),
     radial-gradient(circle, var(--bg) 28%, transparent 36%) 0 0 / 4% 4%, radial-gradient(circle, var(--bg) 28%, transparent 36%) 2% 2% / 4% 4%,
@@ -59,7 +68,6 @@
     radial-gradient(circle at 7% 93%, var(--bg) 0 1.3%, var(--ytmd-highlight) 1.6%, transparent 2%),
     radial-gradient(circle at 93% 93%, var(--bg) 0 1.3%, var(--ytmd-highlight) 1.6%, transparent 2%);
   --ytmd-lift: rotate(30deg);
-  --ytmd-sweep: 90deg;
   --ytmd-selection:
     repeating-linear-gradient(transparent 0 1px, color-mix(in srgb, var(--accent) 4%, transparent) 1px 2px),
     linear-gradient(104deg, var(--bg-control-hover), var(--bg-raised));

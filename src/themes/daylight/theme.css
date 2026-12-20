@@ -26,10 +26,62 @@
   --ytmd-key: 50%;
   --ytmd-glint: #ffc762;
   --ytmd-scene:
-    linear-gradient(transparent, var(--bg) 540px),
-    repeating-linear-gradient(129deg, transparent 0 76px, color-mix(in srgb, var(--ytmd-highlight) 7%, transparent) 76px 101px),
-    radial-gradient(ellipse 64% 480px at 79% 0, color-mix(in srgb, var(--ytmd-glint) 32%, var(--bg)), transparent),
-    linear-gradient(124deg, var(--bg-control), var(--bg) 66%);
+    linear-gradient(112deg, #637e6424 5%, transparent 5.6% 18%, #51715817 18.6% 20.2%, transparent 20.8% 52%, #64816a17 52.7% 54%, transparent 54.6%),
+    linear-gradient(19deg, transparent 42%, #60785618 43% 46%, transparent 47%), radial-gradient(ellipse 65% 95% at 31% 21%, #fff8d3, transparent),
+    linear-gradient(134deg, #fffcef, var(--bg) 53%, #dbe6d2);
+  --ytmd-light: radial-gradient(ellipse 27% 59% at 29% 43%, #fff3b6a6, transparent), radial-gradient(ellipse 36% 71% at 64% 18%, #fffffff2, transparent);
+  --ytmd-pan: 18%;
+  --ytmd-foreground: radial-gradient(ellipse at 14% 74%, #78976843, transparent 57%), linear-gradient(124deg, #d5dcbf, #bcd6c1 37%, #b2c9ae);
+  --ytmd-contour: polygon(
+    0 46%,
+    4% 51%,
+    7% 58%,
+    8% 65%,
+    10% 81%,
+    14% 94%,
+    14.4% 79%,
+    14% 70%,
+    15% 64%,
+    17% 60%,
+    17% 71%,
+    16% 76%,
+    15% 80%,
+    14.4% 95%,
+    18% 88%,
+    20% 80%,
+    23% 76%,
+    27% 74%,
+    25% 80%,
+    23% 84%,
+    19% 88%,
+    15% 95%,
+    21% 94%,
+    27% 89%,
+    31% 88%,
+    35% 89%,
+    30% 93%,
+    27% 94%,
+    21% 94.5%,
+    15% 96%,
+    16% 100%,
+    14% 100%,
+    11% 92%,
+    7% 91%,
+    3% 89%,
+    0 85%,
+    5% 86%,
+    9% 89%,
+    11% 91%,
+    9% 83%,
+    5% 80%,
+    0 73%,
+    5% 75%,
+    8% 79%,
+    9% 82%,
+    7% 68%,
+    4% 64%,
+    0 58%
+  );
   --ytmd-sleeve:
     linear-gradient(transparent 60%, var(--ytmd-glint) 60% 61%, var(--bg) 61%),
     repeating-conic-gradient(from 0deg at 50% 60%, transparent 0deg 8deg, var(--ytmd-glint) 8deg 9deg, transparent 9deg 12deg),
@@ -55,7 +107,6 @@
       var(--bg) 76%
     );
   --ytmd-lift: translateY(-8%);
-  --ytmd-rise: -19%;
   --ytmd-selection: radial-gradient(ellipse 50% 190% at right bottom, color-mix(in srgb, var(--ytmd-glint) 35%, transparent), transparent), var(--bg-control);
   --ytmd-frame: 0 0 0 7px var(--bg-raised), 0 0 0 8px var(--border), 0 10px 24px 4px color-mix(in srgb, var(--text) 20%, transparent);
   --ytmd-cap: linear-gradient(150deg, var(--accent), var(--text));

@@ -1,7 +1,7 @@
 {
   "apiVersion": 1,
   "author": "WhyKnot",
-  "description": "A sunlit record shop with pine-green signs and sleeves in white photo mounts.",
+  "description": "Sunlit leaves, window shadows and pine-green controls.",
   "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
   "id": "daylight",
   "name": "Daylight",
@@ -10,6 +10,6 @@
     "color": "#f9f9ed",
     "symbolColor": "#304c38"
   },
-  "version": "4.0.0",
+  "version": "4.1.0",
   "ytmStyles": ["ytm.user.css"]
 }

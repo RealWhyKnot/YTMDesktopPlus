@@ -13,14 +13,26 @@ function sliderPosition(): string {
 
 export function followThemePlayhead(signal: AbortSignal) {
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  let guide: HTMLElement | null = null;
+  let browse: HTMLElement | null = null;
+  let player: HTMLElement | null = null;
+
+  function setProgress(element: HTMLElement | null, progress: string) {
+    if (element && element.style.getPropertyValue(POSITION) !== progress) element.style.setProperty(POSITION, progress);
+  }
 
   function update(video: HTMLVideoElement | null) {
     if (document.hidden || reducedMotion.matches) return;
-    if (!guide?.isConnected) guide = document.getElementById("guide-renderer");
-    if (!guide) return;
+    if (!browse?.isConnected) {
+      setProgress(browse, "");
+      browse = document.querySelector("ytmusic-app-layout > #content");
+    }
+    if (!player?.isConnected) {
+      setProgress(player, "");
+      player = document.querySelector("ytmusic-player-page");
+    }
     const progress = video && !Number.isNaN(video.duration) ? position(Math.floor(video.currentTime), video.duration) : sliderPosition();
-    if (guide.style.getPropertyValue(POSITION) !== progress) guide.style.setProperty(POSITION, progress);
+    setProgress(browse, progress);
+    setProgress(player, progress);
   }
 
   function refresh() {
@@ -36,6 +48,13 @@ export function followThemePlayhead(signal: AbortSignal) {
   }
   document.addEventListener("visibilitychange", refresh, { signal });
   reducedMotion.addEventListener("change", refresh, { signal });
-  signal.addEventListener("abort", () => guide?.style.removeProperty(POSITION), { once: true });
+  signal.addEventListener(
+    "abort",
+    () => {
+      setProgress(browse, "");
+      setProgress(player, "");
+    },
+    { once: true }
+  );
   refresh();
 }
