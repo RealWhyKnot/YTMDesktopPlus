@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feat: add a seasonal theme
 - feat: draw themes behind the music
 - feat: redraw all 16 bundled themes
 
