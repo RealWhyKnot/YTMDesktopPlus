@@ -31,27 +31,67 @@
   --font-title: "Orbitron", sans-serif;
   --ytmd-highlight: #6de7ff;
   --ytmd-key: 15px 4px;
+  --ytmd-glint: #ffb170;
   --ytmd-scene:
-    linear-gradient(180deg, transparent, var(--bg) 410px),
-    repeating-linear-gradient(116deg, transparent 0 55px, color-mix(in srgb, var(--ytmd-highlight) 8%, transparent) 56px, transparent 57px 66px),
-    linear-gradient(123deg, var(--bg), var(--bg-control) 42%, color-mix(in srgb, var(--accent) 24%, var(--bg)) 70%, var(--bg));
+    linear-gradient(transparent 85px, var(--bg) 630px),
+    repeating-linear-gradient(117deg, transparent 0 72px, color-mix(in srgb, var(--ytmd-highlight) 12%, transparent) 73px, transparent 74px 84px),
+    radial-gradient(ellipse 54% 410px at 88% 0, color-mix(in srgb, var(--accent) 30%, var(--bg)), transparent),
+    radial-gradient(ellipse 64% 440px at 0 36px, color-mix(in srgb, var(--ytmd-highlight) 18%, var(--bg)), transparent), var(--bg);
+  --ytmd-sleeve:
+    radial-gradient(circle at 19% 23%, var(--text) 0.5%, transparent 0.9%), radial-gradient(circle at 83% 12%, var(--ytmd-highlight) 0.4%, transparent 0.8%),
+    radial-gradient(circle at 72% 31%, var(--text) 0.35%, transparent 0.75%), radial-gradient(circle, var(--accent) 0.6%, transparent 2%) 0 0 / 16% 19%,
+    radial-gradient(ellipse 62% 37% at 50% 55%, var(--ytmd-glint), var(--accent) 34%, transparent 81%),
+    linear-gradient(170deg, var(--bg), var(--bg-control-hover) 33%, var(--accent) 65%, var(--bg));
+  --ytmd-inset: 12% 24% 36%;
   --ytmd-mark:
     linear-gradient(
       transparent 47%,
-      var(--bg) 47% 50%,
-      transparent 50% 57%,
-      var(--bg) 57% 61%,
-      transparent 61% 67%,
-      var(--bg) 67% 72%,
-      transparent 72% 77%,
-      var(--bg) 77% 83%,
-      transparent 83% 87%,
-      var(--bg) 87% 94%,
-      transparent 94%
+      var(--bg) 47% 49%,
+      transparent 49% 56%,
+      var(--bg) 56% 59%,
+      transparent 59% 66%,
+      var(--bg) 66% 70%,
+      transparent 70% 76%,
+      var(--bg) 76% 81%,
+      transparent 81% 86%,
+      var(--bg) 86% 92%,
+      transparent 92%
     ),
-    linear-gradient(165deg, var(--text), var(--accent) 46%, var(--ytmd-highlight));
+    linear-gradient(165deg, var(--text), var(--ytmd-glint) 35%, var(--accent) 68%, var(--ytmd-highlight));
   --ytmd-cut: circle(49%);
+  --ytmd-foil:
+    linear-gradient(
+      transparent 59%,
+      var(--ytmd-highlight) 59.5%,
+      transparent 60% 62%,
+      var(--accent) 62.4%,
+      transparent 63% 67%,
+      var(--accent) 67.5%,
+      transparent 68% 75%,
+      var(--accent) 75.5%,
+      transparent 76% 88%,
+      var(--accent) 88.6%,
+      transparent 89%
+    ),
+    repeating-conic-gradient(from 180deg at 50% -38%, var(--ytmd-highlight) 0deg 0.45deg, transparent 0.6deg 15deg) bottom / 100% 40.5% no-repeat,
+    linear-gradient(var(--bg-control), var(--bg)) bottom / 100% 40.5% no-repeat,
+    conic-gradient(from 123deg at 14% 41%, var(--bg) 0deg 112deg, transparent 113deg),
+    conic-gradient(from 132deg at 89% 45%, var(--bg) 0deg 111deg, transparent 112deg),
+    conic-gradient(from 129deg at 77% 39%, var(--bg-control) 0deg 102deg, transparent 103deg);
+  --ytmd-lift: translateY(-9%);
+  --ytmd-rise: 26%;
+  --ytmd-selection: linear-gradient(
+    110deg,
+    color-mix(in srgb, var(--accent) 20%, var(--bg)),
+    var(--bg-control) 60%,
+    color-mix(in srgb, var(--ytmd-highlight) 16%, var(--bg))
+  );
+  --ytmd-frame: -3px -3px var(--accent), 3px 3px var(--ytmd-highlight), 0 12px 42px color-mix(in srgb, var(--accent) 20%, transparent);
+  --ytmd-cap: linear-gradient(125deg, var(--ytmd-glint), var(--accent) 55%);
+  --ytmd-bevel: inset 0 1px var(--text), 2px 2px var(--bg), 4px 4px var(--ytmd-highlight);
+  --ytmd-rail: linear-gradient(90deg, var(--accent) 15%, var(--ytmd-highlight) 90%);
   --ytmd-deck:
     linear-gradient(90deg, var(--accent), var(--ytmd-highlight)) left bottom / 100% 2px no-repeat,
+    repeating-linear-gradient(118deg, transparent 0 8px, color-mix(in srgb, var(--accent) 7%, transparent) 8px 10px) left / 24% 100% no-repeat,
     linear-gradient(107deg, var(--bg-control), var(--bg) 40% 76%, var(--bg-raised));
 }

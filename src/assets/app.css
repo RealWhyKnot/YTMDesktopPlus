@@ -1,10 +1,6 @@
 @import "../themes/_base/app.css";
 @import "./reduced-motion.css";
 
-:root {
-  --theme-stock: #111;
-}
-
 @container style(--ytmd-scene) {
   .titlebar {
     --font-title: var(--font-ui);

@@ -24,12 +24,35 @@
   --font-title: cambria, georgia, serif;
   --ytmd-highlight: #ffd377;
   --ytmd-key: 50%;
+  --ytmd-glint: #e24a31;
   --ytmd-scene:
-    radial-gradient(ellipse 54% 330px at 13% 0, color-mix(in srgb, var(--accent) 20%, transparent), transparent),
-    radial-gradient(ellipse 56% 500px at 94% -140px, var(--bg-control), transparent), var(--bg);
+    linear-gradient(transparent, var(--bg) 520px),
+    repeating-radial-gradient(
+      ellipse 59% 120% at 92% -30%,
+      transparent 0 32px,
+      color-mix(in srgb, var(--ytmd-highlight) 5%, transparent) 33px,
+      transparent 34px 51px
+    ),
+    radial-gradient(ellipse 58% 400px at 13% 0, color-mix(in srgb, var(--accent) 24%, transparent), transparent),
+    radial-gradient(ellipse 64% 500px at 94% -140px, var(--bg-control), transparent), var(--bg);
+  --ytmd-sleeve:
+    radial-gradient(
+      circle,
+      var(--bg) 0 36%,
+      var(--ytmd-glint) 36.5%,
+      var(--bg-control) 37% 40%,
+      var(--bg) 40.5% 44%,
+      transparent 44.5% 51%,
+      var(--bg) 51.5% 53%,
+      var(--accent) 53.5% 54%,
+      transparent 54.5%
+    ),
+    radial-gradient(circle, transparent 54%, var(--bg-control) 55%, var(--bg) 71%),
+    repeating-conic-gradient(var(--ytmd-highlight) 0deg 1deg, var(--bg-raised) 1.5deg 6deg);
+  --ytmd-inset: 29%;
   --ytmd-mark:
     radial-gradient(ellipse 18% 39% at 49% 85%, var(--ytmd-highlight) 16%, var(--accent) 88%, transparent 93%),
-    linear-gradient(36deg, var(--accent) 23%, var(--ytmd-highlight));
+    linear-gradient(24deg, var(--ytmd-glint) 4%, var(--accent) 57%, var(--ytmd-highlight));
   --ytmd-cut: polygon(
     10% 61%,
     23% 30%,
@@ -50,6 +73,18 @@
     24% 89%,
     13% 76%
   );
+  --ytmd-foil:
+    radial-gradient(circle at 50% 16%, var(--ytmd-highlight) 0 1.4%, var(--ytmd-glint) 1.6%, transparent 5%),
+    radial-gradient(ellipse 22% 18% at 51% 66%, color-mix(in srgb, var(--ytmd-glint) 47%, transparent), transparent),
+    radial-gradient(circle, transparent 51%, var(--bg-raised) 63%, var(--bg) 74%);
+  --ytmd-lift: translateY(-2%) scale(1.04);
+  --ytmd-zoom: 0.16;
+  --ytmd-selection: linear-gradient(90deg, color-mix(in srgb, var(--ytmd-highlight) 15%, var(--bg-raised)), var(--bg-raised) 86%), var(--bg-raised);
+  --ytmd-frame:
+    0 0 0 1px var(--ytmd-highlight), 0 0 0 5px var(--bg), 0 0 0 6px var(--bg-control-hover), 0 8px 52px color-mix(in srgb, var(--ytmd-glint) 34%, transparent);
+  --ytmd-cap: conic-gradient(from 25deg, var(--accent), var(--ytmd-highlight), var(--accent), var(--ytmd-highlight), var(--accent));
+  --ytmd-bevel: inset 0 2px var(--ytmd-highlight), inset 0 -3px var(--accent), 0 0 0 2px var(--bg), 0 0 0 3px var(--ytmd-highlight);
+  --ytmd-rail: linear-gradient(90deg, var(--ytmd-glint), var(--accent) 45%, var(--ytmd-highlight));
   --ytmd-deck:
-    radial-gradient(ellipse 23% 90% at 8% 100%, color-mix(in srgb, var(--accent) 22%, transparent), transparent), linear-gradient(var(--bg-raised), var(--bg));
+    radial-gradient(ellipse 26% 110% at 9% 100%, color-mix(in srgb, var(--accent) 25%, transparent), transparent), linear-gradient(var(--bg-raised), var(--bg));
 }

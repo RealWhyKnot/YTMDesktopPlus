@@ -114,8 +114,15 @@
 
 .sidebar .tab[aria-selected="true"] {
   box-shadow: inset 3px 0 var(--accent);
-  background-color: var(--bg-control);
+  background: var(--ytmd-selection, var(--bg-control));
   color: var(--text);
+}
+
+@media (forced-colors: active) {
+  .sidebar .tab[aria-selected="true"] {
+    outline: 2px solid highlight;
+    outline-offset: -2px;
+  }
 }
 
 .sidebar .push {

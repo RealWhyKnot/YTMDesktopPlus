@@ -19,13 +19,18 @@ Open Settings and choose Themes. Pick a theme to try it immediately. A checkmark
 shows which one is active. Choose Default to use YouTube Music’s own styling.
 Your add-ons and desktop controls stay available.
 
+Pick [Velvet](https://ytmdesktopplus.com/?theme=velvet#themes) and drag the
+little dot back and forth. The record turns under the needle. You can stop
+halfway through the song, switch to Neon Drive and pick up where you left
+off. The preview is silent.
+
 ## Making one
 
 The quickest start is to copy a working theme.
 
 1. Open Settings, go to Themes and pick the one closest to what you want.
-2. Click **Duplicate to edit**. You get a copy in your themes folder with a new
-   id, it becomes the active theme, and the folder opens.
+2. Under **Manage themes**, click **Duplicate to edit**. The app switches to
+   the copy and opens its folder.
 3. Edit `theme.css` and save. The app repaints as you type, without a restart.
 
 That live loop is the whole workflow. The card shows an eye next to any theme
@@ -148,14 +153,29 @@ App tokens:
 | `--motion-slow`         | Duration for entrances and larger movement      |
 | `--ease`                | The easing curve motion uses                    |
 
-YouTube Music page tokens. Each one defaults to the matching app token, and you
-usually don't need to touch them:
+Most page colours follow the app palette. The bundled themes also use these
+properties for artwork and playback controls.
 
 | Token               | What it colours                                                                                                                            |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | `--ytmd-scene`      | Background for browsing, the player page and the settings sidebar. Use a complete CSS background value.                                    |
 | `--ytmd-mark`       | Background for the small graphic beside shelf headings. Bundled previews use it too.                                                       |
 | `--ytmd-cut`        | Clip path for the graphic.                                                                                                                 |
+| `--ytmd-sleeve`     | Background of the sleeve in the expanded sidebar and in bundled theme previews                                                             |
+| `--ytmd-inset`      | Space around the graphic, in CSS shorthand order (top, right, bottom, left)                                                                |
+| `--ytmd-foil`       | Background painted over the graphic, such as the arm on Velvet's turntable                                                                 |
+| `--ytmd-lift`       | Transform on hover or keyboard focus in the theme picker                                                                                   |
+| `--ytmd-position`   | Playback progress on the sidebar, from 0 to 1. The app supplies this value.                                                                |
+| `--ytmd-sweep`      | Rotation over a whole track, e.g. `360deg` for one turn                                                                                    |
+| `--ytmd-rise`       | Vertical travel over a whole track. Negative values move up.                                                                               |
+| `--ytmd-zoom`       | Change in scale over a whole track, e.g. `0.2` goes from 90% to 110%                                                                       |
+| `--ytmd-selection`  | Background of the current queue item, lyric line and active navigation items                                                               |
+| `--ytmd-frame`      | Box shadow around the player                                                                                                               |
+| `--ytmd-key-ink`    | Play and pause icon colour                                                                                                                 |
+| `--ytmd-cap`        | Background image on the play button                                                                                                        |
+| `--ytmd-bevel`      | Box shadow on the play button                                                                                                              |
+| `--ytmd-rail`       | Gradient along the progress bar                                                                                                            |
+| `--ytmd-ticks`      | Mask image for a segmented progress bar                                                                                                    |
 | `--ytmd-key`        | Corner radius of the play button.                                                                                                          |
 | `--ytmd-deck`       | Background for the playback controls.                                                                                                      |
 | `--ytmd-radius`     | Small corners on add-on controls.                                                                                                          |
@@ -195,6 +215,12 @@ its components. `Cathode` and `Millennium` both do this. Read those two when you
 want to go past colours.
 
 ## Motion
+
+If you're drawing a sleeve, it helps to look at Velvet's `theme.css`. The
+turntable is the background. The record goes on top of it, with the arm over
+the record. That way you can turn the record and leave the arm where it is.
+You'll see the sleeve at the bottom of the sidebar if there's room. It stays
+still with reduced motion on.
 
 Themes can animate. Write ordinary `transition` and `animation` rules in any of
 your stylesheets and take durations and easing from the tokens:

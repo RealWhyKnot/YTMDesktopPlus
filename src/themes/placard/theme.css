@@ -30,11 +30,30 @@
   --font-title: "Archivo Black", impact, sans-serif;
   --ytmd-highlight: #b43118;
   --ytmd-key: 0px;
-  --ytmd-scene: linear-gradient(100deg, color-mix(in srgb, var(--ytmd-highlight) 6%, var(--bg)), var(--bg) 75%);
+  --ytmd-glint: #e8a934;
+  --ytmd-scene:
+    linear-gradient(transparent 60px, var(--bg) 520px),
+    repeating-linear-gradient(116deg, transparent 0 22px, color-mix(in srgb, var(--text) 4%, transparent) 22px 34px) right top / 33% 440px no-repeat,
+    linear-gradient(100deg, color-mix(in srgb, var(--ytmd-highlight) 10%, var(--bg)), var(--bg) 75%);
+  --ytmd-sleeve:
+    repeating-linear-gradient(120deg, transparent 0 7%, var(--text) 7.2% 11%) top / 100% 15% no-repeat,
+    repeating-linear-gradient(120deg, transparent 0 7%, var(--text) 7.2% 11%) bottom / 100% 15% no-repeat,
+    radial-gradient(circle at 72% 39%, var(--ytmd-glint) 0 29%, transparent 29.3%), linear-gradient(120deg, var(--ytmd-highlight) 43%, var(--bg) 43.3%);
+  --ytmd-inset: 9%;
   --ytmd-mark:
-    repeating-linear-gradient(0deg, transparent 0 10%, var(--bg) 10% 13%) 73% 50% / 3% 100% no-repeat,
-    linear-gradient(var(--bg), var(--bg)) 27% 38% / 49% 12% no-repeat, linear-gradient(var(--bg), var(--bg)) 21% 61% / 34% 8% no-repeat,
-    linear-gradient(90deg, var(--accent) 0 71%, var(--ytmd-highlight) 71%);
-  --ytmd-cut: polygon(0 19%, 100% 19%, 100% 40%, 92% 50%, 100% 60%, 100% 81%, 0 81%, 0 60%, 8% 50%, 0 40%);
-  --ytmd-deck: linear-gradient(var(--text), var(--text)) left bottom / 100% 4px no-repeat, var(--bg-raised);
+    repeating-linear-gradient(0deg, transparent 0 8%, var(--bg) 8% 12%) 73% 50% / 1.5% 100% no-repeat,
+    repeating-linear-gradient(90deg, var(--bg-raised) 0 5%, transparent 5% 11%, var(--bg-raised) 11% 14%, transparent 14% 28%) 88% 50% / 13% 39% no-repeat,
+    linear-gradient(var(--bg), var(--bg)) 26% 36% / 48% 12% no-repeat, linear-gradient(var(--bg), var(--bg)) 21% 56% / 34% 7% no-repeat,
+    linear-gradient(var(--ytmd-glint), var(--ytmd-glint)) 17% 69% / 18% 4% no-repeat, linear-gradient(90deg, var(--accent) 0 71%, var(--ytmd-highlight) 71%);
+  --ytmd-cut: polygon(0 19%, 100% 19%, 100% 40%, 94% 50%, 100% 60%, 100% 81%, 0 81%, 0 60%, 6% 50%, 0 40%);
+  --ytmd-foil:
+    linear-gradient(var(--text), var(--text)) center 16% / 100% 1.5% no-repeat, linear-gradient(var(--text), var(--text)) center 84% / 100% 1.5% no-repeat;
+  --ytmd-lift: rotate(-4deg);
+  --ytmd-sweep: -8deg;
+  --ytmd-selection: linear-gradient(111deg, color-mix(in srgb, var(--ytmd-glint) 54%, var(--bg)), var(--bg-control) 80%);
+  --ytmd-frame: 0 0 0 2px var(--text), 7px 7px var(--ytmd-highlight);
+  --ytmd-cap: linear-gradient(var(--text), var(--text));
+  --ytmd-bevel: 4px 4px var(--ytmd-highlight);
+  --ytmd-rail: linear-gradient(var(--ytmd-highlight), var(--ytmd-highlight));
+  --ytmd-deck: repeating-linear-gradient(114deg, var(--text) 0 10px, var(--ytmd-glint) 10px 18px) bottom / 100% 5px no-repeat, var(--bg-raised);
 }

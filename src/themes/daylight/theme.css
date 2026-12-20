@@ -24,23 +24,44 @@
   --font-title: georgia, "Times New Roman", serif;
   --ytmd-highlight: #b55205;
   --ytmd-key: 50%;
+  --ytmd-glint: #ffc762;
   --ytmd-scene:
-    linear-gradient(transparent, var(--bg) 440px),
-    repeating-linear-gradient(129deg, transparent 0 76px, color-mix(in srgb, var(--ytmd-highlight) 5%, transparent) 76px 101px),
+    linear-gradient(transparent, var(--bg) 540px),
+    repeating-linear-gradient(129deg, transparent 0 76px, color-mix(in srgb, var(--ytmd-highlight) 7%, transparent) 76px 101px),
+    radial-gradient(ellipse 64% 480px at 79% 0, color-mix(in srgb, var(--ytmd-glint) 32%, var(--bg)), transparent),
     linear-gradient(124deg, var(--bg-control), var(--bg) 66%);
+  --ytmd-sleeve:
+    linear-gradient(transparent 60%, var(--ytmd-glint) 60% 61%, var(--bg) 61%),
+    repeating-conic-gradient(from 0deg at 50% 60%, transparent 0deg 8deg, var(--ytmd-glint) 8deg 9deg, transparent 9deg 12deg),
+    linear-gradient(40deg, var(--ytmd-glint), var(--bg-raised) 74%);
+  --ytmd-inset: 26% 18% 10%;
   --ytmd-mark:
+    radial-gradient(circle at 50% 54%, var(--ytmd-highlight) 0 40%, var(--bg) 41% 44%, transparent 45%),
+    repeating-conic-gradient(from 4deg, var(--ytmd-highlight) 0deg 4deg, transparent 4deg 12deg);
+  --ytmd-cut: ellipse(48% 46% at 50% 46%);
+  --ytmd-foil:
+    radial-gradient(ellipse 71% 55% at 106% 118%, var(--accent) 99%, transparent 100%),
+    radial-gradient(ellipse 77% 60% at -12% 123%, var(--accent) 99%, transparent 100%),
+    radial-gradient(ellipse 84% 48% at -15% 106%, var(--bg-control-hover) 99%, transparent 100%),
+    radial-gradient(ellipse 66% 53% at 108% 108%, var(--bg-control-hover) 99%, transparent 100%),
     linear-gradient(
-      transparent 56%,
-      var(--bg) 56% 61%,
-      var(--accent) 61% 67%,
-      var(--bg) 67% 72%,
-      var(--accent) 72% 77%,
-      var(--bg) 77% 82%,
-      var(--accent) 82% 86%,
-      transparent 86%
-    ),
-    radial-gradient(circle at 50% 54%, var(--ytmd-highlight) 0 29%, var(--bg) 30% 36%, transparent 37%),
-    repeating-conic-gradient(from 4deg, var(--ytmd-highlight) 0deg 6deg, transparent 6deg 18deg) top / 100% 108% no-repeat;
-  --ytmd-cut: ellipse(48% 44% at 50% 42%);
-  --ytmd-deck: linear-gradient(90deg, var(--bg-control), var(--bg-raised) 38%);
+      transparent 60%,
+      var(--bg) 60% 63%,
+      var(--accent) 63% 66%,
+      var(--bg) 66% 69%,
+      var(--accent) 69% 71.5%,
+      var(--bg) 71.5% 74%,
+      var(--accent) 74% 76%,
+      var(--bg) 76%
+    );
+  --ytmd-lift: translateY(-8%);
+  --ytmd-rise: -19%;
+  --ytmd-selection: radial-gradient(ellipse 50% 190% at right bottom, color-mix(in srgb, var(--ytmd-glint) 35%, transparent), transparent), var(--bg-control);
+  --ytmd-frame: 0 0 0 7px var(--bg-raised), 0 0 0 8px var(--border), 0 10px 24px 4px color-mix(in srgb, var(--text) 20%, transparent);
+  --ytmd-cap: linear-gradient(150deg, var(--accent), var(--text));
+  --ytmd-bevel: 0 2px var(--bg-raised), 0 4px var(--ytmd-highlight);
+  --ytmd-rail: linear-gradient(90deg, var(--accent) 80%, var(--ytmd-highlight));
+  --ytmd-deck:
+    linear-gradient(128deg, transparent 74%, color-mix(in srgb, var(--ytmd-glint) 18%, transparent) 74% 86%, transparent 86%),
+    linear-gradient(90deg, var(--bg-control), var(--bg-raised) 38%);
 }

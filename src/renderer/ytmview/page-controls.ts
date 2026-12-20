@@ -2,6 +2,7 @@ import pageControlsCss from "./page-controls.css?raw";
 import hostControlsCss from "./page-controls.user.css?raw";
 import { ipcRenderer } from "electron";
 import { executePageScript } from "./execute-page-script";
+import { followThemePlayhead } from "./theme-playhead";
 import { isRecord } from "~shared/unknown";
 import playerBarControlsScript from "./scripts/playerbarcontrols.script?raw";
 import hookPlayerApiEventsScript from "./scripts/hookplayerapievents.script?raw";
@@ -21,9 +22,21 @@ export function applyThemeStyle(css: string) {
 export function createThemeStyleSheet() {
   const css: unknown = ipcRenderer.sendSync("themes:getActiveCss");
   if (!isRecord(css) || typeof css.ytm !== "string") throw new TypeError("Invalid theme CSS");
-  applyThemeStyle(css.ytm);
+  let playhead: AbortController | undefined;
+  function apply(cssText: string) {
+    applyThemeStyle(cssText);
+    if (/--ytmd-sleeve\s*:/.test(cssText)) {
+      if (playhead) return;
+      playhead = new AbortController();
+      followThemePlayhead(playhead.signal);
+    } else {
+      playhead?.abort();
+      playhead = undefined;
+    }
+  }
+  apply(css.ytm);
   ipcRenderer.on("themes:changed", (_event, next: unknown) => {
-    if (isRecord(next) && typeof next.ytm === "string") applyThemeStyle(next.ytm);
+    if (isRecord(next) && typeof next.ytm === "string") apply(next.ytm);
   });
 }
 

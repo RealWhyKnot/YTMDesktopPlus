@@ -24,11 +24,29 @@
   --font-title: "Segoe UI", sans-serif;
   --ytmd-highlight: #e1eefc;
   --ytmd-key: 50% 50% 38% 38%;
+  --ytmd-glint: #fbb692;
   --ytmd-scene:
-    radial-gradient(ellipse 95% 320px at 25% -115px, transparent 75%, var(--bg-raised) 76%, transparent 77%),
-    radial-gradient(ellipse 80% 300px at 73% -88px, transparent 85%, var(--bg-control) 86%, transparent 87%),
-    linear-gradient(168deg, var(--bg-control) 0, var(--bg-raised) 180px, var(--bg) 490px);
-  --ytmd-mark: linear-gradient(138deg, transparent 0 33%, var(--text) 33% 53%, transparent 53%), linear-gradient(40deg, var(--accent) 50%, var(--text));
+    radial-gradient(ellipse 82% 300px at 14% -35px, transparent 72%, color-mix(in srgb, var(--accent) 10%, transparent) 73%, transparent 89%),
+    radial-gradient(ellipse 67% 390px at 92% -80px, transparent 68%, color-mix(in srgb, var(--ytmd-glint) 11%, transparent) 69%, transparent 92%),
+    linear-gradient(168deg, var(--bg-control) 0, var(--bg-raised) 230px, var(--bg) 560px);
+  --ytmd-sleeve:
+    conic-gradient(from 151deg at 59.4% 19.4%, var(--bg-control) 0deg 59deg, transparent 59.5deg),
+    radial-gradient(circle at 31% 34%, var(--ytmd-glint) 0 12%, transparent 12.4%),
+    radial-gradient(ellipse 34% 1.1% at 86% 38%, color-mix(in srgb, var(--text) 56%, transparent), transparent),
+    linear-gradient(175deg, var(--bg-control), var(--accent) 54%, var(--text));
+  --ytmd-inset: 10% 3% -4%;
+  --ytmd-mark: linear-gradient(135deg, transparent 0 33%, var(--text) 33% 52%, transparent 52%), linear-gradient(42deg, var(--accent) 50%, var(--text));
   --ytmd-cut: polygon(0 80%, 28% 31%, 39% 49%, 60% 10%, 100% 80%, 86% 80%, 60% 34%, 72% 68%, 60% 59%, 54% 65%, 47% 54%, 33% 80%);
-  --ytmd-deck: linear-gradient(175deg, var(--bg-control), var(--bg-raised) 75%);
+  --ytmd-foil:
+    linear-gradient(159deg, transparent 0 69%, var(--bg-control) 69.3%, var(--bg) 90%),
+    linear-gradient(206deg, transparent 0 65%, var(--bg-control-hover) 65.3%, var(--bg-control) 90%),
+    linear-gradient(transparent 52%, color-mix(in srgb, var(--text) 25%, transparent) 72%, var(--bg) 98%);
+  --ytmd-lift: translateY(-3%);
+  --ytmd-rise: -4%;
+  --ytmd-selection: linear-gradient(172deg, var(--bg-control), var(--bg-raised));
+  --ytmd-frame: 0 0 0 1px var(--accent), 0 8px 28px var(--bg), 0 -10px 56px color-mix(in srgb, var(--accent) 19%, transparent);
+  --ytmd-cap: linear-gradient(160deg, var(--text), var(--accent));
+  --ytmd-bevel: 0 2px 0 var(--bg-control-hover), inset 0 2px var(--text), 0 5px 12px var(--bg);
+  --ytmd-rail: linear-gradient(90deg, var(--accent), var(--text) 82%, var(--ytmd-glint));
+  --ytmd-deck: radial-gradient(ellipse at 87% -50%, var(--bg-control-hover), transparent 52%), linear-gradient(175deg, var(--bg-control), var(--bg-raised) 75%);
 }

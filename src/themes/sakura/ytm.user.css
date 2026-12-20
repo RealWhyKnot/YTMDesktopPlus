@@ -1,24 +1,15 @@
-ytmusic-two-row-item-renderer[aspect-ratio$="_SQUARE"] .image-wrapper,
-ytmusic-player-bar .image {
-  border-radius: 24% 24% 24% 4% !important;
-}
-
-ytmusic-two-row-item-renderer[aspect-ratio$="_SQUARE"]:nth-of-type(even) .image-wrapper {
-  border-radius: 24% 24% 4% !important;
-}
-
 ytmusic-player-queue-item[selected],
 ytmusic-guide-entry-renderer[active] #item {
   box-shadow: inset 0 -2px var(--ytmd-highlight);
   border-radius: 24px 24px 24px 4px !important;
 }
 
-ytmusic-carousel-shelf-basic-header-renderer #details::before {
-  transition: transform var(--motion-slow) var(--ease);
+ytmusic-player-bar #progress-bar .slider-knob-inner {
+  border-radius: var(--ytmd-key);
 }
 
 @media (hover: hover) {
-  ytmusic-carousel-shelf-basic-header-renderer:hover #details::before {
-    transform: rotate(36deg);
+  ytmusic-two-row-item-renderer:hover .image-wrapper {
+    box-shadow: var(--ytmd-frame);
   }
 }

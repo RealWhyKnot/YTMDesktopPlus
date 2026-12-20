@@ -11,7 +11,27 @@ import { DEFAULT_TITLE_BAR_OVERLAY, type TitleBarOverlay } from "../windows/titl
 const ROOT_BLOCK = /:root\s*\{([^}]*)\}/g;
 const TOKEN_DECLARATION = /--([a-zA-Z0-9-]+)\s*:\s*([^;]+)/g;
 const WATCH_DEBOUNCE_MS = 120;
-const PREVIEW_TOKENS = new Set(["--bg", "--bg-raised", "--bg-control", "--text", "--accent", "--ytmd-highlight", "--ytmd-scene", "--ytmd-mark", "--ytmd-cut"]);
+const PREVIEW_TOKENS = new Set([
+  "--bg",
+  "--bg-raised",
+  "--bg-control",
+  "--bg-control-hover",
+  "--text",
+  "--accent",
+  "--ytmd-highlight",
+  "--ytmd-glint",
+  "--ytmd-sleeve",
+  "--ytmd-inset",
+  "--ytmd-mark",
+  "--ytmd-cut",
+  "--ytmd-foil",
+  "--ytmd-lift",
+]);
+
+function sleeveTokens(scan: ThemeScan, tokens: ThemeTokens): ThemeTokens | undefined {
+  if (scan.origin !== "bundled" || !tokens["--ytmd-sleeve"]) return undefined;
+  return Object.fromEntries(Object.entries(tokens).filter(([name]) => PREVIEW_TOKENS.has(name)));
+}
 
 type StyleField = "styles" | "appStyles" | "ytmStyles";
 
@@ -211,10 +231,7 @@ export class ThemeManager {
       descriptor.warnings = this.warningsFromTokens(scan, baseLayer, [...appAndShared.warnings, ...ytm.warnings], { ...appAndShared.tokens, ...ytm.tokens });
     }
     descriptor.swatch = this.swatchFromTokens(baseLayer.appTokens, appAndShared.tokens);
-    descriptor.previewTokens =
-      scan.origin === "bundled" && appAndShared.tokens["--ytmd-mark"]
-        ? Object.fromEntries(Object.entries(appAndShared.tokens).filter(([name]) => PREVIEW_TOKENS.has(name)))
-        : undefined;
+    descriptor.previewTokens = sleeveTokens(scan, appAndShared.tokens);
   }
 
   private warningsFromTokens(scan: ThemeScan, baseLayer: BaseLayerCache, bundleWarnings: string[], ownTokens: ThemeTokens): string[] {
@@ -297,10 +314,7 @@ export class ThemeManager {
       };
       active.descriptor.warnings = this.warningsFromTokens(active.scan, base, [...shared.warnings, ...app.warnings, ...ytm.warnings], ownTokens);
       active.descriptor.swatch = this.swatchFromTokens(base.appTokens, appAndSharedTokens);
-      active.descriptor.previewTokens =
-        active.scan.origin === "bundled" && appAndSharedTokens["--ytmd-mark"]
-          ? Object.fromEntries(Object.entries(appAndSharedTokens).filter(([name]) => PREVIEW_TOKENS.has(name)))
-          : undefined;
+      active.descriptor.previewTokens = sleeveTokens(active.scan, appAndSharedTokens);
       active.descriptor.watching = active.descriptor.origin === "user" || this.services.watchBundled === true;
       active.isDescribed = true;
     }

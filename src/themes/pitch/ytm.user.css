@@ -7,12 +7,6 @@ ytmusic-carousel-shelf-basic-header-renderer .title {
   letter-spacing: -0.025em;
 }
 
-ytmusic-player-bar #play-pause-button {
-  color: var(--accent) !important;
-  background: var(--bg) !important;
-  box-shadow: inset 0 0 0 1px var(--accent);
-}
-
 ytmusic-player-bar #play-pause-button:active {
   box-shadow: inset 0 0 0 3px var(--accent);
 }
@@ -23,8 +17,7 @@ ytmusic-player-queue-item {
 
 ytmusic-player-queue-item[selected],
 ytmusic-guide-entry-renderer[active] #item {
-  background: var(--bg) !important;
-  box-shadow: inset 2px 0 var(--accent);
+  box-shadow: inset 0 -1px var(--accent);
 }
 
 ytmusic-chip-cloud-chip-renderer:not([chip-style="STYLE_TRANSPARENT"]) a[aria-selected="false"] {

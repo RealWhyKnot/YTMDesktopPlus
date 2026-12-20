@@ -24,9 +24,27 @@
   --font-title: "Segoe UI", sans-serif;
   --ytmd-highlight: #f8fdff;
   --ytmd-key: 50%;
+  --ytmd-key-ink: var(--accent);
+  --ytmd-glint: #277bb1;
   --ytmd-scene: var(--bg);
+  --ytmd-sleeve:
+    radial-gradient(circle at 78% 21%, var(--ytmd-highlight) 0.45%, transparent 0.85%),
+    radial-gradient(circle at 19% 75%, var(--accent) 0.4%, transparent 0.85%), radial-gradient(circle at 26% 19%, var(--ytmd-glint) 0.5%, transparent 0.9%),
+    radial-gradient(circle at 50% 49%, var(--bg) 0 41%, color-mix(in srgb, var(--ytmd-glint) 38%, var(--bg)) 43%, var(--bg) 56%);
+  --ytmd-inset: 16%;
   --ytmd-mark:
-    radial-gradient(circle at 39% 42%, var(--bg) 0 50%, transparent 51%), radial-gradient(circle, var(--text) 0 52%, var(--accent) 55% 62%, transparent 63%);
+    radial-gradient(circle at 45% 44%, var(--bg) 0 59.5%, transparent 60.4%),
+    radial-gradient(circle, var(--text) 0 59%, var(--accent) 65%, var(--ytmd-glint) 68%, transparent 69%);
   --ytmd-cut: circle(49%);
+  --ytmd-foil:
+    radial-gradient(circle at 75% 72%, var(--text) 0.5%, transparent 2%), radial-gradient(ellipse 16% 0.8% at 75% 72%, var(--accent), transparent),
+    radial-gradient(ellipse 0.7% 8% at 75% 72%, var(--text), transparent);
+  --ytmd-lift: rotate(-20deg);
+  --ytmd-sweep: 32deg;
+  --ytmd-selection: var(--bg-raised);
+  --ytmd-frame: 0 0 0 1px var(--bg-control-hover);
+  --ytmd-cap: linear-gradient(var(--bg), var(--bg));
+  --ytmd-bevel: inset 0 0 0 1px var(--accent);
+  --ytmd-rail: linear-gradient(90deg, var(--accent), var(--ytmd-highlight));
   --ytmd-deck: var(--bg);
 }

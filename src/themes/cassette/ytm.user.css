@@ -1,10 +1,7 @@
-ytmusic-player-bar :is(.previous-button, .next-button, #play-pause-button) {
+ytmusic-player-bar :is(.previous-button, .next-button) {
   box-shadow:
     inset 0 2px color-mix(in srgb, var(--text) 32%, transparent),
     0 3px var(--bg);
-}
-
-ytmusic-player-bar :is(.previous-button, .next-button) {
   background: var(--bg-control);
   border-radius: var(--radius);
 }
@@ -16,10 +13,6 @@ ytmusic-player-bar .time-info.ytmusic-player-bar {
   background: var(--bg);
   padding: var(--space-xs) var(--space-sm);
   box-shadow: inset 0 2px var(--overlay);
-}
-
-ytmusic-player-bar #progress-bar #primaryProgress {
-  mask-image: repeating-linear-gradient(90deg, var(--text) 0 10px, transparent 10px 12px);
 }
 
 ytmusic-carousel-shelf-basic-header-renderer .title {

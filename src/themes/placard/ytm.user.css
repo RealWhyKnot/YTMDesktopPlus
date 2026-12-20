@@ -7,8 +7,7 @@ ytmusic-carousel-shelf-basic-header-renderer .strapline {
   color: var(--ytmd-highlight) !important;
 }
 
-ytmusic-two-row-item-renderer .image-wrapper,
-ytmusic-player-bar #play-pause-button {
+ytmusic-two-row-item-renderer .image-wrapper {
   box-shadow: 4px 4px var(--ytmd-highlight);
 }
 
@@ -19,8 +18,4 @@ ytmusic-guide-entry-renderer[active] #item {
 
 ytmusic-chip-cloud-chip-renderer a[aria-selected="false"] {
   box-shadow: inset 0 0 0 2px var(--accent);
-}
-
-ytmusic-player-bar #progress-bar #primaryProgress {
-  background: var(--ytmd-highlight) !important;
 }

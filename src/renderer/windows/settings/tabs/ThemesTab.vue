@@ -11,6 +11,27 @@ const active = computed(() => themes.value.find((theme) => theme.active) ?? null
 const usable = computed(() => themes.value.filter((theme) => theme.state === "ok"));
 const broken = computed(() => themes.value.filter((theme) => theme.state !== "ok"));
 
+function navigate(event: KeyboardEvent) {
+  const { target, currentTarget, key } = event;
+  if (!(target instanceof HTMLInputElement) || !(currentTarget instanceof HTMLFieldSetElement)) return;
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (!["ArrowUp", "ArrowDown", "Home", "End", "Enter"].includes(key)) return;
+  const grid = currentTarget.querySelector(".grid");
+  if (!grid) return;
+  const choices = Array.from(currentTarget.querySelectorAll("input"));
+  const index = choices.indexOf(target);
+  const columns = getComputedStyle(grid).gridTemplateColumns.split(" ").length;
+  let next = index;
+  if (key === "Home") next = 0;
+  if (key === "End") next = choices.length - 1;
+  if (key === "ArrowUp") next = index === 0 ? choices.length - 1 : Math.max(0, index - columns);
+  if (key === "ArrowDown") next = index === 0 ? 1 : index + columns;
+  event.preventDefault();
+  const choice = choices[next] ?? choices[0];
+  choice?.focus();
+  choice?.click();
+}
+
 function asSentence(text: string | null | undefined): string {
   const trimmed = (text ?? "").trim();
   if (trimmed === "") return "";
@@ -20,9 +41,13 @@ function asSentence(text: string | null | undefined): string {
 </script>
 
 <template>
-  <div class="themes-tab">
+  <fieldset class="themes-tab" aria-label="Theme" @keydown="navigate">
     <div class="themes-header">
-      <p class="count">{{ usable.length }} theme{{ usable.length === 1 ? "" : "s" }} available</p>
+      <label class="theme-card none" title="Use the default YouTube Music appearance"
+        ><input type="radio" name="appearance" :checked="active === null" @change="shell.setActiveTheme(null)" />
+        <span class="stock" aria-hidden="true"><img :src="logo" alt="" /></span>
+        <span class="name">Default</span>
+      </label>
       <details class="tools">
         <summary>Manage themes</summary>
         <div class="header-actions">
@@ -30,6 +55,13 @@ function asSentence(text: string | null | undefined): string {
           <button @click="shell.installThemeFromFile()"><UiIcon name="archive" />Install from file</button>
           <button @click="shell.rescanThemes()"><UiIcon name="refresh" />Rescan</button>
           <button @click="shell.openThemesFolder()"><UiIcon name="folder_open" />Open themes folder</button>
+        </div>
+        <div v-if="active" class="active-actions">
+          <p class="active-name">{{ active.manifest.name }}</p>
+          <div class="header-actions">
+            <button @click="shell.duplicateTheme(active.manifest.id)"><UiIcon name="content_copy" />Duplicate to edit</button>
+            <button @click="shell.exportTheme(active.manifest.id)"><UiIcon name="ios_share" />Export as zip</button>
+          </div>
         </div>
       </details>
     </div>
@@ -39,17 +71,11 @@ function asSentence(text: string | null | undefined): string {
       <span class="theme-error-text">{{ asSentence(shell.themeError.value) }}</span>
     </p>
 
-    <div class="grid" role="radiogroup" aria-label="Theme">
-      <label class="theme-card none" title="Use the default YouTube Music appearance"
-        ><input type="radio" name="appearance" :checked="active === null" @change="shell.setActiveTheme(null)" />
-        <span class="stock" aria-hidden="true"><img :src="logo" alt="" /></span>
-        <span class="name">Default</span>
-      </label>
-
+    <div class="grid">
       <label v-for="theme in usable" :key="theme.manifest.id" class="theme-card" :title="theme.manifest.description">
         <input type="radio" name="appearance" :checked="theme.active" @change="shell.setActiveTheme(theme.manifest.id)" />
         <img v-if="theme.previewDataUrl" class="preview" :src="theme.previewDataUrl" alt="" />
-        <span v-else-if="theme.previewTokens" class="sleeve" :style="theme.previewTokens" aria-hidden="true"></span>
+        <span v-else-if="theme.previewTokens" class="sleeve" :style="theme.previewTokens" aria-hidden="true"><span class="mark"></span></span>
         <span
           v-else
           class="sample"
@@ -68,14 +94,6 @@ function asSentence(text: string | null | undefined): string {
       </label>
     </div>
 
-    <div v-if="active" class="active-actions">
-      <p class="active-name">{{ active.manifest.name }}</p>
-      <div class="header-actions">
-        <button @click="shell.duplicateTheme(active.manifest.id)"><UiIcon name="content_copy" />Duplicate to edit</button>
-        <button @click="shell.exportTheme(active.manifest.id)"><UiIcon name="ios_share" />Export as zip</button>
-      </div>
-    </div>
-
     <div v-if="broken.length > 0" class="broken">
       <p class="broken-title">Not loaded</p>
       <p v-for="theme in broken" :key="theme.manifest.id" class="broken-row">
@@ -85,10 +103,18 @@ function asSentence(text: string | null | undefined): string {
         >
       </p>
     </div>
-  </div>
+  </fieldset>
 </template>
 
 <style scoped>
+.themes-tab {
+  min-width: 0;
+  max-width: clamp(640px, 100vh, 960px);
+  border: 0;
+  padding: 0;
+  margin: 0 auto;
+}
+
 .header-actions button {
   color: var(--text);
   font-family: inherit;
@@ -100,12 +126,8 @@ function asSentence(text: string | null | undefined): string {
 }
 
 .themes-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-sm);
-  flex-wrap: wrap;
-  margin-block: var(--space-sm) var(--space-md);
+  display: flow-root;
+  margin-block: var(--space-sm);
 }
 
 .header-actions {
@@ -138,8 +160,14 @@ function asSentence(text: string | null | undefined): string {
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(164px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(130px, 100%), 1fr));
   gap: var(--space-sm);
+}
+
+@media (width >= 800px) {
+  .grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 .tools summary {
@@ -150,14 +178,15 @@ function asSentence(text: string | null | undefined): string {
   border-radius: var(--radius);
   font-size: calc(14rem / var(--font-size-reference));
   width: fit-content;
+  line-height: calc(20 / 14);
   margin-left: auto;
 }
 
-.tools:not([open]) .header-actions {
+.tools:not([open]) :is(.header-actions, .active-actions) {
   display: none;
 }
 
-.tools[open] .header-actions {
+.tools[open] > .header-actions {
   margin-top: var(--space-sm);
   justify-content: flex-end;
 }
@@ -177,7 +206,7 @@ function asSentence(text: string | null | undefined): string {
   font-size: calc(14rem / var(--font-size-reference));
   display: flex;
   flex-direction: column;
-  align-items: stretch;
+  align-items: center;
   gap: var(--space-xs);
   margin: 0;
   transition: border-color var(--motion-fast) var(--ease);
@@ -186,7 +215,7 @@ function asSentence(text: string | null | undefined): string {
   text-align: left;
   border: 2px solid transparent;
   border-radius: var(--radius-lg);
-  padding: var(--space-sm);
+  padding: var(--space-xs);
   cursor: pointer;
   color: var(--text);
   font-family: inherit;
@@ -200,36 +229,59 @@ function asSentence(text: string | null | undefined): string {
 
 .preview,
 .sleeve,
-.stock,
 .sample {
   box-sizing: border-box;
-  width: 100%;
-  height: clamp(86px, 13vh, 128px);
+  width: min(100%, clamp(84px, 25vh - 65px, 160px));
+  aspect-ratio: 1;
   border-radius: var(--radius);
   overflow: hidden;
   object-fit: cover;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 12%, transparent);
-  margin-bottom: var(--space-xs);
 }
 
 .sleeve {
-  display: grid;
-  place-items: center;
-  background: var(--ytmd-scene);
+  position: relative;
+  pointer-events: none;
+}
+
+.sleeve::after,
+.sleeve::before,
+.mark::before {
+  content: "";
+  position: absolute;
+  inset: 0;
 }
 
 .sleeve::before {
-  content: "";
-  height: 68%;
-  aspect-ratio: 1;
+  background: var(--ytmd-sleeve);
+}
+
+.mark::before {
   background: var(--ytmd-mark);
+}
+
+.mark {
+  position: absolute;
+  inset: var(--ytmd-inset);
   clip-path: var(--ytmd-cut);
-  transition: transform var(--motion-base) var(--ease);
+  transition: transform var(--motion-slow) var(--ease);
+}
+
+.sleeve::after {
+  background: var(--ytmd-foil);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 15%, transparent);
+  border-radius: inherit;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .theme-card:hover .mark {
+    transform: var(--ytmd-lift);
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .theme-card:is(:hover, :focus-within) .sleeve::before {
-    transform: translateY(-3px) rotate(-6deg);
+  .theme-card:has(:focus-visible) .mark {
+    transform: var(--ytmd-lift);
   }
 }
 
@@ -288,29 +340,29 @@ function asSentence(text: string | null | undefined): string {
   font-size: calc(13rem / var(--font-size-reference));
 }
 
-.themes-header .count {
-  margin: 0;
-  color: var(--text-muted);
-}
-
 .theme-error .material-symbols-outlined {
   color: var(--danger);
   flex-shrink: 0;
 }
 
-.themes-tab .theme-card:hover {
-  border-color: var(--border-strong);
+@media (hover: hover) {
+  .themes-tab .theme-card:hover {
+    border-color: var(--border-strong);
+  }
+
+  .tools summary:hover {
+    background-color: var(--bg-control-hover);
+  }
 }
 
 .theme-card:has(:checked) .name::after {
   content: "";
   width: 14px;
   height: 8px;
-  border-left: 3px solid var(--accent);
-  border-bottom: 3px solid var(--accent);
+  border-left: 2px solid var(--accent);
+  border-bottom: 2px solid var(--accent);
   transform: rotate(-45deg);
-  margin-left: auto;
-  margin-right: 4px;
+  box-sizing: border-box;
   flex: none;
 }
 
@@ -318,23 +370,46 @@ function asSentence(text: string | null | undefined): string {
   border-color: var(--accent);
 }
 
-.stock {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: var(--theme-stock);
+@media (forced-colors: active) {
+  .sleeve,
+  .sample {
+    forced-color-adjust: none;
+  }
+
+  .themes-tab .theme-card:not(:has(:checked)) {
+    border-color: canvas;
+  }
+
+  .themes-tab .theme-card:has(:checked) {
+    border-color: highlight;
+  }
 }
 
+.theme-card.none {
+  box-sizing: border-box;
+  float: inline-start;
+  flex-direction: row;
+  min-height: 36px;
+  padding-inline: var(--space-sm);
+  gap: var(--space-sm);
+  background: var(--bg-control);
+}
+
+.stock,
 .stock img {
-  height: 68%;
+  display: block;
+  width: 20px;
+  height: 20px;
 }
 
 .theme-card .name {
   margin: 0;
+  max-width: 100%;
   font-weight: 600;
+  line-height: calc(18 / 14);
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-xs);
 }
 
 .theme-card .author {

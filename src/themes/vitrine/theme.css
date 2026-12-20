@@ -24,26 +24,64 @@
   --font-title: "Segoe UI", sans-serif;
   --ytmd-highlight: #bab4ff;
   --ytmd-key: 12px;
+  --ytmd-glint: #72ffd4;
   --ytmd-scene:
-    linear-gradient(transparent, var(--bg) 460px),
+    linear-gradient(transparent, var(--bg) 610px),
     linear-gradient(
       119deg,
       transparent 19%,
-      color-mix(in srgb, var(--accent) 9%, transparent) 19% 31%,
+      color-mix(in srgb, var(--accent) 12%, transparent) 19% 31%,
       transparent 31% 54%,
-      color-mix(in srgb, var(--ytmd-highlight) 12%, transparent) 54% 58%,
+      color-mix(in srgb, var(--ytmd-highlight) 15%, transparent) 54% 58%,
       transparent 58%
     ),
-    linear-gradient(152deg, var(--bg-control), var(--bg) 350px);
-  --ytmd-mark: conic-gradient(
-    from 0deg,
-    var(--accent) 0deg 60deg,
-    var(--ytmd-highlight) 60deg 120deg,
-    var(--bg-control) 120deg 180deg,
-    var(--accent) 180deg 240deg,
-    var(--bg-raised) 240deg 300deg,
-    var(--text) 300deg
-  );
+    linear-gradient(36deg, transparent 64%, color-mix(in srgb, var(--ytmd-glint) 9%, transparent) 64% 69%, transparent 69%),
+    linear-gradient(152deg, var(--bg-control), var(--bg) 440px);
+  --ytmd-sleeve:
+    linear-gradient(151deg, transparent 49%, var(--text) 49.5% 50%, transparent 50.5%) left 68% / 48% 42% no-repeat,
+    conic-gradient(from 58deg at 50% 50%, var(--ytmd-highlight) 0deg 12deg, var(--accent) 12deg 24deg, var(--ytmd-glint) 24deg 36deg, transparent 36deg),
+    linear-gradient(125deg, transparent 15%, var(--bg-control) 15.4% 23%, transparent 23.4% 77%, var(--bg-control) 77.4% 83%, transparent 83.4%),
+    radial-gradient(ellipse at 48% 88%, var(--bg-control-hover), var(--bg) 74%);
+  --ytmd-inset: 17%;
+  --ytmd-mark:
+    linear-gradient(120deg, transparent 14%, color-mix(in srgb, var(--text) 64%, transparent) 40%, transparent 40.5%),
+    conic-gradient(
+      from 0deg,
+      var(--accent) 0deg,
+      var(--text) 60deg,
+      var(--ytmd-highlight) 60deg,
+      var(--bg-control-hover) 120deg,
+      var(--ytmd-glint) 120deg,
+      var(--bg-control) 180deg,
+      var(--accent) 180deg,
+      var(--bg-control-hover) 240deg,
+      var(--bg-raised) 240deg,
+      var(--ytmd-highlight) 300deg,
+      var(--text) 300deg
+    );
   --ytmd-cut: polygon(50% 1%, 93% 25%, 93% 75%, 50% 99%, 7% 75%, 7% 25%);
+  --ytmd-foil:
+    linear-gradient(
+      123deg,
+      transparent 13%,
+      color-mix(in srgb, var(--text) 21%, transparent) 28%,
+      transparent 28.5% 78%,
+      color-mix(in srgb, var(--accent) 15%, transparent) 78.5%,
+      transparent 89%
+    ),
+    radial-gradient(ellipse 40% 4% at 50% 89%, var(--bg), transparent);
+  --ytmd-lift: rotate(9deg);
+  --ytmd-sweep: 18deg;
+  --ytmd-selection: linear-gradient(
+    116deg,
+    color-mix(in srgb, var(--accent) 18%, var(--bg)),
+    var(--bg-control) 52%,
+    var(--bg-raised) 52.4% 81%,
+    color-mix(in srgb, var(--ytmd-highlight) 19%, var(--bg))
+  );
+  --ytmd-frame: 0 0 0 1px var(--accent), 0 0 0 7px var(--bg-control), 0 0 0 8px var(--bg-control-hover), 0 16px 36px var(--bg);
+  --ytmd-cap: linear-gradient(135deg, var(--text), var(--accent) 46%, var(--ytmd-highlight) 47%, var(--accent));
+  --ytmd-bevel: inset 1px 1px var(--text), inset -1px -1px var(--ytmd-highlight), 0 2px 6px var(--bg);
+  --ytmd-rail: linear-gradient(90deg, var(--ytmd-highlight), var(--accent), var(--ytmd-glint));
   --ytmd-deck: linear-gradient(115deg, var(--bg-control), var(--bg-raised) 26%, var(--bg) 70%, var(--bg-control));
 }

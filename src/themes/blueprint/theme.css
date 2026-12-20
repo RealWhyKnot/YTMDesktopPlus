@@ -32,15 +32,53 @@
   --font-mono: "IBM Plex Mono", monospace;
   --ytmd-highlight: #007477;
   --ytmd-key: 2px;
+  --ytmd-glint: #7ea7e6;
   --ytmd-scene:
-    linear-gradient(90deg, color-mix(in srgb, var(--accent) 8%, transparent) 1px, transparent 1px) 0 0 / 24px 24px,
-    linear-gradient(color-mix(in srgb, var(--accent) 8%, transparent) 1px, transparent 1px) 0 0 / 24px 24px,
-    radial-gradient(color-mix(in srgb, var(--ytmd-highlight) 34%, transparent) 0.8px, transparent 1px) 24px 24px / 48px 48px, var(--bg);
+    linear-gradient(90deg, color-mix(in srgb, var(--accent) 6%, transparent) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(color-mix(in srgb, var(--accent) 6%, transparent) 1px, transparent 1px) 0 0 / 24px 24px,
+    radial-gradient(circle, color-mix(in srgb, var(--ytmd-highlight) 52%, transparent) 1px, transparent 1.3px) 24px 24px / 48px 48px,
+    repeating-radial-gradient(circle at 85% 140px, transparent 0 102px, color-mix(in srgb, var(--accent) 8%, transparent) 103px, transparent 104px 127px),
+    var(--bg);
+  --ytmd-sleeve:
+    linear-gradient(90deg, var(--ytmd-glint) 1px, transparent 1px) center / 10% 10%, linear-gradient(var(--ytmd-glint) 1px, transparent 1px) center / 10% 10%,
+    radial-gradient(circle, var(--bg-raised), var(--bg-control));
+  --ytmd-inset: 12%;
   --ytmd-mark:
-    radial-gradient(circle, var(--accent) 0 8%, transparent 9% 24%, var(--ytmd-highlight) 25% 27%, transparent 28% 51%, var(--accent) 52% 56%, transparent 57%),
-    linear-gradient(90deg, transparent 48%, var(--accent) 49% 51%, transparent 52%), linear-gradient(transparent 48%, var(--accent) 49% 51%, transparent 52%);
+    radial-gradient(
+      circle,
+      var(--accent) 0 5%,
+      var(--bg) 5.5% 9%,
+      var(--accent) 9.5% 11%,
+      transparent 11.5% 22%,
+      var(--ytmd-highlight) 22.5% 24%,
+      var(--bg) 24.5% 26%,
+      var(--accent) 26.5% 27%,
+      transparent 27.5% 50%,
+      var(--accent) 50.5% 51%,
+      transparent 51.5% 54%,
+      var(--accent) 54.5% 56%,
+      transparent 56.5%
+    ),
+    linear-gradient(90deg, transparent 49.5%, var(--accent) 49.6% 50.4%, transparent 50.5%),
+    linear-gradient(transparent 49.5%, var(--accent) 49.6% 50.4%, transparent 50.5%),
+    repeating-conic-gradient(from 6deg, var(--ytmd-highlight) 0 2deg, transparent 2.5deg 30deg) center / 66% 66% no-repeat;
   --ytmd-cut: circle(50%);
+  --ytmd-foil:
+    linear-gradient(90deg, var(--accent) 0 1%, transparent 1% 99%, var(--accent) 99%) center / 70% 76% no-repeat,
+    linear-gradient(var(--accent) 0 1%, transparent 1% 99%, var(--accent) 99%) center / 76% 70% no-repeat,
+    linear-gradient(134deg, transparent 49.7%, var(--ytmd-highlight) 49.8% 50.2%, transparent 50.3%) 88% 12% / 35% 35% no-repeat,
+    repeating-linear-gradient(90deg, var(--accent) 0 1px, transparent 1px 4%) center 95% / 70% 4% no-repeat,
+    repeating-linear-gradient(var(--accent) 0 1px, transparent 1px 4%) 5% center / 4% 70% no-repeat;
+  --ytmd-lift: rotate(45deg);
+  --ytmd-sweep: 90deg;
+  --ytmd-selection: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--accent) 7%, transparent) 5px 6px), var(--bg-control);
+  --ytmd-frame: 0 0 0 3px var(--bg-raised), 0 0 0 4px var(--accent), 6px 6px 0 4px var(--bg-control-hover);
+  --ytmd-cap: linear-gradient(135deg, var(--accent) 56%, color-mix(in srgb, var(--ytmd-highlight) 74%, var(--accent)));
+  --ytmd-bevel: 0 0 0 2px var(--bg-raised), 0 0 0 3px var(--accent);
+  --ytmd-rail: linear-gradient(90deg, var(--accent), var(--ytmd-highlight));
+  --ytmd-ticks: repeating-linear-gradient(90deg, var(--text) 0 23px, transparent 23px 24px);
   --ytmd-deck:
     repeating-linear-gradient(90deg, var(--accent) 0 1px, transparent 1px 48px) left bottom / 100% 9px no-repeat,
-    repeating-linear-gradient(90deg, var(--accent) 0 1px, transparent 1px 8px) left bottom / 100% 4px no-repeat, var(--bg-raised);
+    repeating-linear-gradient(90deg, var(--accent) 0 1px, transparent 1px 8px) left bottom / 100% 4px no-repeat, linear-gradient(transparent 70%, var(--bg)),
+    var(--bg-raised);
 }

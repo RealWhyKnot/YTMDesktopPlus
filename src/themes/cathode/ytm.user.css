@@ -13,8 +13,9 @@ ytmusic-player-queue-item[selected] .song-title::before {
   vertical-align: middle;
 }
 
-ytmusic-player-bar #progress-bar #primaryProgress {
-  mask-image: repeating-linear-gradient(90deg, var(--text) 0 4px, transparent 4px 6px);
+ytmusic-player-bar #progress-bar .slider-knob-inner {
+  border-radius: 0;
+  background: var(--ytmd-highlight) !important;
 }
 
 ytmusic-carousel-shelf-basic-header-renderer .title {
