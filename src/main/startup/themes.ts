@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Notification, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Notification, powerMonitor, shell } from "electron";
 import log from "electron-log";
 import path from "path";
 
@@ -65,31 +65,41 @@ export function initializeThemes(context: MainContext, addonsDirPath: string, is
     refreshTitleBarOverlays();
   };
 
+  const updateCatalog = () => {
+    if (context.settingsWindow !== null) context.memoryStore.set("themesRuntime", context.requireThemeManager().descriptors());
+  };
+
   context.themeManager = new ThemeManager({
     bundledThemesDir: bundledThemesDirPath,
     userThemesDir: userThemesDirPath,
     appVersion: app.getVersion(),
     getActiveId: () => context.store.get("themes").active,
-    setActiveId: (id) => context.store.set("themes", { active: id }),
+    getSeason: () => context.store.get("themes").season,
+    setActiveId: (id, season) => {
+      const settings = context.store.get("themes");
+      context.store.set("themes", { ...settings, active: id, ...(season === undefined ? {} : { season }) });
+    },
     onChanged: (css) => {
       broadcastTheme(css);
-      if (context.settingsWindow !== null) {
-        context.memoryStore.set("themesRuntime", context.requireThemeManager().descriptors());
-      }
+      updateCatalog();
     },
+    onCatalogChanged: updateCatalog,
     log,
     watchBundled: !app.isPackaged,
   });
 
   setTitleBarOverlayProvider(() => context.requireThemeManager().titleBarOverlay());
   context.themeManager.initStartup();
+  const checkCalendar = () => context.themeManager?.checkCalendar();
+  powerMonitor.on("resume", checkCalendar);
+  app.once("will-quit", () => powerMonitor.off("resume", checkCalendar));
   log.info(`Themes loaded (active: ${context.themeManager.activeTheme().id ?? "none"})`);
 
   registerThemeIpc(ipcMain, {
     descriptors: () => context.requireThemeManager().descriptors(),
     getCss: () => context.requireThemeManager().getCss(),
     rescan: () => context.requireThemeManager().refresh(),
-    setActive: (id) => context.requireThemeManager().setActive(id),
+    setActive: (id, season) => context.requireThemeManager().setActive(id, season),
     create: () => context.requireThemeManager().createNew(),
     duplicate: (id) => context.requireThemeManager().duplicate(id),
     exportTo: (id, destination) => context.requireThemeManager().exportTo(id, destination),

@@ -1,0 +1,15 @@
+{
+  "apiVersion": 1,
+  "author": "WhyKnot",
+  "description": "Follow the calendar or pick a season or holiday.",
+  "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
+  "id": "seasonal",
+  "name": "Seasonal",
+  "styles": ["theme.css"],
+  "titleBarOverlay": {
+    "color": "#0c192e",
+    "symbolColor": "#e1f3ff"
+  },
+  "version": "4.1.0",
+  "ytmStyles": ["ytm.user.css"]
+}

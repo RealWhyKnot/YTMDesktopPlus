@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import logo from "~assets/icons/ytmd.png";
+import seasons from "~shared/themes/seasons.json";
+import { isSeasonChoice } from "~shared/themes/seasons";
 import UiIcon from "../../../components/UiIcon.vue";
 import { useSettingsShell } from "../context";
 
@@ -8,8 +10,14 @@ const shell = useSettingsShell();
 const themes = shell.themes;
 
 const active = computed(() => themes.value.find((theme) => theme.active) ?? null);
-const usable = computed(() => themes.value.filter((theme) => theme.state === "ok"));
+const calendarTheme = computed(() => themes.value.find((theme) => theme.state === "ok" && theme.seasonal));
+const usable = computed(() => themes.value.filter((theme) => theme.state === "ok" && !theme.seasonal));
 const broken = computed(() => themes.value.filter((theme) => theme.state !== "ok"));
+
+async function chooseSeason(event: Event) {
+  const select = event.target;
+  if (select instanceof HTMLSelectElement && isSeasonChoice(select.value)) await shell.setActiveTheme("seasonal", select.value);
+}
 
 function navigate(event: KeyboardEvent) {
   const { target, currentTarget, key } = event;
@@ -21,11 +29,12 @@ function navigate(event: KeyboardEvent) {
   const choices = Array.from(currentTarget.querySelectorAll("input"));
   const index = choices.indexOf(target);
   const columns = getComputedStyle(grid).gridTemplateColumns.split(" ").length;
+  const header = choices.length - grid.querySelectorAll("input").length;
   let next = index;
   if (key === "Home") next = 0;
   if (key === "End") next = choices.length - 1;
-  if (key === "ArrowUp") next = index === 0 ? choices.length - 1 : Math.max(0, index - columns);
-  if (key === "ArrowDown") next = index === 0 ? 1 : index + columns;
+  if (key === "ArrowUp") next = index < header ? choices.length - 1 : index < header + columns ? Math.min(index - header, header - 1) : index - columns;
+  if (key === "ArrowDown") next = index < header ? header + index : index + columns;
   event.preventDefault();
   const choice = choices[next] ?? choices[0];
   choice?.focus();
@@ -43,11 +52,32 @@ function asSentence(text: string | null | undefined): string {
 <template>
   <fieldset class="themes-tab" aria-label="Theme" @keydown="navigate">
     <div class="themes-header">
-      <label class="theme-card none" title="Use the default YouTube Music appearance"
-        ><input type="radio" name="appearance" :checked="active === null" @change="shell.setActiveTheme(null)" />
-        <span class="stock" aria-hidden="true"><img :src="logo" alt="" /></span>
-        <span class="name">Default</span>
-      </label>
+      <div class="quick-choices">
+        <label class="theme-card none" title="Use the default YouTube Music appearance">
+          <input type="radio" name="appearance" :checked="active === null" @change="shell.setActiveTheme(null)" />
+          <span class="stock" aria-hidden="true"><img :src="logo" alt="" /></span>
+          <span class="name">Default</span>
+        </label>
+        <template v-if="calendarTheme?.seasonal">
+          <label class="theme-card" :title="calendarTheme.manifest.description">
+            <input type="radio" name="appearance" :checked="calendarTheme.active" @change="shell.setActiveTheme(calendarTheme.manifest.id)" />
+            <span class="sleeve" :style="calendarTheme.previewTokens" aria-hidden="true"><span class="mark"></span></span>
+            <span class="name">{{ calendarTheme.manifest.name }}</span>
+          </label>
+          <select
+            v-if="calendarTheme.active"
+            aria-label="Season"
+            title="Automatic follows your local calendar"
+            :value="calendarTheme.seasonal.choice"
+            @change="chooseSeason"
+          >
+            <option value="auto">
+              {{ calendarTheme.seasonal.choice === "auto" ? `Auto · ${seasons[calendarTheme.seasonal.current].name}` : "Automatic" }}
+            </option>
+            <option v-for="(scene, id) in seasons" :key="id" :value="id">{{ scene.name }}</option>
+          </select>
+        </template>
+      </div>
       <details class="tools">
         <summary>Manage themes</summary>
         <div class="header-actions">
@@ -57,7 +87,10 @@ function asSentence(text: string | null | undefined): string {
           <button @click="shell.openThemesFolder()"><UiIcon name="folder_open" />Open themes folder</button>
         </div>
         <div v-if="active" class="active-actions">
-          <p class="active-name">{{ active.manifest.name }}</p>
+          <p class="active-name">
+            {{ active.manifest.name }}
+            <UiIcon v-if="active.watching" class="watching" name="visibility" title="Live reloading while you edit" />
+          </p>
           <div class="header-actions">
             <button @click="shell.duplicateTheme(active.manifest.id)"><UiIcon name="content_copy" />Duplicate to edit</button>
             <button @click="shell.exportTheme(active.manifest.id)"><UiIcon name="ios_share" />Export as zip</button>
@@ -84,10 +117,7 @@ function asSentence(text: string | null | undefined): string {
         >
           <span class="artwork"></span>
         </span>
-        <span class="name">
-          {{ theme.manifest.name }}
-          <UiIcon v-if="theme.watching" class="watching" name="visibility" title="Live reloading while you edit" />
-        </span>
+        <span class="name">{{ theme.manifest.name }}</span>
         <span v-if="theme.origin === 'user'" class="author">{{ theme.manifest.author }}</span>
         <span v-if="theme.origin === 'user'" class="description">{{ theme.manifest.description }}</span>
         <span v-for="warning in theme.warnings" :key="warning" class="warning">{{ warning }}</span>
@@ -174,7 +204,7 @@ function asSentence(text: string | null | undefined): string {
   cursor: pointer;
   color: var(--text);
   background: var(--bg-control);
-  padding: var(--space-sm) var(--space-md);
+  padding: var(--space-sm);
   border-radius: var(--radius);
   font-size: calc(14rem / var(--font-size-reference));
   width: fit-content;
@@ -187,6 +217,7 @@ function asSentence(text: string | null | undefined): string {
 }
 
 .tools[open] > .header-actions {
+  clear: both;
   margin-top: var(--space-sm);
   justify-content: flex-end;
 }
@@ -221,6 +252,37 @@ function asSentence(text: string | null | undefined): string {
   font-family: inherit;
 }
 
+.quick-choices {
+  float: inline-start;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--space-sm) + var(--space-xs));
+  flex-wrap: wrap;
+}
+
+.quick-choices select {
+  background: var(--bg-control);
+  color: var(--text);
+  font: inherit;
+  font-size: calc(14rem / var(--font-size-reference));
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding-inline: var(--space-sm);
+  min-height: 36px;
+  width: 11.25em;
+  max-width: 100%;
+}
+
+.quick-choices .theme-card {
+  box-sizing: border-box;
+  flex-direction: row;
+  min-height: 36px;
+  padding-inline: var(--space-sm);
+  gap: var(--space-sm);
+  background: var(--bg-control);
+}
+
+.quick-choices select:focus-visible,
 .tools summary:focus-visible,
 .themes-tab .theme-card:has(:focus-visible) {
   outline: 2px solid var(--accent);
@@ -307,6 +369,7 @@ function asSentence(text: string | null | undefined): string {
 }
 
 .watching {
+  vertical-align: middle;
   font-size: calc(16rem / var(--font-size-reference));
   color: var(--success);
 }
@@ -385,14 +448,9 @@ function asSentence(text: string | null | undefined): string {
   }
 }
 
-.theme-card.none {
-  box-sizing: border-box;
-  float: inline-start;
-  flex-direction: row;
-  min-height: 36px;
-  padding-inline: var(--space-sm);
-  gap: var(--space-sm);
-  background: var(--bg-control);
+.quick-choices .sleeve {
+  width: 24px;
+  border-radius: var(--space-xs);
 }
 
 .stock,

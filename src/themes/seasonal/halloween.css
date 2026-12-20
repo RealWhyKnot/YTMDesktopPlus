@@ -1,0 +1,146 @@
+:root {
+  --bg: #1b1125;
+  --bg-raised: #291831;
+  --bg-control: #44244d;
+  --bg-control-hover: #5a375e;
+  --border: #583961;
+  --border-strong: #cda6d7;
+  --text: #fff2d9;
+  --text-muted: #f3dfed;
+  --text-faint: #dbbadc;
+  --accent: #ffab53;
+  --on-accent: #260f19;
+  --success: #bbef85;
+  --danger: #ff73b5;
+  --danger-hover: #ffa4c3;
+  --knob: #230f28;
+  --overlay: rgb(13 5 22 / 75%);
+  --scrollbar-thumb: #c598b4;
+  --titlebar-symbol: #f3dfed;
+  --titlebar-separator: #583961;
+  --radius: 5px;
+  --radius-lg: 12px;
+  --ytmd-scheme: dark;
+  --font-title: "Palatino Linotype", palatino, georgia, serif;
+  --ytmd-highlight: #dfadff;
+  --ytmd-glint: #df562b;
+  --ytmd-key: 50% 50% 38% 38%;
+  --ytmd-scene:
+    radial-gradient(circle at 29% 45%, #966042 0 10%, #995432 13.3%, #72353a 13.6%, #fc78372e 14%, transparent 23%),
+    radial-gradient(circle at 80% 18%, #f9dbb72a 0.6px, transparent 1.5px) 0 0 / 145px 119px,
+    radial-gradient(circle at 43% 61%, #fad8d520 1px, transparent 1.5px) 0 0 / 197px 93px,
+    radial-gradient(ellipse 64% 55% at 44% 79%, #954236, #57264a 65%, transparent), radial-gradient(ellipse at 110% 49%, #4b2352, transparent 59%),
+    linear-gradient(177deg, #170f2b, #36204c 46%, #4e2641 71%, var(--bg));
+  --ytmd-light:
+    radial-gradient(ellipse 21% 2% at 24% 39%, #32162f74 28%, transparent 70%), radial-gradient(ellipse 17% 3.2% at 13% 42%, #23182896 10%, transparent 75%),
+    radial-gradient(ellipse 20% 1.7% at 45% 50%, #301936b0 18%, transparent 72%), radial-gradient(ellipse 22% 3.5% at 56% 54%, #321d3c80, transparent 74%),
+    radial-gradient(ellipse 27% 4.5% at 42% 73%, #ecadbd28, transparent), radial-gradient(ellipse 32% 4% at 65% 69%, #c478c032, transparent),
+    radial-gradient(ellipse 20% 3% at 79% 33%, #de96ea1f, transparent);
+  --ytmd-pan: -29%;
+  --ytmd-foreground:
+    radial-gradient(ellipse 52% 36% at 88% 114%, #0f0a1a 99%, transparent 100%), radial-gradient(ellipse 74% 45% at 10% 124%, #140d20 99%, transparent 100%),
+    radial-gradient(ellipse 2.3% 7% at 26.7% 65%, #e3712e21, transparent), radial-gradient(ellipse 1.9% 5% at 20% 54%, #db742c25, transparent),
+    linear-gradient(#875429, #6b3021) 19.85% 54.5% / 0.6% 4% no-repeat, linear-gradient(#815225, #954e2b) 25.6% 66% / 0.8% 5% no-repeat,
+    linear-gradient(#804720, #6a3425) 27.2% 66% / 0.8% 5% no-repeat, linear-gradient(#8e5428, #5f3617) 32.4% 59% / 0.6% 4% no-repeat,
+    linear-gradient(#834222, #502020) 32.4% 70% / 0.6% 4% no-repeat, radial-gradient(ellipse at 24% 80%, #231225, #170d22 64%), var(--bg);
+  --ytmd-contour: polygon(
+    0 65%,
+    3% 69%,
+    7% 70%,
+    9% 72%,
+    14% 72%,
+    18% 70%,
+    18% 50%,
+    16.5% 50.5%,
+    19.7% 35%,
+    20% 30%,
+    20.3% 35%,
+    23.6% 50%,
+    22% 50%,
+    22% 59%,
+    24% 58%,
+    24% 51%,
+    25.5% 51%,
+    25.5% 56%,
+    27% 52%,
+    30% 60%,
+    30% 55%,
+    29% 55%,
+    32.5% 42%,
+    32.7% 36%,
+    33% 42%,
+    36% 55%,
+    34.5% 55%,
+    34.5% 72%,
+    38% 73%,
+    44% 77%,
+    54% 83%,
+    65% 84%,
+    69% 81%,
+    72% 81%,
+    77% 76%,
+    81% 74%,
+    86% 69%,
+    89% 69%,
+    92% 67%,
+    91.5% 54%,
+    87% 48%,
+    85% 41%,
+    81% 39%,
+    79% 35%,
+    82% 38%,
+    85% 39%,
+    83% 30%,
+    84% 23%,
+    84% 30%,
+    88% 44%,
+    92% 48%,
+    94% 37%,
+    92% 26%,
+    89% 23%,
+    87% 15%,
+    90% 21%,
+    93% 24%,
+    94% 18%,
+    98% 5%,
+    95% 20%,
+    95% 28%,
+    96% 38%,
+    99% 31%,
+    100% 24%,
+    100% 36%,
+    96% 45%,
+    95% 55%,
+    99% 52%,
+    100% 50%,
+    100% 55%,
+    95% 61%,
+    95% 67%,
+    100% 63%,
+    100% 100%,
+    0 100%
+  );
+  --ytmd-sleeve:
+    linear-gradient(110deg, transparent 29%, #92b353 31% 54%, #526846 56% 67%, transparent 69%) 52% 10% / 18% 17% no-repeat,
+    radial-gradient(circle at 87% 16%, #ffda70 1%, transparent 2%), radial-gradient(circle at 14% 27%, #f5954b 1%, transparent 2%),
+    radial-gradient(circle at 46% 62%, #843437, var(--bg-control) 65%, #210f2a);
+  --ytmd-inset: 22% 8% 12%;
+  --ytmd-mark:
+    radial-gradient(ellipse 26% 52% at center, #ffbb46, #e85618 92%, #7c1a19 95%, transparent 98%),
+    radial-gradient(ellipse 36% 50% at 36% 51%, #ffb130, #f36c1a 87%, #9f2722 94%, transparent 97%),
+    radial-gradient(ellipse 36% 50% at 64% 51%, #ffb130, #f36c1a 87%, #9f2722 94%, transparent 97%),
+    linear-gradient(180deg, #ffa127 22%, var(--ytmd-glint) 81%, #7b2123);
+  --ytmd-cut: ellipse(50% 49% at 50% 50%);
+  --ytmd-foil:
+    conic-gradient(from 146deg at 50% 0%, #2b0e1c 68deg, transparent 69deg) 34% 42% / 17% 15% no-repeat,
+    conic-gradient(from 146deg at 50% 0%, #2b0e1c 68deg, transparent 69deg) 66% 42% / 17% 15% no-repeat,
+    linear-gradient(#fc8825, #fc8825) 42% 60% / 6% 6% no-repeat, linear-gradient(#e76b19, #e76b19) 56% 72% / 7% 7% no-repeat,
+    radial-gradient(ellipse 24% 92% at 50% -16%, transparent 37%, #2b0e1c 40% 87%, transparent 90%) 50% 70% / 100% 23% no-repeat;
+  --ytmd-lift: scale(1.045) rotate(-6deg);
+  --ytmd-selection: linear-gradient(108deg, #673028, #4b223b 32%, #3c234e);
+  --ytmd-frame: 0 0 0 2px #914a36, 0 6px 30px #ba443329, 0 15px 54px #130617ab;
+  --ytmd-cap: radial-gradient(ellipse at 48% 20%, #ffe598, var(--accent) 57%, #f06721 96%);
+  --ytmd-bevel: inset 0 1px #fff4c5, inset 0 -3px var(--ytmd-glint), 0 0 18px #f4652845;
+  --ytmd-rail: linear-gradient(90deg, var(--ytmd-highlight), #ff9161 65%, var(--accent));
+  --ytmd-deck: radial-gradient(ellipse 36% 130% at 0 100%, #762f39, transparent), linear-gradient(96deg, #2d1230, #21142c 61%, var(--bg-control));
+}

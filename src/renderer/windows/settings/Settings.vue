@@ -7,6 +7,7 @@ import { type MemoryStoreSchema, type StoreSchema } from "~shared/store/schema";
 import { type AuthToken } from "~shared/integrations/companion-server/types";
 import { type AddonDescriptor } from "~shared/addons/sdk";
 import { type ThemeDescriptor } from "~shared/themes/sdk";
+import type { SeasonChoice } from "~shared/themes/seasons";
 import { createStagedSettings, stagedSettingsKey } from "./use-staged-settings";
 import { settingsShellKey } from "./context";
 import GeneralTab from "./tabs/GeneralTab.vue";
@@ -190,8 +191,8 @@ async function runThemeAction(action: () => Promise<{ ok: boolean; reason?: stri
   if (window.ytmd.themes) themes.value = await window.ytmd.themes.getAll();
 }
 
-async function setActiveTheme(id: string | null) {
-  await runThemeAction(() => themeBridge().setActive(id));
+async function setActiveTheme(id: string | null, season?: SeasonChoice) {
+  await runThemeAction(() => themeBridge().setActive(id, season));
 }
 
 function themeBridge() {

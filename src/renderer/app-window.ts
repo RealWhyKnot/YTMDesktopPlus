@@ -4,6 +4,7 @@ import type { StoreSchema, MemoryStoreSchema } from "~shared/store/schema";
 import type { MemoryStore } from "./store-ipc/memory-store";
 import type { AddonDescriptor } from "~shared/addons/sdk";
 import type { ThemeDescriptor, ThemeActionResult } from "~shared/themes/sdk";
+import type { SeasonChoice } from "~shared/themes/seasons";
 import type { ThemeBridge } from "./windows/theme-bridge";
 
 export type AppWindow = Window & {
@@ -31,7 +32,7 @@ export type AppWindow = Window & {
     themes?: {
       getAll: () => Promise<ThemeDescriptor[]>;
       rescan: () => Promise<ThemeDescriptor[]>;
-      setActive: (id: string | null) => Promise<ThemeActionResult>;
+      setActive: (id: string | null, season?: SeasonChoice) => Promise<ThemeActionResult>;
       create: () => Promise<ThemeActionResult>;
       duplicate: (id: string) => Promise<ThemeActionResult>;
       exportTheme: (id: string) => Promise<ThemeActionResult>;

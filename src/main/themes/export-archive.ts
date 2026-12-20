@@ -1,7 +1,9 @@
 import fs from "fs";
 import path from "path";
 import { zipSync } from "fflate";
+import type { ThemeManifest } from "~shared/themes/sdk";
 import { ALLOWED_THEME_EXTENSIONS } from "./allowed-extensions";
+import { THEME_MANIFEST_NAME } from "./loader";
 
 function collectFiles(root: string, prefix: string, into: Map<string, Uint8Array>): void {
   for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
@@ -17,11 +19,12 @@ function collectFiles(root: string, prefix: string, into: Map<string, Uint8Array
   }
 }
 
-export function exportTheme(themeDir: string, destination: string): { exported: true } | { exported: false; reason: string } {
+export function exportTheme(themeDir: string, destination: string, resolved?: ThemeManifest): { exported: true } | { exported: false; reason: string } {
   const id = path.basename(themeDir);
   const files = new Map<string, Uint8Array>();
   try {
     collectFiles(themeDir, id, files);
+    if (resolved) files.set(`${id}/${THEME_MANIFEST_NAME}`, Buffer.from(JSON.stringify(resolved, null, 2) + "\n"));
   } catch (error) {
     return { exported: false, reason: `the theme could not be read: ${String(error)}` };
   }

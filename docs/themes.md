@@ -10,14 +10,24 @@ If you want to add behaviour or new UI instead of restyling what's there, you
 want an [addon](addons.md). The loader tells you that if you put `main` or
 `ytmScripts` in a theme manifest.
 
-The app includes sixteen themes. Five use light palettes. Each theme has a
-background, a matching graphic in Settings and its own playback controls.
+The app has 17 themes. Each has its own background, thumbnail and playback controls.
 
 ## Picking a theme
 
 Open Settings and choose Themes. Pick a theme to try it immediately. A checkmark
 shows which one is active. Choose Default to use YouTube Music’s own styling.
 Your add-ons and desktop controls stay available.
+
+Choose [Seasonal](https://ytmdesktopplus.com/?theme=seasonal#themes) to follow your
+computer’s calendar. Spring starts in March, Summer in June and Autumn in
+September. Halloween takes over in October. Autumn returns in November.
+
+[Christmas](https://ytmdesktopplus.com/?theme=seasonal&season=christmas#themes)
+runs from December 1 to 26. New Year lasts from December 27 to January 5,
+then Winter stays until March.
+
+To keep a favourite year-round, pick it from the Season menu. The app remembers
+your choice after a restart. Choose Automatic to follow the calendar again.
 
 Try [Velvet](https://ytmdesktopplus.com/?theme=velvet#themes) on the website.
 Drag the playhead to move the light across the curtains. Switch themes at any
@@ -30,10 +40,9 @@ The quickest start is to copy a working theme.
 1. Open Settings, go to Themes and pick the one closest to what you want.
 2. Under **Manage themes**, click **Duplicate to edit**. The app switches to
    the copy and opens its folder.
-3. Edit `theme.css` and save. The app repaints as you type, without a restart.
+3. Edit the stylesheet listed under `styles` in `theme.json` and save. The app repaints as you type, without a restart.
 
-That live loop is the whole workflow. The card shows an eye next to any theme
-being watched, which tells you editing is live.
+An eye next to the theme name under **Manage themes** means live reloading is on.
 
 "New theme" starts from a blank palette instead, if nothing bundled is close.
 If a pair of your colours would be hard to read, the card warns you and shows

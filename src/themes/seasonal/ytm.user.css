@@ -1,0 +1,15 @@
+ytmusic-player-bar .time-info.ytmusic-player-bar {
+  color: var(--accent) !important;
+}
+
+ytmusic-chip-cloud-chip-renderer a[aria-selected="false"] {
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+@media (hover: hover) {
+  ytmusic-two-row-item-renderer:hover .image-wrapper {
+    box-shadow:
+      0 0 0 2px var(--bg),
+      0 0 0 3px var(--accent);
+  }
+}

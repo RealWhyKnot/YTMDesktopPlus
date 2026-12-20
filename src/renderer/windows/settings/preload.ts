@@ -1,4 +1,5 @@
 import { invokeValue } from "../../ipc-values";
+import type { SeasonChoice } from "~shared/themes/seasons";
 import { arrayOf, isString, isBoolean, isUndefined, nullable } from "~shared/validation";
 import { isAddonDescriptor } from "~shared/addons/validate-descriptor";
 import { isThemeDescriptor, isThemeActionResult } from "~shared/themes/validate-descriptor";
@@ -46,7 +47,7 @@ contextBridge.exposeInMainWorld("ytmd", {
   themes: {
     getAll: async () => await invokeValue("themes:getAll", arrayOf(isThemeDescriptor)),
     rescan: async () => await invokeValue("themes:rescan", arrayOf(isThemeDescriptor)),
-    setActive: async (id: string | null) => await invokeValue("themes:setActive", isThemeActionResult, id),
+    setActive: async (id: string | null, season?: SeasonChoice) => await invokeValue("themes:setActive", isThemeActionResult, id, season),
     create: async () => await invokeValue("themes:create", isThemeActionResult),
     duplicate: async (id: string) => await invokeValue("themes:duplicate", isThemeActionResult, id),
     exportTheme: async (id: string) => await invokeValue("themes:export", isThemeActionResult, id),

@@ -1,3 +1,5 @@
+import type { SeasonalAppearance } from "./seasons";
+
 export const THEME_API_VERSION = 1;
 
 export const THEME_ID_PATTERN = /^[a-z0-9][a-z0-9-]{1,63}$/;
@@ -38,6 +40,7 @@ export type ThemeDescriptor = {
   swatch: string[];
   previewTokens?: ThemeTokens;
   watching: boolean;
+  seasonal?: SeasonalAppearance;
 };
 
 export type ThemeTokens = Record<string, string>;

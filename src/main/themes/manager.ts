@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import type { ActiveTheme, ThemeCss, ThemeDescriptor, ThemeManifest, ThemeTokens } from "~shared/themes/sdk";
 import { CONTRAST_PAIRS, contrast, resolveToken } from "~shared/themes/contrast";
+import { isSeasonChoice, seasonOn, untilMidnight, type SeasonChoice } from "~shared/themes/seasons";
 import { bundleThemeFile, inlineAsset } from "./css-bundle";
 import { BASE_LAYER_FOLDER, scanThemeFolder, scanThemes, type ThemeScan } from "./loader";
 import { themeApiSupported, themeSatisfiesApp } from "./validate-manifest";
@@ -40,8 +41,10 @@ export type ThemeManagerServices = {
   userThemesDir: string;
   appVersion: string;
   getActiveId(): string | null;
-  setActiveId(id: string | null): void;
+  getSeason?(): SeasonChoice | undefined;
+  setActiveId(id: string | null, season?: SeasonChoice): void;
   onChanged(css: ThemeCss, active: ActiveTheme): void;
+  onCatalogChanged?(): void;
   log: { info(...args: unknown[]): void; warn(...args: unknown[]): void };
   watchBundled?: boolean;
 };
@@ -96,6 +99,7 @@ export class ThemeManager {
   private tokens: ThemeTokens = {};
   private watchers: fs.FSWatcher[] = [];
   private rebuildTimer: NodeJS.Timeout | null = null;
+  private calendarTimer?: NodeJS.Timeout;
   private listeners = new Set<(theme: ActiveTheme) => void>();
 
   private services: ThemeManagerServices;
@@ -230,8 +234,18 @@ export class ThemeManager {
       const ytm = this.bundleThemeFields(scan, ["ytmStyles"]);
       descriptor.warnings = this.warningsFromTokens(scan, baseLayer, [...appAndShared.warnings, ...ytm.warnings], { ...appAndShared.tokens, ...ytm.tokens });
     }
-    descriptor.swatch = this.swatchFromTokens(baseLayer.appTokens, appAndShared.tokens);
-    descriptor.previewTokens = sleeveTokens(scan, appAndShared.tokens);
+    this.applyPalette(theme, baseLayer, appAndShared.tokens);
+  }
+
+  private applyPalette(theme: LoadedTheme, base: BaseLayerCache, tokens: ThemeTokens): void {
+    const { descriptor, scan } = theme;
+    descriptor.swatch = this.swatchFromTokens(base.appTokens, tokens);
+    descriptor.previewTokens = sleeveTokens(scan, tokens);
+    const color = tokens["--bg"];
+    const symbolColor = tokens["--titlebar-symbol"];
+    if (descriptor.seasonal && color && symbolColor) {
+      descriptor.manifest = { ...descriptor.manifest, titleBarOverlay: { color, symbolColor } };
+    }
   }
 
   private warningsFromTokens(scan: ThemeScan, baseLayer: BaseLayerCache, bundleWarnings: string[], ownTokens: ThemeTokens): string[] {
@@ -288,7 +302,46 @@ export class ThemeManager {
     return { css: parts.join("\n"), warnings };
   }
 
+  private scheduleCalendar(now: Date): void {
+    clearTimeout(this.calendarTimer);
+    this.calendarTimer = setTimeout(() => this.checkCalendar(), untilMidnight(now));
+    this.calendarTimer.unref();
+  }
+
+  public checkCalendar(): void {
+    const theme = this.themes.find(({ descriptor }) => descriptor.seasonal)?.descriptor;
+    if (theme?.seasonal?.choice !== "auto") return;
+    const now = new Date();
+    if (theme.seasonal.current === seasonOn(now)) {
+      this.scheduleCalendar(now);
+    } else if (theme.active) {
+      this.rebuild();
+    } else {
+      this.resolveSeasonalTheme();
+      this.services.onCatalogChanged?.();
+    }
+  }
+
+  private resolveSeasonalTheme(): void {
+    clearTimeout(this.calendarTimer);
+    const theme = this.themes.find(({ scan }) => scan.origin === "bundled" && scan.manifest?.id === "seasonal");
+    if (!theme?.scan.manifest || theme.descriptor.state !== "ok") return;
+    const saved = this.services.getSeason?.();
+    const choice = isSeasonChoice(saved) ? saved : "auto";
+    const now = new Date();
+    const current = choice === "auto" ? seasonOn(now) : choice;
+    if (choice === "auto") this.scheduleCalendar(now);
+    const previous = theme.descriptor.seasonal;
+    if (previous?.choice === choice && previous.current === current) return;
+    const styles = [current === "winter" ? "theme.css" : `${current}.css`];
+    const manifest = { ...theme.scan.manifest, styles };
+    theme.scan = { ...theme.scan, manifest };
+    theme.descriptor = { ...theme.descriptor, manifest, seasonal: { choice, current } };
+    theme.isDescribed = false;
+  }
+
   private rebuild(baseLayer?: BaseLayerCache): void {
+    this.resolveSeasonalTheme();
     const activeId = this.services.getActiveId();
     const active = this.themes.find((theme) => theme.descriptor.manifest.id === activeId && theme.descriptor.state === "ok") ?? null;
 
@@ -313,8 +366,7 @@ export class ThemeManager {
         ...parseTokens(ytm.css),
       };
       active.descriptor.warnings = this.warningsFromTokens(active.scan, base, [...shared.warnings, ...app.warnings, ...ytm.warnings], ownTokens);
-      active.descriptor.swatch = this.swatchFromTokens(base.appTokens, appAndSharedTokens);
-      active.descriptor.previewTokens = sleeveTokens(active.scan, appAndSharedTokens);
+      this.applyPalette(active, base, appAndSharedTokens);
       active.descriptor.watching = active.descriptor.origin === "user" || this.services.watchBundled === true;
       active.isDescribed = true;
     }
@@ -416,7 +468,8 @@ export class ThemeManager {
     return { color: overlay.color, symbolColor: overlay.symbolColor, height: DEFAULT_TITLE_BAR_OVERLAY.height };
   }
 
-  public setActive(id: string | null): { ok: true } | { ok: false; reason: string } {
+  public setActive(id: string | null, season?: SeasonChoice): { ok: true } | { ok: false; reason: string } {
+    if (season !== undefined && (id !== "seasonal" || !isSeasonChoice(season))) return { ok: false, reason: "invalid season" };
     if (id !== null) {
       let target = this.themes.find((theme) => theme.descriptor.manifest.id === id);
       if (!target && !this.isCatalogScanned) {
@@ -424,9 +477,10 @@ export class ThemeManager {
         target = this.themes.find((theme) => theme.descriptor.manifest.id === id);
       }
       if (!target) return { ok: false, reason: "that theme is not installed" };
+      if (season !== undefined && !target.descriptor.seasonal) return { ok: false, reason: "this theme has no seasons" };
       if (target.descriptor.state !== "ok") return { ok: false, reason: target.descriptor.error ?? "that theme cannot be applied" };
     }
-    this.services.setActiveId(id);
+    this.services.setActiveId(id, season);
     this.rebuild();
     this.services.log.info("Theme set to " + (id ?? "none"));
     return { ok: true };
@@ -444,7 +498,7 @@ export class ThemeManager {
     this.ensureCatalog();
     const source = this.themes.find((theme) => theme.descriptor.manifest.id === id);
     if (!source) return { ok: false, reason: "that theme is not installed" };
-    const result = duplicateTheme(source.scan.dir, this.services.userThemesDir);
+    const result = duplicateTheme(source.scan.dir, this.services.userThemesDir, source.descriptor.seasonal ? source.descriptor.manifest : undefined);
     if ("reason" in result) return { ok: false, reason: result.reason };
     this.refresh();
     this.setActive(result.manifest.id);
@@ -456,7 +510,7 @@ export class ThemeManager {
     const source = this.themes.find((theme) => theme.descriptor.manifest.id === id);
     if (!source) return { ok: false, reason: "that theme is not installed" };
     const { exportTheme } = await import("./export-archive");
-    const result = exportTheme(source.scan.dir, destination);
+    const result = exportTheme(source.scan.dir, destination, source.descriptor.seasonal ? source.descriptor.manifest : undefined);
     if ("reason" in result) return { ok: false, reason: result.reason };
     return { ok: true };
   }
@@ -471,6 +525,7 @@ export class ThemeManager {
   }
 
   public dispose(): void {
+    clearTimeout(this.calendarTimer);
     if (this.rebuildTimer) clearTimeout(this.rebuildTimer);
     this.rebuildTimer = null;
     this.stopWatching();

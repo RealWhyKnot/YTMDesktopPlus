@@ -1,5 +1,6 @@
 import type { ThemeActionResult, ThemeCss, ThemeDescriptor, ThemeManifest } from "./sdk";
 import { isRecord } from "../unknown";
+import { isSeason, isSeasonChoice } from "./seasons";
 import { arrayOf, isBoolean, isNumber, isString, objectOf, optional, recordOf } from "../validation";
 
 export const isThemeManifestData = objectOf<ThemeManifest>({
@@ -29,6 +30,7 @@ export const isThemeDescriptor = objectOf<ThemeDescriptor>({
   swatch: arrayOf(isString),
   previewTokens: optional(recordOf(isString)),
   watching: isBoolean,
+  seasonal: optional(objectOf({ choice: isSeasonChoice, current: isSeason })),
 });
 
 export const isThemeCss = objectOf<ThemeCss>({ app: isString, ytm: isString, addonWindow: isString });

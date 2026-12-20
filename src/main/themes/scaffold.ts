@@ -50,7 +50,7 @@ function freeId(themesDir: string, baseId: string): string {
   return candidate;
 }
 
-export function duplicateTheme(sourceDir: string, themesDir: string): DuplicateResult {
+export function duplicateTheme(sourceDir: string, themesDir: string, resolved?: ThemeManifest): DuplicateResult {
   let manifest: unknown;
   try {
     manifest = JSON.parse(fs.readFileSync(path.join(sourceDir, THEME_MANIFEST_NAME), "utf8"));
@@ -69,7 +69,7 @@ export function duplicateTheme(sourceDir: string, themesDir: string): DuplicateR
     return { duplicated: false, reason: `the theme could not be copied: ${String(error)}` };
   }
 
-  const copied: ThemeManifest = { ...manifest, id, name: `${manifest.name} copy` };
+  const copied: ThemeManifest = { ...(resolved ?? manifest), id, name: `${manifest.name} copy` };
   fs.writeFileSync(path.join(target, THEME_MANIFEST_NAME), `${JSON.stringify(copied, null, 2)}\n`, "utf8");
   return { duplicated: true, manifest: copied, dir: target };
 }

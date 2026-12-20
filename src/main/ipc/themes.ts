@@ -1,12 +1,13 @@
 import type { WebContents } from "electron";
 import type { ThemeCss, ThemeDescriptor } from "~shared/themes/sdk";
+import { isSeasonChoice, type SeasonChoice } from "~shared/themes/seasons";
 import type { IpcRegistrar } from "./registrar";
 
 export type ThemeIpcDeps = {
   descriptors(): ThemeDescriptor[];
   getCss(): ThemeCss;
   rescan(): void;
-  setActive(id: string | null): { ok: true } | { ok: false; reason: string };
+  setActive(id: string | null, season?: SeasonChoice): { ok: true } | { ok: false; reason: string };
   create(): { ok: true; id: string; dir: string } | { ok: false; reason: string };
   duplicate(id: string): { ok: true; id: string; dir: string } | { ok: false; reason: string };
   exportTo(id: string, destination: string): Promise<{ ok: true } | { ok: false; reason: string }> | { ok: true } | { ok: false; reason: string };
@@ -39,7 +40,11 @@ export function registerThemeIpc(ipc: IpcRegistrar, deps: ThemeIpcDeps): void {
 
   ipc.handle("themes:setActive", (event, ...args) => {
     if (!deps.isSettingsSender(event.sender)) return { ok: false, reason: "not allowed" };
-    const id = args[0];
+    const [id, season] = args;
+    if (season !== undefined) {
+      if (id !== "seasonal" || !isSeasonChoice(season)) return { ok: false, reason: "invalid season" };
+      return deps.setActive(id, season);
+    }
     if (id === null) return deps.setActive(null);
     if (typeof id === "string") return deps.setActive(id);
     return { ok: false, reason: "not allowed" };

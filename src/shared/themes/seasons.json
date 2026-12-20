@@ -1,0 +1,9 @@
+{
+  "spring": { "name": "Spring", "starts": [301] },
+  "summer": { "name": "Summer", "starts": [601] },
+  "autumn": { "name": "Autumn", "starts": [901, 1101] },
+  "winter": { "name": "Winter", "starts": [106] },
+  "halloween": { "name": "Halloween", "starts": [1001] },
+  "christmas": { "name": "Christmas", "starts": [1201] },
+  "new-year": { "name": "New Year", "starts": [101, 1227] }
+}
