@@ -3,6 +3,11 @@ export function runScript(payload: unknown) {
   type Line = { text: string; start: number | null; end: number | null; words?: Word[] };
   type Data = { videoId: string; lines?: Line[] | null; timed?: boolean; source?: string | null };
   type MountedLine = Omit<Line, "text"> & { element: HTMLDivElement; spans: NodeListOf<Element> };
+  type PlayerApi = {
+    getVideoData?: () => unknown;
+    getCurrentTime?: () => unknown;
+    seekTo?: (seconds: number, allowSeekAhead: boolean) => unknown;
+  };
   type State = {
     data: Data | null;
     root: HTMLDivElement | null;
@@ -52,10 +57,11 @@ export function runScript(payload: unknown) {
       (value.source === undefined || value.source === null || typeof value.source === "string")
     );
   }
-  function isPlayerApi(value: unknown): value is { getVideoData?: () => unknown; seekTo?: (seconds: number, allowSeekAhead: boolean) => unknown } {
+  function isPlayerApi(value: unknown): value is PlayerApi {
     return (
       isRecord(value) &&
       (value.getVideoData === undefined || typeof value.getVideoData === "function") &&
+      (value.getCurrentTime === undefined || typeof value.getCurrentTime === "function") &&
       (value.seekTo === undefined || typeof value.seekTo === "function")
     );
   }
@@ -103,6 +109,18 @@ export function runScript(payload: unknown) {
       console.warn("Lyrics could not read the current track", error);
       return null;
     }
+  };
+
+  const findVideo = () => document.querySelector<HTMLVideoElement>("ytmusic-player video") ?? document.querySelector("video");
+
+  const songTime = (video: HTMLVideoElement) => {
+    let seconds: unknown;
+    try {
+      seconds = playerApi()?.getCurrentTime?.();
+    } catch {
+      seconds = undefined;
+    }
+    return typeof seconds === "number" && Number.isFinite(seconds) && seconds >= 0 ? seconds : video.currentTime;
   };
 
   const adPlaying = () => {
@@ -259,8 +277,12 @@ export function runScript(payload: unknown) {
 
   const scrollToActive = (isSmooth: boolean) => {
     const tab = state.tab;
-    const line = state.lines[state.active] ?? state.lines[state.passed];
-    if (!tab || !line) return;
+    if (!tab) return;
+    const line = state.lines[state.active];
+    if (!line) {
+      if (state.snapNext && state.passed < 0) tab.scrollTo({ top: 0, behavior: "auto" });
+      return;
+    }
     const offset = line.element.getBoundingClientRect().top - tab.getBoundingClientRect().top + tab.scrollTop;
     const top = Math.max(0, offset - tab.clientHeight * ANCHOR + line.element.offsetHeight / 2);
     tab.scrollTo({ top: top, behavior: isSmooth && !reducedMotion() ? "smooth" : "auto" });
@@ -273,9 +295,10 @@ export function runScript(payload: unknown) {
       return;
     }
 
-    const video = state.video?.isConnected ? state.video : document.querySelector("video");
+    if (!tab.classList.contains("ytmd-lyrics-on")) return;
+    const video = state.video?.isConnected ? state.video : findVideo();
     bindVideo(video);
-    const time = video && !adPlaying() ? video.currentTime * 1000 + leadMs : -1;
+    const time = video && !adPlaying() ? songTime(video) * 1000 + leadMs : -1;
     const spot = time < 0 ? { passed: -1, active: -1 } : locate(time);
 
     if (spot.active !== state.active || spot.passed !== state.passed) {
@@ -395,7 +418,8 @@ export function runScript(payload: unknown) {
       state.snapNext = true;
       state.root.style.setProperty("--ytmd-lyrics-tail", `${Math.round(height * (1 - ANCHOR))}px`);
     }
-    const video = state.video?.isConnected ? state.video : document.querySelector("video");
+    const video = findVideo();
+    if (video !== state.video) state.snapNext = true;
     bindVideo(video);
     if (data.timed && !state.frame && ((video !== null && !video.paused) || state.snapNext || state.holdUntil > 0)) {
       state.frame = requestAnimationFrame(tick);
@@ -426,6 +450,7 @@ export function runScript(payload: unknown) {
       return true;
     }
     if (isData(next)) {
+      if (next.videoId !== state.data?.videoId) state.holdUntil = 0;
       state.data = next;
       state.layout = "";
       render();
