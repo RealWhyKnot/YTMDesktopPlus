@@ -12,8 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/RealWhyKnot/YTMDesktopPlus/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/RealWhyKnot/YTMDesktopPlus?label=&amp;style=flat&amp;labelColor=202024&amp;color=ba2143"></a>
-  <a href="https://github.com/RealWhyKnot/YTMDesktopPlus/releases"><img alt="Downloads" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fytmdesktopplus.com%2Fdownload%2Fbadge.json&amp;style=flat&amp;labelColor=202024&amp;color=4b484f"></a>
-  <a href="https://ytmdesktopplus.com"><img alt="ytmdesktopplus.com status" src="https://img.shields.io/website?url=https%3A%2F%2Fytmdesktopplus.com%2Fhealth&amp;label=site&amp;up_message=online&amp;down_message=offline&amp;style=flat&amp;labelColor=202024&amp;up_color=16705a&amp;down_color=af2842"></a>
+  <a href="https://ytmdesktopplus.com"><img alt="ytmdesktopplus.com status" src="https://img.shields.io/website?url=https%3A%2F%2Fytmdesktopplus.com%2F&amp;label=site&amp;up_message=online&amp;down_message=offline&amp;style=flat&amp;labelColor=202024&amp;up_color=16705a&amp;down_color=af2842"></a>
 </p>
 
 YTMDesktop+ adds synced lyrics, crossfades, Listen Along rooms, and AI song labels to YouTube Music. You can also change themes, share what you’re playing on Discord, and scrobble to Last.fm.
