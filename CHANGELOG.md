@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- feat: bring out motion during playback
+- fix: follow the song clock in lyrics
 - feat: add a seasonal theme
 - feat: draw themes behind the music
 - feat: redraw all 16 bundled themes
