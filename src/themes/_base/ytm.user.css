@@ -348,6 +348,12 @@ ytmusic-player-queue-item[selected] {
   initial-value: 0.5;
 }
 
+@property --ytmd-elapsed {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
 @container style(--ytmd-light) {
   body,
   .background-gradient.ytmusic-browse-response {
@@ -400,8 +406,38 @@ ytmusic-player-queue-item[selected] {
   @media (prefers-reduced-motion: no-preference) {
     ytmusic-app-layout > #content::before,
     ytmusic-player-page:not([is-fullscreen])::before {
-      translate: calc((var(--ytmd-position) - 0.5) * var(--ytmd-pan, 0%)) calc((var(--ytmd-position) - 0.5) * var(--ytmd-rise, 0%));
-      transition: translate calc(var(--motion-slow) * 2.5) linear;
+      --ytmd-elapsed: inherit;
+      --ytmd-wave: calc(sin(var(--ytmd-elapsed) * 0.32) + 0.22 * sin(var(--ytmd-elapsed) * 0.57));
+      --ytmd-x: calc((var(--ytmd-position) - 0.5) * var(--ytmd-pan, 0%) + var(--ytmd-wave) * var(--ytmd-sway, 0%));
+      --ytmd-y: calc((var(--ytmd-position) - 0.5) * var(--ytmd-rise, 0%));
+
+      translate: var(--ytmd-x) var(--ytmd-y);
+      opacity: calc(0.8 + 0.1 * sin(var(--ytmd-elapsed) * 0.74));
+      transition-property: none;
+    }
+
+    @container style(--ytmd-smooth: 1) {
+      ytmusic-app-layout > #content::before,
+      ytmusic-player-page:not([is-fullscreen])::before {
+        transition-property: translate, opacity;
+        transition-duration: 270ms;
+        transition-timing-function: linear;
+
+        @container style(--ytmd-flow) {
+          transition-property: --ytmd-elapsed, --ytmd-position;
+        }
+      }
+    }
+
+    @container style(--ytmd-flow) {
+      ytmusic-app-layout > #content::before,
+      ytmusic-player-page:not([is-fullscreen])::before {
+        --ytmd-drop: calc(var(--ytmd-y) + var(--ytmd-elapsed) * var(--ytmd-flow));
+
+        background-size: 100% 50%;
+        scale: 1 2;
+        translate: var(--ytmd-x) calc(mod(50% + var(--ytmd-drop), 100%) - 50%);
+      }
     }
   }
 }

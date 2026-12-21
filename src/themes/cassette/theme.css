@@ -35,8 +35,11 @@
   --ytmd-scene:
     radial-gradient(circle at 70% 10%, #ffcb7822 0.5px, transparent 1px) 0 0 / 5px 5px, radial-gradient(ellipse 94% 80% at 39% -13%, #493323, transparent),
     linear-gradient(155deg, #201812 28%, var(--bg) 68%, #321c14);
-  --ytmd-light: radial-gradient(ellipse 24% 72% at 36% 84%, #f8763b24, transparent), radial-gradient(ellipse 18% 34% at 40% 3%, #ffda7e22, transparent);
+  --ytmd-light:
+    linear-gradient(112deg, transparent 23%, #ff9b350b 29%, #ffad4412 31%, transparent 31.3% 50%, #ed6c3111 50.2%, transparent 58%),
+    radial-gradient(ellipse 24% 72% at 36% 84%, #f8763b1d, transparent), radial-gradient(ellipse 18% 34% at 40% 3%, #ffda7e13, transparent);
   --ytmd-pan: 42%;
+  --ytmd-sway: 10.5%;
   --ytmd-foreground:
     radial-gradient(
       ellipse 88% 130% at -10% -25%,

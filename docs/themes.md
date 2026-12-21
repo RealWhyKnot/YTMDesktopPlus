@@ -171,8 +171,11 @@ properties for artwork and playback controls.
 | `--ytmd-foreground` | Fixed layer in front of the light, behind the music and controls                                                                           |
 | `--ytmd-contour`    | Optional clip path for the foreground, such as the skyline in Neon Drive                                                                   |
 | `--ytmd-position`   | Playback progress from 0 to 1. The app sets it on the browse and player panels.                                                            |
+| `--ytmd-elapsed`    | Seconds into the song, including fractions. Set by the app.                                                                                |
 | `--ytmd-pan`        | Horizontal travel of the light over one track. Negative values move it left.                                                               |
 | `--ytmd-rise`       | Vertical travel of the light over one track. Negative values move it up.                                                                   |
+| `--ytmd-sway`       | Side-to-side travel as the song plays.                                                                                                     |
+| `--ytmd-flow`       | Vertical travel per second for repeating patterns. Use a negative percentage to drift upward.                                              |
 | `--ytmd-sleeve`     | Background for a bundled theme’s thumbnail in the picker                                                                                   |
 | `--ytmd-mark`       | Graphic on the thumbnail                                                                                                                   |
 | `--ytmd-cut`        | Clip path for the graphic                                                                                                                  |
@@ -230,6 +233,10 @@ In Neon Drive’s `theme.css`, the sky sits behind a strip of buildings.
 The light moves between the two as the song plays. Drag the playhead to
 see how it looks behind track names at either end of the song. With reduced
 motion on, the light stays in the middle of its path.
+
+To check the light’s position in DevTools, inspect `--ytmd-x` and `--ytmd-y`
+on `::before`. The app calculates `--ytmd-wave` for the sway and `--ytmd-drop`
+for falling snow or rising embers.
 
 Themes can animate. Write ordinary `transition` and `animation` rules in any of
 your stylesheets and take durations and easing from the tokens:

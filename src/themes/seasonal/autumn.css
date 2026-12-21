@@ -31,15 +31,20 @@
     radial-gradient(circle at 31% 39%, #945d2a 0 12%, #8c5129 12.4%, #e7883c2b 13%, transparent 23%),
     radial-gradient(ellipse 82% 40% at 37% 53%, #7f4331, transparent), linear-gradient(166deg, #2c1923, #54252e 52%, #301b1f);
   --ytmd-light:
-    radial-gradient(ellipse 0.8% 0.37% at 12% 44%, #935731 72%, transparent 90%), radial-gradient(ellipse 0.31% 0.86% at 17% 28%, #9b462d 72%, transparent 95%),
-    radial-gradient(ellipse 0.52% 0.31% at 24% 61%, #db87454a 72%, transparent 94%),
-    radial-gradient(ellipse 0.56% 0.48% at 35% 37%, #7f3927 77%, transparent 94%), radial-gradient(ellipse 0.7% 0.4% at 44% 16%, #98512c 75%, transparent 94%),
-    radial-gradient(ellipse 0.4% 0.81% at 50% 54%, #893528 76%, transparent 99%), radial-gradient(ellipse 0.6% 0.39% at 61% 40%, #995128 78%, transparent 94%),
-    radial-gradient(ellipse 0.37% 0.72% at 73% 29%, #9b4c26 67%, transparent 95%),
-    radial-gradient(ellipse 0.58% 0.42% at 84% 61%, #924025 78%, transparent 93%), radial-gradient(ellipse 13% 1.5% at 20% 45%, #5121319c, transparent),
+    radial-gradient(ellipse 0.86% 0.42% at 19% 8%, #91552b 70%, transparent), radial-gradient(ellipse 0.55% 0.9% at 68% 81%, #953e26 65%, transparent),
+    radial-gradient(ellipse 0.82% 0.46% at 45% 78%, #9e5128 70%, transparent), radial-gradient(ellipse 0.65% 0.48% at 79% 11%, #9c4129 72%, transparent),
+    radial-gradient(ellipse 0.68% 0.37% at 31% 91%, #e483352f 76%, transparent), radial-gradient(ellipse 1.2% 0.48% at 12% 44%, #935731 72%, transparent 90%),
+    radial-gradient(ellipse 0.46% 1.12% at 17% 28%, #9b462d 72%, transparent 95%),
+    radial-gradient(ellipse 0.78% 0.4% at 24% 61%, #db87454a 72%, transparent 94%),
+    radial-gradient(ellipse 0.84% 0.62% at 35% 37%, #7f3927 77%, transparent 94%),
+    radial-gradient(ellipse 1.05% 0.52% at 44% 16%, #98512c 75%, transparent 94%), radial-gradient(ellipse 0.6% 1.05% at 50% 54%, #893528 76%, transparent 99%),
+    radial-gradient(ellipse 0.9% 0.51% at 61% 40%, #995128 78%, transparent 94%), radial-gradient(ellipse 0.55% 0.94% at 73% 29%, #9b4c26 67%, transparent 95%),
+    radial-gradient(ellipse 0.87% 0.55% at 84% 61%, #924025 78%, transparent 93%), radial-gradient(ellipse 13% 1.5% at 20% 45%, #5121319c, transparent),
     radial-gradient(ellipse 19% 2% at 64% 31%, #55203584, transparent);
   --ytmd-pan: 23%;
   --ytmd-rise: 31%;
+  --ytmd-sway: 3.8%;
+  --ytmd-flow: 2.85%;
   --ytmd-foreground:
     radial-gradient(ellipse 74% 41% at 19% 117%, #2c171b 97%, #4e2520 99.5%, transparent 100%),
     radial-gradient(ellipse 69% 54% at 97% 127%, #3f1f20 96%, #55281e 99.5%, transparent 100%),

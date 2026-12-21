@@ -41,6 +41,7 @@
     linear-gradient(90deg, transparent 20%, #14a5c215 42%, #1683b130 42%, #1683b130 calc(42% + 1px), transparent calc(42% + 1px)),
     radial-gradient(ellipse 23% 60% at 48% 50%, #ffffff86, transparent);
   --ytmd-pan: 52%;
+  --ytmd-sway: 13%;
   --ytmd-foreground:
     linear-gradient(90deg, #256bb52f, #256bb52f) 9% 0 / 1px 100% no-repeat, linear-gradient(#256bb52f, #256bb52f) 0 82% / 100% 1px no-repeat,
     repeating-linear-gradient(90deg, #236eb32c 0 1px, transparent 1px 8px) 0 82% / 100% 7px no-repeat,

@@ -45,9 +45,11 @@
     radial-gradient(ellipse 20% 19% at 48% 66%, #fff8dfce, transparent);
   --ytmd-pan: 14%;
   --ytmd-rise: 22%;
+  --ytmd-sway: 3%;
+  --ytmd-flow: 2.65%;
   --ytmd-foreground:
-    radial-gradient(ellipse 59% 38% at 72% 119%, #ce8fbb27 79%, #bb629047 80%, transparent 80.5%),
-    radial-gradient(ellipse 55% 41% at 94% 124%, #c97eae2e 97%, #b44b8a38 97.4%, transparent 98%),
+    radial-gradient(ellipse 59% 38% at 72% 119%, #ce8fbb27 79%, #bb629037 80%, transparent 80.5%),
+    radial-gradient(ellipse 55% 41% at 94% 124%, #c97eae2e 97%, #b44b8a2d 97.4%, transparent 98%),
     radial-gradient(ellipse 86% 74% at 13% 148%, #e782a23d 87%, #f5b4c959 88%, transparent 89%),
     radial-gradient(ellipse 48% 38% at 0 -12%, #fff3edaa 63%, #e292bd54 64%, transparent 65% 74%, #d490b34f 74.4%, transparent 75%);
   --ytmd-sleeve:

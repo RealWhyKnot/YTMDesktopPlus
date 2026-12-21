@@ -30,13 +30,14 @@
     linear-gradient(63deg, transparent 68%, #8177b32b 68.2%, #223e4a4d 75%, transparent), radial-gradient(ellipse 93% 76% at 27% 8%, #213e4e, transparent 70%),
     linear-gradient(134deg, #121c27, #111729 75%, #16323c);
   --ytmd-light:
-    linear-gradient(119deg, transparent 33%, #b9f4ff0d 42%, #64fce31c 43%, #77daff32 43.5%, #9978ec2b 44%, #7b75ff10 45%, transparent 50%),
+    linear-gradient(119deg, transparent 33%, #b9f4ff0d 42%, #64fce319 43%, #77daff28 43.5%, #9978ec2b 44%, #7b75ff10 45%, transparent 50%),
     radial-gradient(ellipse 26% 39% at 45% 60%, #41a6a630, transparent);
   --ytmd-pan: 31%;
+  --ytmd-sway: 10.5%;
   --ytmd-foreground:
-    linear-gradient(154deg, transparent 62%, #70e5ec28 62.1%, #57749040 62.3%, transparent 70%),
-    linear-gradient(68deg, #10253180 12%, #78dfce2d 12.1%, #8473b857 12.3%, #3c47512b 22%, transparent 22.2%),
-    linear-gradient(129deg, transparent 74%, #aeafff32 74.15%, #6fcfe522 74.4%, #0c182c88 85%, #8afff62b 85.2%, transparent 86%);
+    linear-gradient(154deg, transparent 62%, #70e5ec1e 62.1%, #57749040 62.3%, transparent 70%),
+    linear-gradient(68deg, #10253180 12%, #78dfce24 12.1%, #8473b857 12.3%, #3c47512b 22%, transparent 22.2%),
+    linear-gradient(129deg, transparent 74%, #aeafff2a 74.15%, #6fcfe522 74.4%, #0c182c88 85%, #8afff621 85.2%, transparent 86%);
   --ytmd-sleeve:
     linear-gradient(151deg, transparent 49%, var(--text) 49.5% 50%, transparent 50.5%) left 68% / 48% 42% no-repeat,
     conic-gradient(from 58deg at 50% 50%, var(--ytmd-highlight) 0deg 12deg, var(--accent) 12deg 24deg, var(--ytmd-glint) 24deg 36deg, transparent 36deg),

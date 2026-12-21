@@ -1,38 +1,48 @@
-const POSITION = "--ytmd-position";
+type Playhead = { progress: string; elapsed: string };
 
-function position(seconds: number, duration: number): string {
-  if (!Number.isFinite(seconds) || !Number.isFinite(duration) || duration <= 0) return "";
-  return String(Math.max(0, Math.min(1, seconds / duration)));
+function position(seconds: number, duration: number): Playhead | null {
+  if (!Number.isFinite(seconds) || !Number.isFinite(duration) || duration <= 0) return null;
+  const elapsed = Math.max(0, Math.min(seconds, duration));
+  return { progress: String(elapsed / duration), elapsed: String(elapsed) };
 }
 
-function sliderPosition(): string {
+function sliderPosition(): Playhead | null {
   const slider = document.querySelector("ytmusic-player-bar #progress-bar");
   const value = slider?.getAttribute("aria-valuenow")?.trim();
-  return value ? position(Number(value), Number(slider?.getAttribute("aria-valuemax"))) : "";
+  return value ? position(Number(value), Number(slider?.getAttribute("aria-valuemax"))) : null;
+}
+
+function setProgress(element: HTMLElement | null, playhead: Playhead | null, isSmooth = false) {
+  if (!element) return;
+  const style = element.style;
+  function set(name: string, value: string) {
+    if (style.getPropertyValue(name) !== value) style.setProperty(name, value);
+  }
+  set("--ytmd-position", playhead?.progress ?? "");
+  set("--ytmd-elapsed", playhead?.elapsed ?? "");
+  set("--ytmd-smooth", isSmooth ? "1" : "");
 }
 
 export function followThemePlayhead(signal: AbortSignal) {
+  if (signal.aborted) return;
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   let browse: HTMLElement | null = null;
   let player: HTMLElement | null = null;
 
-  function setProgress(element: HTMLElement | null, progress: string) {
-    if (element && element.style.getPropertyValue(POSITION) !== progress) element.style.setProperty(POSITION, progress);
-  }
-
-  function update(video: HTMLVideoElement | null) {
+  function update(video: HTMLVideoElement | null, isTick = false) {
     if (document.hidden || reducedMotion.matches) return;
     if (!browse?.isConnected) {
-      setProgress(browse, "");
+      setProgress(browse, null);
       browse = document.querySelector("ytmusic-app-layout > #content");
     }
     if (!player?.isConnected) {
-      setProgress(player, "");
+      setProgress(player, null);
       player = document.querySelector("ytmusic-player-page");
     }
-    const progress = video && !Number.isNaN(video.duration) ? position(Math.floor(video.currentTime), video.duration) : sliderPosition();
-    setProgress(browse, progress);
-    setProgress(player, progress);
+    const playhead = video && !Number.isNaN(video.duration) ? position(video.currentTime, video.duration) : sliderPosition();
+    const isSmooth = isTick && !!playhead && !!video && !video.paused && !video.seeking && !video.ended;
+    setProgress(browse, playhead, isSmooth);
+    setProgress(player, playhead, isSmooth);
   }
 
   function refresh() {
@@ -40,10 +50,10 @@ export function followThemePlayhead(signal: AbortSignal) {
   }
 
   function onProgress(event: Event) {
-    if (event.target instanceof HTMLVideoElement && event.target.closest("ytmusic-player")) update(event.target);
+    if (event.target instanceof HTMLVideoElement && event.target.closest("ytmusic-player")) update(event.target, event.type === "timeupdate");
   }
 
-  for (const event of ["timeupdate", "seeking", "seeked", "durationchange"]) {
+  for (const event of ["timeupdate", "seeking", "seeked", "durationchange", "pause", "ended", "emptied"]) {
     document.addEventListener(event, onProgress, { capture: true, signal });
   }
   document.addEventListener("visibilitychange", refresh, { signal });
@@ -51,8 +61,8 @@ export function followThemePlayhead(signal: AbortSignal) {
   signal.addEventListener(
     "abort",
     () => {
-      setProgress(browse, "");
-      setProgress(player, "");
+      setProgress(browse, null);
+      setProgress(player, null);
     },
     { once: true }
   );
