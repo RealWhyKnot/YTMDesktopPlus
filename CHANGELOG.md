@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- docs: fix the README status badges
+
 ## [v2026.1221.0](https://github.com/RealWhyKnot/YTMDesktopPlus/releases/tag/v2026.1221.0) - 2026-12-21
 
 - feat: bring out motion during playback
