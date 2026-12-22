@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: keep windows on active displays
 - docs: fix the README status badges
 
 ## [v2026.1221.0](https://github.com/RealWhyKnot/YTMDesktopPlus/releases/tag/v2026.1221.0) - 2026-12-21
