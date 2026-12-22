@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feat: add 2D and 3D backgrounds
 - feat: add 3D playhead theme scenes
 - chore(deps): fix build tooling alerts
 
