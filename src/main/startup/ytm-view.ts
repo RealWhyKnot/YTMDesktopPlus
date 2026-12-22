@@ -125,7 +125,11 @@ export function createYtmView(context: MainContext): void {
         .catch((error: unknown) => log.warn("createYtmView failed", error));
     }
   });
-  context.ytmView.webContents.on("did-navigate", context.ytmViewNavigated);
+  context.ytmView.webContents.on("did-navigate", () => {
+    const zoom = context.store.get("appearance").zoom;
+    if (zoom > 0) view.webContents.setZoomFactor(zoom / 100);
+    context.ytmViewNavigated();
+  });
   context.ytmView.webContents.on("did-navigate-in-page", context.ytmViewNavigated);
   context.ytmView.webContents.on("enter-html-full-screen", () => {
     if (context.mainWindow) {

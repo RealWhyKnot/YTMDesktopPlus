@@ -85,11 +85,6 @@ export function installLifecycle(context: MainContext): void {
     });
     log.info("Setup taskbar features");
 
-    if (context.store.get("appearance").zoom) {
-      log.info("Integration update: Zoom Factor");
-      context.requireYtmView().webContents.setZoomFactor(context.store.get("appearance").zoom / 100);
-    }
-
     log.info("Starting enabled integrations");
 
     enableIntegrationsAtBoot(context.integrationRegistrations, context.store.store);
