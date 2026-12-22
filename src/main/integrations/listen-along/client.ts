@@ -1,3 +1,4 @@
+import log from "electron-log";
 import type { Socket } from "socket.io-client";
 
 import { VideoState } from "../../player-state-store";
@@ -173,9 +174,15 @@ export async function connectRealtime(host: string, port: number, token: string,
     timeout: CONNECT_TIMEOUT_MS,
   });
 
+  let hasLoggedInvalidState = false;
   socket.on("state-update", (state: unknown) => {
-    if (!isRemoteState(state)) throw new ListenAlongError("Host returned an invalid player state");
-    handlers.onState(state);
+    if (isRemoteState(state)) {
+      handlers.onState(state);
+      return;
+    }
+    if (hasLoggedInvalidState) return;
+    hasLoggedInvalidState = true;
+    log.warn("Listen along host sent a player state this version cannot read");
   });
   socket.on("connect_error", (error) => {
     if (/unauthenticated|authentication/i.test(error.message)) {
