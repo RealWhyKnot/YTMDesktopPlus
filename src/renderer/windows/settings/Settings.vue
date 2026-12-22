@@ -8,6 +8,7 @@ import { type AuthToken } from "~shared/integrations/companion-server/types";
 import { type AddonDescriptor } from "~shared/addons/sdk";
 import { type ThemeDescriptor } from "~shared/themes/sdk";
 import type { SeasonChoice } from "~shared/themes/seasons";
+import type { BackgroundMode } from "~shared/themes/scenes/types";
 import { createStagedSettings, stagedSettingsKey } from "./use-staged-settings";
 import { settingsShellKey } from "./context";
 import GeneralTab from "./tabs/GeneralTab.vue";
@@ -37,7 +38,7 @@ const memoryStore = window.ytmd.memoryStore;
 const safeStorage = window.ytmd.safeStorage;
 
 const [
-  [ytmdVersion, isUpdateAvailable, isUpdateDownloaded, initialAddons, initialThemes],
+  [ytmdVersion, isUpdateAvailable, isUpdateDownloaded, initialAddons, initialThemes, themeSettings],
   [general, developer, appearance, playback, integrations, shortcuts, lastFM, updates, addonsSection],
   [
     isSafeStorageAvailable,
@@ -60,6 +61,7 @@ const [
     window.ytmd.isAppUpdateDownloaded(),
     window.ytmd.addons ? window.ytmd.addons.getAll() : Promise.resolve<AddonDescriptor[]>([]),
     window.ytmd.themes ? window.ytmd.themes.getAll() : Promise.resolve<ThemeDescriptor[]>([]),
+    store.get("themes"),
   ]),
   Promise.all([
     store.get("general"),
@@ -131,7 +133,17 @@ const companionServerAuthTokens = ref<AuthToken[]>(await decryptAuthTokens(lastE
 const companionServerSavedEnabled = ref<boolean>(integrations.companionServerEnabled);
 const lastFMSessionKey = ref<string | null>(lastFM.sessionKey);
 
+const background = ref<BackgroundMode>(themeSettings.background ?? "3d");
+const backgroundMode = computed({
+  get: () => background.value,
+  set(mode: BackgroundMode) {
+    background.value = mode;
+    store.set("themes.background", mode);
+  },
+});
+
 async function applyStoreState(newState: StoreSchema) {
+  background.value = newState.themes.background ?? "3d";
   staged.applyExternalState(newState);
   companionServerSavedEnabled.value = newState.integrations.companionServerEnabled;
   lastFMSessionKey.value = newState.lastfm.sessionKey;
@@ -372,6 +384,7 @@ provide(settingsShellKey, {
   setAddonEnabled,
   openAddonsFolder,
   themes,
+  backgroundMode,
   themeError,
   setActiveTheme,
   createTheme,

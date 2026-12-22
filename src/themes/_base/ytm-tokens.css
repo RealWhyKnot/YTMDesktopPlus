@@ -16,4 +16,5 @@
   --ytmd-danger: var(--danger);
   --ytmd-overlay: var(--overlay);
   --ytmd-scheme: dark;
+  --ytmd-stage: none;
 }

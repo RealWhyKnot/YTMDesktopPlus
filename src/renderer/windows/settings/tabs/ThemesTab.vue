@@ -3,11 +3,13 @@ import { computed } from "vue";
 import logo from "~assets/icons/ytmd.png";
 import seasons from "~shared/themes/seasons.json";
 import { isSeasonChoice } from "~shared/themes/seasons";
+import { BACKGROUND_MODES } from "~shared/themes/scenes/types";
 import UiIcon from "../../../components/UiIcon.vue";
 import { useSettingsShell } from "../context";
 
 const shell = useSettingsShell();
 const themes = shell.themes;
+const backgroundMode = shell.backgroundMode;
 
 const active = computed(() => themes.value.find((theme) => theme.active) ?? null);
 const calendarTheme = computed(() => themes.value.find((theme) => theme.state === "ok" && theme.seasonal));
@@ -21,12 +23,12 @@ async function chooseSeason(event: Event) {
 
 function navigate(event: KeyboardEvent) {
   const { target, currentTarget, key } = event;
-  if (!(target instanceof HTMLInputElement) || !(currentTarget instanceof HTMLFieldSetElement)) return;
+  if (!(target instanceof HTMLInputElement) || target.name !== "appearance" || !(currentTarget instanceof HTMLFieldSetElement)) return;
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   if (!["ArrowUp", "ArrowDown", "Home", "End", "Enter"].includes(key)) return;
   const grid = currentTarget.querySelector(".grid");
   if (!grid) return;
-  const choices = Array.from(currentTarget.querySelectorAll("input"));
+  const choices = Array.from(currentTarget.querySelectorAll<HTMLInputElement>('input[name="appearance"]'));
   const index = choices.indexOf(target);
   const columns = getComputedStyle(grid).gridTemplateColumns.split(" ").length;
   const header = choices.length - grid.querySelectorAll("input").length;
@@ -77,9 +79,15 @@ function asSentence(text: string | null | undefined): string {
             <option v-for="(scene, id) in seasons" :key="id" :value="id">{{ scene.name }}</option>
           </select>
         </template>
+        <div class="background-mode" role="radiogroup" aria-label="Theme background">
+          <label v-for="mode in BACKGROUND_MODES" :key="mode" :title="mode === '2d' ? '2D backgrounds' : '3D backgrounds'">
+            <input v-model="backgroundMode" type="radio" name="background" :value="mode" />
+            {{ mode.toUpperCase() }}
+          </label>
+        </div>
       </div>
       <details class="tools">
-        <summary>Manage themes</summary>
+        <summary aria-label="Manage themes">Manage<span> themes</span></summary>
         <div class="header-actions">
           <button @click="shell.createTheme()"><UiIcon name="add" />New theme</button>
           <button @click="shell.installThemeFromFile()"><UiIcon name="archive" />Install from file</button>
@@ -157,6 +165,7 @@ function asSentence(text: string | null | undefined): string {
 
 .themes-header {
   display: flow-root;
+  container-type: inline-size;
   margin-block: var(--space-sm);
 }
 
@@ -202,6 +211,7 @@ function asSentence(text: string | null | undefined): string {
 
 .tools summary {
   cursor: pointer;
+  white-space: nowrap;
   color: var(--text);
   background: var(--bg-control);
   padding: var(--space-sm);
@@ -222,7 +232,8 @@ function asSentence(text: string | null | undefined): string {
   justify-content: flex-end;
 }
 
-.theme-card input {
+.theme-card input,
+.background-mode input {
   position: absolute;
   width: 100%;
   height: 100%;
@@ -254,10 +265,35 @@ function asSentence(text: string | null | undefined): string {
 
 .quick-choices {
   float: inline-start;
+  max-width: calc(100% - 156px);
   display: flex;
   align-items: center;
   gap: calc(var(--space-sm) + var(--space-xs));
   flex-wrap: wrap;
+}
+
+.background-mode {
+  display: flex;
+  border-radius: var(--radius);
+  background: var(--bg-control);
+}
+
+.background-mode label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 36px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: calc(14rem / var(--font-size-reference));
+  border-radius: inherit;
+}
+
+.background-mode label:has(:checked) {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
 }
 
 .quick-choices select {
@@ -269,7 +305,7 @@ function asSentence(text: string | null | undefined): string {
   border-radius: var(--radius);
   padding-inline: var(--space-sm);
   min-height: 36px;
-  width: 11.25em;
+  width: 11.5em;
   max-width: 100%;
 }
 
@@ -282,7 +318,24 @@ function asSentence(text: string | null | undefined): string {
   background: var(--bg-control);
 }
 
+@container (width < 680px) {
+  .quick-choices:has(select) {
+    max-width: calc(100% - 92px);
+    gap: var(--space-sm);
+  }
+
+  .quick-choices:has(select) .theme-card {
+    padding-inline: var(--space-xs);
+    gap: var(--space-xs);
+  }
+
+  .themes-header:has(select) summary span {
+    display: none;
+  }
+}
+
 .quick-choices select:focus-visible,
+.background-mode label:has(:focus-visible),
 .tools summary:focus-visible,
 .themes-tab .theme-card:has(:focus-visible) {
   outline: 2px solid var(--accent);
@@ -413,6 +466,7 @@ function asSentence(text: string | null | undefined): string {
     border-color: var(--border-strong);
   }
 
+  .background-mode label:has(:not(:checked)):hover,
   .tools summary:hover {
     background-color: var(--bg-control-hover);
   }
@@ -441,6 +495,11 @@ function asSentence(text: string | null | undefined): string {
 
   .themes-tab .theme-card:not(:has(:checked)) {
     border-color: canvas;
+  }
+
+  .background-mode label:has(:checked) {
+    outline: 2px solid highlight;
+    outline-offset: -2px;
   }
 
   .themes-tab .theme-card:has(:checked) {

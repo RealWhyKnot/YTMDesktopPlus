@@ -1,548 +1,236 @@
-import {
-  DepthBatch,
-  TAU,
-  clamp,
-  drawContrastVeil,
-  drawPolygon,
-  drawRadialGlow,
-  drawSkyGradient,
-  drawStarfield,
-  hash1,
-  makeCamera,
-  projectPoint,
-  rgba,
-  wrap,
-} from "./engine3d";
-import type { Camera3D, SceneFrame, Vec3 } from "./types";
+import { coupe } from "./coupe";
+import { random, type Mesh } from "./mesh";
+import type { Scene } from "./scene";
 
-function roadCurve(depth: number, elapsed: number): number {
-  const bend = Math.sin(elapsed * 0.19) * 0.004 + Math.cos(elapsed * 0.085) * 0.0022;
-  return bend * depth * depth;
-}
-
-function roadSlope(depth: number, elapsed: number): number {
-  return Math.sin(elapsed * 0.14 + depth * 0.032) * 0.011 * depth;
-}
-
-function drawSynthSun(ctx: CanvasRenderingContext2D, cx: number, cy: number, radius: number, elapsed: number): void {
-  drawRadialGlow(ctx, cx, cy, radius * 3.2, rgba(255, 110, 195, 0.28), rgba(20, 14, 36, 0));
-  drawRadialGlow(ctx, cx, cy, radius * 1.8, rgba(255, 165, 112, 0.34), rgba(255, 88, 175, 0));
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(cx, cy, radius, 0, TAU);
-  ctx.clip();
-
-  const sunGrad = ctx.createLinearGradient(cx, cy - radius, cx, cy + radius);
-  sunGrad.addColorStop(0, "#ffe49e");
-  sunGrad.addColorStop(0.42, "#ff82cb");
-  sunGrad.addColorStop(0.84, "#b2388f");
-  sunGrad.addColorStop(1, "#4e1d64");
-  ctx.fillStyle = sunGrad;
-  ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
-
-  ctx.fillStyle = rgba(22, 14, 40, 0.88);
-  const scanOffset = wrap(elapsed * 4.2, 14);
-  for (let band = 0; band < 7; band++) {
-    const frac = band / 7;
-    const bandY = cy + radius * (0.08 + frac * 0.9) + (scanOffset / 14) * (radius * 0.055);
-    const bandH = Math.max(1.5, radius * (0.02 + frac * 0.075));
-    ctx.fillRect(cx - radius - 2, bandY, radius * 2 + 4, bandH);
-  }
-  ctx.restore();
-}
-
-function drawHorizonMountains(ctx: CanvasRenderingContext2D, width: number, horizonY: number, elapsed: number): void {
-  const drift = elapsed * 12;
-  ctx.beginPath();
-  ctx.moveTo(0, horizonY + 8);
-  const steps = 42;
-  for (let idx = 0; idx <= steps; idx++) {
-    const px = (idx / steps) * width;
-    const coord = (idx / steps) * 7.5 + drift * 0.0024;
-    const centerGap = Math.min(1, Math.abs(idx / steps - 0.5) * 3.4);
-    const peak = (16 + Math.sin(coord * 2.1) * 14 + Math.cos(coord * 4.7) * 9 + hash1(Math.floor(coord * 3)) * 8) * (0.24 + centerGap * 0.95);
-    ctx.lineTo(px, horizonY - peak);
-  }
-  ctx.lineTo(width, horizonY + 8);
-  ctx.closePath();
-
-  const mGrad = ctx.createLinearGradient(0, horizonY - 58, 0, horizonY + 8);
-  mGrad.addColorStop(0, "#2b1647");
-  mGrad.addColorStop(1, "#140d25");
-  ctx.fillStyle = mGrad;
-  ctx.fill();
-  ctx.strokeStyle = rgba(109, 231, 255, 0.34);
-  ctx.lineWidth = 1.1;
-  ctx.stroke();
-}
-
-function drawHighway(ctx: CanvasRenderingContext2D, cam: Camera3D, elapsed: number): void {
-  const roadHalf = 5.1;
-  const maxZ = 96;
-  const segments = 34;
-  const scrollZ = wrap(elapsed * 22, 6);
-
-  for (let seg = segments - 1; seg >= 0; seg--) {
-    const z0 = 1.6 + (seg / segments) * maxZ;
-    const z1 = 1.6 + ((seg + 1) / segments) * maxZ;
-    const x0 = roadCurve(z0, elapsed);
-    const x1 = roadCurve(z1, elapsed);
-    const y0 = roadSlope(z0, elapsed);
-    const y1 = roadSlope(z1, elapsed);
-    const fog = clamp(1 - z0 / maxZ, 0.08, 1);
-
-    const p0L = projectPoint({ x: x0 - roadHalf, y: y0, z: z0 }, cam);
-    const p0R = projectPoint({ x: x0 + roadHalf, y: y0, z: z0 }, cam);
-    const p1R = projectPoint({ x: x1 + roadHalf, y: y1, z: z1 }, cam);
-    const p1L = projectPoint({ x: x1 - roadHalf, y: y1, z: z1 }, cam);
-    if (!p0L || !p0R || !p1R || !p1L) continue;
-
-    const shade = Math.floor(14 + (1 - fog) * 20);
-    drawPolygon(ctx, [p0L, p0R, p1R, p1L], rgba(shade + 8, shade, shade + 24, 0.96));
-
-    const r0L = projectPoint({ x: x0 - roadHalf - 0.55, y: y0 + 0.16, z: z0 }, cam);
-    const r1L = projectPoint({ x: x1 - roadHalf - 0.55, y: y1 + 0.16, z: z1 }, cam);
-    const r0R = projectPoint({ x: x0 + roadHalf + 0.55, y: y0 + 0.16, z: z0 }, cam);
-    const r1R = projectPoint({ x: x1 + roadHalf + 0.55, y: y1 + 0.16, z: z1 }, cam);
-    if (r0L && r1L) {
-      drawPolygon(ctx, [r0L, p0L, p1L, r1L], rgba(255, 92, 198, 0.24 * fog));
-      ctx.strokeStyle = rgba(255, 134, 209, 0.72 * fog);
-      ctx.lineWidth = Math.max(0.7, p0L.scale * 0.06);
-      ctx.beginPath();
-      ctx.moveTo(p0L.x, p0L.y);
-      ctx.lineTo(p1L.x, p1L.y);
-      ctx.stroke();
+function avenue(solids: Mesh, lights: Mesh) {
+  solids.part(20);
+  solids.quad([-440, 0, 0.2], [440, 0, 0.2], [440, 0, 310], [-440, 0, 310], 0x121336);
+  coupe(solids, lights);
+  for (const side of [-1, 1]) {
+    for (let block = 0; block < 48; block++) {
+      const seed = block + (side + 1) * 70;
+      const isNear = block < 24;
+      const depth = (block % 24) * 12 + 1.8 * random(seed) + side * 3;
+      const width = 4 + 9 * random(seed + 0.7);
+      const height = (isNear ? 4 : 12) + (isNear ? 19 : 41) * random(seed + 0.4);
+      const extent = 5 + 5.8 * random(seed + 0.8);
+      const center = side * ((isNear ? 8.5 : 22) + width * 0.5 + (isNear ? 5 : 20) * random(seed + 0.2));
+      const accent = [0xff378a, 0x22dbff, 0xff8946, 0x974cff, 0x7872ff][seed % 5] ?? 0x44bbee;
+      solids.part(10, depth, seed, center);
+      solids.box([center, (height - 8) / 2, 0], [width, height + 8, extent], accent);
+      solids.box([center, height + 0.55, 0], [width * 0.72, 1.1, extent * 0.76], accent);
+      solids.part(11, depth, seed, center);
+      solids.box([center, height - 0.41, 0], [width + 0.06, 0.115, extent + 0.06], accent);
+      const edge = center - side * (width / 2 + 0.025);
+      solids.box([edge, height * 0.54, -extent / 2], [0.082, height * 0.91, 0.082], accent);
+      if (block % 3 === 0) {
+        solids.box([center, height + 2, 0], [0.057, 5, 0.057], accent);
+        lights.part(11, depth);
+        lights.sprite([center, height + 4.5, 0], 2.6, 0xff3969, 0.88);
+      }
+      if (!isNear) continue;
+      if (block % 3 !== 0) {
+        solids.part(12, depth, seed, center);
+        solids.box([edge - side * 0.23, 4.7, -extent * 0.41], [1.16, 4.8, 0.32], accent);
+        lights.part(11, depth);
+        lights.sprite([edge - side * 0.3, 4.9, -extent * 0.41 - 0.3], 7, accent, 0.27);
+      }
+      const pole = side * 5.96;
+      const lamp = pole - side * 0.97;
+      solids.part(13, depth);
+      solids.box([pole, 2.07, 0], [0.075, 4.14, 0.075], 0x181432);
+      solids.beam([pole, 4, 0], [lamp, 4.42, 0], 0.052, 0x292350, 0.04, 5);
+      solids.part(11, depth);
+      solids.box([lamp, 4.41, 0], [0.59, 0.064, 0.15], 0xffe9c4);
+      solids.box([pole, 1.07, -0.06], [0.091, 0.6, 0.05], accent);
+      lights.part(11, depth);
+      lights.sprite([lamp, 4.39, -0.12], 2.94, 0xff9553, 0.74);
+      lights.sprite([lamp, 4.39, -0.14], 5.81, 0xffddb8, 0.39, 15);
     }
-    if (r0R && r1R) {
-      drawPolygon(ctx, [p0R, r0R, r1R, p1R], rgba(82, 224, 255, 0.22 * fog));
-      ctx.strokeStyle = rgba(109, 231, 255, 0.72 * fog);
-      ctx.lineWidth = Math.max(0.7, p0R.scale * 0.06);
-      ctx.beginPath();
-      ctx.moveTo(p0R.x, p0R.y);
-      ctx.lineTo(p1R.x, p1R.y);
-      ctx.stroke();
+    for (let section = 0; section < 96; section++) {
+      const depth = section * 3;
+      solids.part(13, depth);
+      solids.box([side * 5.79, 0.285, 0], [0.26, 0.57, 3.02], 0x27243e);
+      solids.part(11, depth);
+      solids.box([side * 5.79, 0.58, 0], [0.28, 0.035, 3.02], side > 0 ? 0x32cbff : 0xff388d);
     }
-
-    const wetReflect = projectPoint({ x: x0, y: y0 + 0.01, z: z0 }, cam);
-    const wetReflectNext = projectPoint({ x: x1, y: y1 + 0.01, z: z1 }, cam);
-    if (wetReflect && wetReflectNext) {
-      const stripW = (p0R.x - p0L.x) * 0.18;
-      const stripW2 = (p1R.x - p1L.x) * 0.18;
-      drawPolygon(
-        ctx,
-        [
-          { x: wetReflect.x - stripW, y: wetReflect.y, z: z0, scale: wetReflect.scale },
-          { x: wetReflect.x + stripW, y: wetReflect.y, z: z0, scale: wetReflect.scale },
-          { x: wetReflectNext.x + stripW2, y: wetReflectNext.y, z: z1, scale: wetReflectNext.scale },
-          { x: wetReflectNext.x - stripW2, y: wetReflectNext.y, z: z1, scale: wetReflectNext.scale },
-        ],
-        rgba(255, 128, 198, 0.095 * fog)
+  }
+  for (let car = 0; car < 7; car++) {
+    const depth = car * 38 + random(car) * 22;
+    const lane = car % 2 ? -3.5 : 3.5;
+    const speed = lane < 0 ? 18 : 3.65;
+    solids.part(14, depth, lane, speed);
+    const paint = car % 3 ? 0x39286a : 0xaa3654;
+    solids.box([lane, 0.43, 0], [1.68, 0.42, 3.67], paint);
+    solids.box([lane, 0.293, -1.87], [1.686, 0.09, 0.13], 0x151325);
+    solids.box([lane, 0.316, -1.94], [1.705, 0.03, 0.051], 0x82728b);
+    solids.box([lane, 0.467, -1.84], [1.563, 0.178, 0.055], 0x171129);
+    solids.box([lane, 0.432, -1.874], [0.293, 0.092, 0.027], 0xe2dce2);
+    solids.quad([lane - 0.804, 0.64, -1.39], [lane + 0.804, 0.64, -1.39], [lane + 0.63, 1.137, -0.456], [lane - 0.63, 1.137, -0.456], 0x464273);
+    solids.quad([lane - 0.803, 0.64, 1.596], [lane + 0.803, 0.64, 1.596], [lane + 0.63, 1.137, 0.78], [lane - 0.63, 1.137, 0.78], 0x292340);
+    solids.box([lane, 1.15, 0.162], [1.277, 0.046, 1.262], paint);
+    for (const side of [-1, 1]) {
+      solids.quad(
+        [lane + side * 0.804, 0.64, -1.39],
+        [lane + side * 0.803, 0.64, 1.596],
+        [lane + side * 0.63, 1.14, 0.78],
+        [lane + side * 0.63, 1.14, -0.456],
+        0x0c112a
       );
-    }
-  }
-
-  for (let dash = 0; dash < 18; dash++) {
-    const zA = 2.4 + dash * 5.2 - scrollZ * (5.2 / 6);
-    if (zA < 1.8 || zA > maxZ - 4) continue;
-    const zB = zA + 2.3;
-    const fog = clamp(1 - zA / maxZ, 0.08, 1);
-    for (const laneOffset of [-1.7, 1.7]) {
-      const aL = projectPoint({ x: roadCurve(zA, elapsed) + laneOffset - 0.07, y: roadSlope(zA, elapsed) + 0.02, z: zA }, cam);
-      const aR = projectPoint({ x: roadCurve(zA, elapsed) + laneOffset + 0.07, y: roadSlope(zA, elapsed) + 0.02, z: zA }, cam);
-      const bR = projectPoint({ x: roadCurve(zB, elapsed) + laneOffset + 0.07, y: roadSlope(zB, elapsed) + 0.02, z: zB }, cam);
-      const bL = projectPoint({ x: roadCurve(zB, elapsed) + laneOffset - 0.07, y: roadSlope(zB, elapsed) + 0.02, z: zB }, cam);
-      if (aL && aR && bR && bL) {
-        drawPolygon(ctx, [aL, aR, bR, bL], rgba(255, 182, 232, 0.62 * fog));
+      solids.beam([lane + side * 0.804, 0.64, -1.39], [lane + side * 0.63, 1.14, -0.456], 0.037, paint);
+      solids.beam([lane + side * 0.803, 0.64, 1.596], [lane + side * 0.63, 1.14, 0.78], 0.044, paint);
+      for (const wheel of [-1.13, 1.113]) {
+        solids.beam([lane + side * 0.689, 0.285, wheel], [lane + side * 0.865, 0.285, wheel], 0.281, 0x101021, 0.281, 12);
+        solids.beam([lane + side * 0.865, 0.285, wheel], [lane + side * 0.874, 0.285, wheel], 0.177, 0x786488, 0.177, 12);
       }
+    }
+    for (const side of [-1, 1]) {
+      solids.part(14, depth, lane, speed);
+      solids.box([lane + side * 0.875, 0.757, -0.591], [0.14, 0.069, 0.123], paint);
+      solids.part(15, depth, lane, speed);
+      lights.part(15, depth, lane, speed);
+      const color = lane < 0 ? 0xffebce : 0xff2356;
+      solids.box([lane + side * 0.532, 0.504, -1.881], [0.48, 0.122, 0.06], color);
+      lights.sprite([lane + side * 0.532, 0.504, -1.931], 2.49, color, 0.44);
+      lights.sprite([lane + side * 0.532, 0.514, -1.936], 4.64, color, 0.29, 10);
     }
   }
 }
 
-function drawPassingCityAndLamps(ctx: CanvasRenderingContext2D, cam: Camera3D, elapsed: number): void {
-  const spacing = 8.8;
-  const slots = 13;
-  const speed = 22;
-  const travel = elapsed * speed;
-  const baseIndex = Math.floor(travel / spacing);
-  const subOffset = travel - baseIndex * spacing;
-  const maxZ = slots * spacing;
-
-  for (let slot = slots - 1; slot >= 0; slot--) {
-    const worldSlot = baseIndex + slot;
-    const depth = 4.2 + slot * spacing - subOffset;
-    if (depth < 2.2 || depth > maxZ) continue;
-    const fog = clamp(1 - depth / maxZ, 0.05, 1);
-    const curveX = roadCurve(depth, elapsed);
-    const slopeY = roadSlope(depth, elapsed);
-
-    for (const side of [-1, 1] as const) {
-      const seed = worldSlot * 13.7 + (side > 0 ? 71.3 : 19.1);
-      const bWidth = 3.2 + hash1(seed) * 4.2;
-      const bDepth = 4.6 + hash1(seed + 1.4) * 2.8;
-      const bHeight = 6.2 + hash1(seed + 2.9) * 14.5;
-      const offsetOut = 7.6 + bWidth * 0.5 + hash1(seed + 4.1) * 4.4;
-      const bx = curveX + side * offsetOut;
-      const by = slopeY;
-
-      const batch = new DepthBatch();
-      const isCyan = hash1(seed + 5.7) > 0.48;
-      const accentR = isCyan ? 109 : 255;
-      const accentG = isCyan ? 231 : 126;
-      const accentB = isCyan ? 255 : 210;
-
-      const frontFill = rgba(26 + fog * 16, 16 + fog * 14, 52 + fog * 28, 0.94);
-      const innerFill = rgba(36 + fog * 24, 20 + fog * 18, 68 + fog * 34, 0.95);
-      const outerFill = rgba(18 + fog * 10, 12 + fog * 8, 36 + fog * 18, 0.94);
-      const trimStroke = rgba(accentR, accentG, accentB, 0.38 * fog);
-
-      batch.addBox(bx, by + bHeight * 0.5, depth, bWidth, bHeight, bDepth, cam, {
-        front: frontFill,
-        left: side > 0 ? innerFill : outerFill,
-        right: side < 0 ? innerFill : outerFill,
-        top: rgba(42, 24, 72, 0.85 * fog),
-        stroke: trimStroke,
-      });
-      batch.flush(ctx);
-
-      if (bHeight > 12.5 && depth < 85) {
-        const spireBase = projectPoint({ x: bx, y: by + bHeight, z: depth }, cam);
-        const spireTip = projectPoint({ x: bx, y: by + bHeight + 3.4, z: depth }, cam);
-        if (spireBase && spireTip) {
-          ctx.strokeStyle = rgba(182, 168, 224, 0.44 * fog);
-          ctx.lineWidth = Math.max(0.8, spireBase.scale * 0.05);
-          ctx.beginPath();
-          ctx.moveTo(spireBase.x, spireBase.y);
-          ctx.lineTo(spireTip.x, spireTip.y);
-          ctx.stroke();
-          const blink = 0.45 + 0.55 * Math.sin(elapsed * 3.8 + worldSlot);
-          drawRadialGlow(ctx, spireTip.x, spireTip.y, Math.max(3, spireTip.scale * 0.42), rgba(255, 92, 148, 0.72 * fog * blink), rgba(255, 92, 148, 0));
-        }
-      }
-
-      const innerFaceX = bx - side * (bWidth * 0.5 + 0.04);
-      const rows = Math.min(9, Math.floor(bHeight / 1.9));
-      for (let row = 0; row < rows; row++) {
-        if (hash1(seed + row * 3.1) < 0.28) continue;
-        const wy = by + 1.4 + row * 1.85;
-        const w0 = projectPoint({ x: innerFaceX, y: wy, z: depth - bDepth * 0.36 }, cam);
-        const w1 = projectPoint({ x: innerFaceX, y: wy, z: depth + bDepth * 0.36 }, cam);
-        if (w0 && w1) {
-          ctx.strokeStyle = rgba(accentR, accentG, accentB, (0.35 + 0.35 * hash1(seed + row * 7.7)) * fog);
-          ctx.lineWidth = Math.max(0.8, w0.scale * 0.16);
-          ctx.beginPath();
-          ctx.moveTo(w0.x, w0.y);
-          ctx.lineTo(w1.x, w1.y);
-          ctx.stroke();
-        }
-      }
-
-      if (hash1(seed + 9.2) > 0.52 && depth < 75) {
-        const signY = by + 3.8 + hash1(seed + 10.1) * Math.min(6.5, bHeight * 0.55);
-        const sx = innerFaceX - side * 0.25;
-        const s0 = projectPoint({ x: sx, y: signY, z: depth - 1.1 }, cam);
-        const s1 = projectPoint({ x: sx, y: signY, z: depth + 1.1 }, cam);
-        const s2 = projectPoint({ x: sx, y: signY + 1.5, z: depth + 1.1 }, cam);
-        const s3 = projectPoint({ x: sx, y: signY + 1.5, z: depth - 1.1 }, cam);
-        if (s0 && s1 && s2 && s3) {
-          drawPolygon(
-            ctx,
-            [s0, s1, s2, s3],
-            rgba(accentR, accentG, accentB, 0.24 * fog),
-            rgba(accentR, accentG, accentB, 0.72 * fog),
-            Math.max(0.8, s0.scale * 0.04)
-          );
-        }
-      }
-
-      const poleX = curveX + side * 5.6;
-      const pBase = projectPoint({ x: poleX, y: slopeY, z: depth }, cam);
-      const pTop = projectPoint({ x: poleX, y: slopeY + 4.8, z: depth }, cam);
-      const pHead = projectPoint({ x: poleX - side * 1.45, y: slopeY + 4.95, z: depth }, cam);
-      if (pBase && pTop && pHead) {
-        ctx.strokeStyle = rgba(164, 140, 212, 0.45 * fog);
-        ctx.lineWidth = Math.max(0.8, pBase.scale * 0.08);
-        ctx.beginPath();
-        ctx.moveTo(pBase.x, pBase.y);
-        ctx.lineTo(pTop.x, pTop.y);
-        ctx.lineTo(pHead.x, pHead.y);
-        ctx.stroke();
-
-        const lampR = isCyan ? 109 : 255;
-        const lampG = isCyan ? 231 : 134;
-        const lampB = isCyan ? 255 : 209;
-        drawRadialGlow(ctx, pHead.x, pHead.y, Math.max(6, pHead.scale * 1.1), rgba(lampR, lampG, lampB, 0.75 * fog), rgba(lampR, lampG, lampB, 0));
-        const roadHit = projectPoint({ x: poleX - side * 1.6, y: slopeY + 0.02, z: depth }, cam);
-        if (roadHit) {
-          drawRadialGlow(ctx, roadHit.x, roadHit.y, Math.max(5, roadHit.scale * 1.55), rgba(lampR, lampG, lampB, 0.24 * fog), rgba(lampR, lampG, lampB, 0));
-        }
-      }
+export const neonDrive: Scene = {
+  lens: 1.09,
+  horizon: 0.514,
+  build: avenue,
+  shared: `
+const float height=1.57;
+const float carDepth=6.68;
+float steer(){ return .235*sin(.287*time+.86)+.054*sin(.619*time); }
+float carOffset(){ return -.37*sin(.287*time+.86)+.055*sin(1.05*time); }
+float road(float z) {
+  float d=z-carDepth;
+  return carOffset()+steer()*d*(1.-.65*smoothstep(7.,95.,d))+.052*d*sin(.23*time+.051*d)*smoothstep(0.,24.,d);
+}
+float travel(){return mod(time*10.5,288.);}
+`,
+  motion: `
+  if(part<10){
+    if(part==4) {
+      mat2 wheel=rotate(-time*30.45);
+      pos.yz=wheel*(pos.yz-vec2(.345,key.x))+vec2(.345,key.x);
+      n.yz=wheel*n.yz;
     }
-
-    if (worldSlot % 4 === 0 && depth > 6 && depth < 84) {
-      const gL = projectPoint({ x: curveX - 5.7, y: slopeY + 5.8, z: depth }, cam);
-      const gR = projectPoint({ x: curveX + 5.7, y: slopeY + 5.8, z: depth }, cam);
-      const gBaseL = projectPoint({ x: curveX - 5.7, y: slopeY, z: depth }, cam);
-      const gBaseR = projectPoint({ x: curveX + 5.7, y: slopeY, z: depth }, cam);
-      if (gL && gR && gBaseL && gBaseR) {
-        ctx.strokeStyle = rgba(109, 231, 255, 0.45 * fog);
-        ctx.lineWidth = Math.max(1, gL.scale * 0.11);
-        ctx.beginPath();
-        ctx.moveTo(gBaseL.x, gBaseL.y);
-        ctx.lineTo(gL.x, gL.y);
-        ctx.lineTo(gR.x, gR.y);
-        ctx.lineTo(gBaseR.x, gBaseR.y);
-        ctx.stroke();
-      }
+    mat2 turn=rotate(-atan(steer()));
+    pos.xz=turn*pos.xz;
+    n.xz=turn*n.xz;
+    pos+=vec3(carOffset(),.006*sin(13.*time),carDepth);
+  } else if(part<20) {
+    float z=mod(key.x-(part>=14 ? time*key.z:travel())+12.,288.)-12.;
+    pos.z+=z;
+    pos.x+=road(part==13 || part==11 ? pos.z : z);
+    if(part==10 || part==12 || (part==11 && abs(key.z)>6.)) pos.x=vertex.x+road(z);
+    if(part==14 || part==15){
+      mat2 turn=rotate(-atan((road(z+.5)-road(z-.5))));
+      vec2 center=vec2(key.y,z);
+      pos.xz=turn*(vertex.xz-vec2(key.y,0.))+center+vec2(road(z),0.);
+      n.xz=turn*n.xz;
     }
+    if(part==10 || part==11 || part==12 || part==13) pos.y-=max(pos.y,0.)*smoothstep(162.,263.,z);
+    if(pass==2) n.y*=1.-smoothstep(34.,104.,pos.z);
   }
+  pos.y-=height;
+  `,
+  fragment: `
+vec3 sky(vec2 p){
+  vec2 sun=vec2(.086*sin(time*.287+.86),.156+.018*sin(PI*progress));
+  vec2 q=p-sun;
+  vec3 color=mix(vec3(1.,.285,.34),vec3(.26,.045,.36),smoothstep(-.02,.22,p.y));
+  color=mix(color,vec3(.036,.033,.127),smoothstep(.13,.48,p.y));
+  color+=vec3(.71,.25,.066)*glow(q,13.);
+  color+=vec3(.16,.07,.25)*(cloud(p*vec2(6.,43.)-vec2(time*.083,0.))-.42);
+  color+=vec3(.75,.68,1.)*stars(p+vec2(time*.0018,0.),57.)*smoothstep(.22,.45,p.y);
+  float stripe=q.y<.018?softStripe(q.y*46.,.17+1.65*(q.y+.128)):1.;
+  color=mix(color,mix(vec3(1.,.216,.194),vec3(1.,.997,.67),sat(q.y*4.8+.55)),disc(q,.13)*stripe);
+  for(int i=0;i<3;i++){
+    float d=float(i);
+    float x=p.x*(15.+d*8.)+.13*time+d*2.;
+    float top=(cloud(vec2(x*.45,41.+d))-.27)*(.19-d*.036)+.026-d*.016;
+    color=mix(color,mix(vec3(.65,.113,.316),vec3(.206,.063,.278),d*.5),1.-smoothstep(top-.002,top+.002,p.y));
+  }
+  return color;
 }
 
-function drawOncomingTraffic(ctx: CanvasRenderingContext2D, cam: Camera3D, elapsed: number): void {
-  for (let idx = 0; idx < 2; idx++) {
-    const depth = 90 - wrap(elapsed * 34 + idx * 45, 84);
-    if (depth < 7) continue;
-    const fog = clamp(1 - depth / 92, 0.08, 1);
-    const cx = roadCurve(depth, elapsed) - 3.1;
-    const cy = roadSlope(depth, elapsed);
-
-    const batch = new DepthBatch();
-    batch.addBox(cx, cy + 0.42, depth + 0.8, 1.65, 0.56, 2.8, cam, {
-      front: rgba(24, 15, 42, 0.94 * fog),
-      left: rgba(18, 12, 34, 0.9 * fog),
-      right: rgba(34, 22, 58, 0.92 * fog),
-      top: rgba(44, 28, 72, 0.88 * fog),
-      stroke: rgba(109, 231, 255, 0.28 * fog),
-    });
-    batch.addBox(cx, cy + 0.84, depth + 1.1, 1.24, 0.36, 1.35, cam, {
-      front: rgba(18, 22, 48, 0.92 * fog),
-      left: rgba(16, 16, 36, 0.88 * fog),
-      right: rgba(28, 26, 56, 0.9 * fog),
-      top: rgba(48, 30, 78, 0.85 * fog),
-      stroke: rgba(255, 177, 112, 0.25 * fog),
-    });
-    batch.flush(ctx);
-
-    const hlL = projectPoint({ x: cx - 0.56, y: cy + 0.46, z: depth - 0.62 }, cam);
-    const hlR = projectPoint({ x: cx + 0.56, y: cy + 0.46, z: depth - 0.62 }, cam);
-    if (!hlL || !hlR) continue;
-    const rad = Math.max(2.4, hlL.scale * 0.28);
-    drawRadialGlow(ctx, hlL.x, hlL.y, rad * 2.4, rgba(255, 232, 186, 0.88 * fog), rgba(255, 177, 112, 0));
-    drawRadialGlow(ctx, hlR.x, hlR.y, rad * 2.4, rgba(255, 232, 186, 0.88 * fog), rgba(255, 177, 112, 0));
-    ctx.fillStyle = rgba(255, 248, 226, 0.95 * fog);
-    ctx.fillRect(hlL.x - rad * 0.6, hlL.y - rad * 0.26, rad * 1.2, rad * 0.52);
-    ctx.fillRect(hlR.x - rad * 0.6, hlR.y - rad * 0.26, rad * 1.2, rad * 0.52);
+vec3 highway(vec2 p,vec3 ray){
+  float z=-height/ray.y;
+  float lane=z*ray.x-road(min(z,280.));
+  float forward=z+time*10.5;
+  float distanceFade=1.-smoothstep(30.,134.,z);
+  vec2 ground=vec2(lane,forward);
+  float grain=hash(floor(ground*vec2(95.,114.)));
+  float streak=noise(ground*vec2(2.,21.))-.5;
+  float wet=.53+.35*noise(ground*vec2(1.4,5.))+.12*noise(ground*vec2(11.,1.));
+  float xx=lane+streak*.32;
+  vec3 reflected=mix(vec3(.008,.073,.174),vec3(.22,.038,.19),.5+.5*sin(xx*3.2+.78*forward/18.));
+  vec3 color=vec3(.038,.026,.092)+wet*reflected;
+  color+=vec3(.58,.125,.074)*glow(vec2((lane-1.)*.12,9./z),1.4);
+  color+=vec3(.094,.23,.37)*exp(-abs(xx-3.94)*2.)*wet;
+  float fx=abs(lane);
+  float lamps=pow(.5+.5*cos((forward-1.)*.5235988),3.);
+  color+=vec3(.85,.39,.2)*lamps*exp(-abs(abs(xx)-4.62)*2.8)*wet;
+  vec3 neon=lane<0.?vec3(1.,.057,.42):vec3(.016,.52,1.);
+  color+=neon*.55*exp(-abs(abs(xx)-5.55)*2.9);
+  color+=mix(vec3(.63,.52,.83),neon,.35)*line(fx-1.795,.048)*softStripe(forward/5.,.24)*.81;
+  color+=neon*line(fx-5.33,.06);
+  color+=vec3(.35,.59,1.)*glow(vec2((lane-.08)*.46,(z-10.5)*.21),1.7)*wet;
+  float tailX=abs(xx+(z-4.6)*steer());
+  color+=vec3(.93,.018,.154)*exp(-abs(tailX-.6)*3.7)*smoothstep(1.72,4.19,z)*(1.-smoothstep(4.5,5.5,z))*wet;
+  float shadow=1.-smoothstep(.69,1.2,length(vec2(lane*.759,(z-6.39)*.37)));
+  color=mix(color,vec3(.011,.005,.034),shadow*.95);
+  color+=vec3(.055,.28,.94)*exp(-abs(fx-.99)*7.)*exp(-square((z-6.5)*.46))*wet;
+  color+=.021*(grain-.5)*(1.-smoothstep(8.,20.,z));
+  return mix(vec3(.45,.151,.354),color,distanceFade);
+}`,
+  backdrop: `
+  if(p.y<-.002) return vec3(.45,.151,.354);
+  return sky(p);`,
+  surface: `
+  if(part==20) return highway(p,vec3(p/lens,1.));
+  vec3 r=reflect(-eye,n);
+  if(part==5) return base;
+  float edge=pow(1.-sat(dot(n,eye)),3.);
+  if(part<=4){
+    vec3 color=mix(vec3(.031,.014,.071),base,.19+.47*max(0.,n.y));
+    vec3 shine=mix(vec3(.25,.037,.48),vec3(1.,.29,.096),smoothstep(.32,.43,r.y));
+    shine=mix(shine,vec3(.045,.041,.19),smoothstep(.5,.82,r.y));
+    float signLight=.58+.34*sin(time*3.+r.z*5.);
+    shine+=vec3(.19,.4,.79)*smoothstep(.52,1.,r.x)*signLight;
+    shine+=vec3(.89,.061,.43)*smoothstep(.4,.91,-r.x)*(1.2-signLight);
+    shine+=vec3(.82,.56,1.)*exp(-square((r.y-.15)*38.));
+    if(part==2) return vec3(.014,.012,.049)+shine*(.23+edge*.59);
+    if(part==3 || part==4) return base*(.2+.47*abs(n.y))+.29*base*metal(r);
+    color+=shine*(.25+edge*.68);
+    color+=vec3(.04,.37,.71)*max(0.,n.x)*.63+vec3(.54,.012,.16)*max(0.,-n.x);
+    color+=vec3(1.,.17,.33)*smoothstep(.62,.83,local.y)*max(n.y,0.)*.48;
+    return color;
   }
-}
-
-function drawHeroSportsCar(ctx: CanvasRenderingContext2D, cam: Camera3D, elapsed: number): void {
-  const carZ = 6.2;
-  const laneWave = Math.sin(elapsed * 0.42) * 0.52 + Math.cos(elapsed * 0.21) * 0.24;
-  const carX = roadCurve(carZ, elapsed) + 1.1 + laneWave;
-  const roadY = roadSlope(carZ, elapsed);
-  const bob = Math.sin(elapsed * 14.5) * 0.018 + Math.sin(elapsed * 5.2) * 0.012;
-  const carY = roadY + 0.26 + bob;
-  const steerYaw = Math.cos(elapsed * 0.42) * 0.065;
-  const roll = -Math.cos(elapsed * 0.42) * 0.032;
-
-  const local = (lx: number, ly: number, lz: number): Vec3 => {
-    const cr = Math.cos(roll);
-    const sr = Math.sin(roll);
-    const rx = lx * cr - ly * sr;
-    const ry = lx * sr + ly * cr;
-    const cy = Math.cos(steerYaw);
-    const sy = Math.sin(steerYaw);
-    return {
-      x: carX + rx * cy + lz * sy,
-      y: carY + ry,
-      z: carZ - rx * sy + lz * cy,
-    };
-  };
-
-  for (const beamSide of [-0.65, 0.65]) {
-    const bNearL = projectPoint({ x: carX + beamSide - 0.22, y: roadY + 0.04, z: carZ + 1.9 }, cam);
-    const bNearR = projectPoint({ x: carX + beamSide + 0.22, y: roadY + 0.04, z: carZ + 1.9 }, cam);
-    const farZ = carZ + 16;
-    const farCurve = roadCurve(farZ, elapsed) - roadCurve(carZ, elapsed);
-    const farY = roadSlope(farZ, elapsed) + 0.04;
-    const bFarR = projectPoint({ x: carX + farCurve + beamSide * 2.1 + 1.1, y: farY, z: farZ }, cam);
-    const bFarL = projectPoint({ x: carX + farCurve + beamSide * 2.1 - 1.1, y: farY, z: farZ }, cam);
-    if (bNearL && bNearR && bFarR && bFarL) {
-      const grad = ctx.createLinearGradient(bNearL.x, bNearL.y, bFarL.x, bFarL.y);
-      grad.addColorStop(0, rgba(168, 240, 255, 0.26));
-      grad.addColorStop(1, rgba(109, 231, 255, 0));
-      drawPolygon(ctx, [bNearL, bNearR, bFarR, bFarL], grad);
-    }
+  float fog=smoothstep(8.,145.,world.z);
+  vec3 color=base;
+  if(part==10) {
+    vec2 uv=vec2(abs(n.x)>.7 ? local.z : local.x,local.y)*vec2(2.45,1.8);
+    vec2 id=floor(uv+.5);
+    float room=hash(id+key.y);
+    float office=softStripe(uv.x,.324)*softStripe(uv.y,.267);
+    float glowMask=mix(smoothstep(.45,.97,room)*(.19+.76*hash(vec2(id.y,key.y))),.11,smoothstep(.4,1.6,max(fwidth(uv.x),fwidth(uv.y))));
+    color=vec3(.04,.028,.124)+base*(.057+.104*abs(n.x));
+    color+=mix(base,vec3(1.,.69,.44),step(.85,hash(id)))*office*glowMask;
+    color+=base*(.04+.073*noise(vec2(uv.x*.21,1.))+.061*softStripe(uv.x*.25,.01));
+    color+=vec3(.035,.032,.138)*smoothstep(2.,15.,local.y);
+  } else if(part==12){
+    vec2 uv=vec2(local.x-key.z,local.y);
+    float mark=softStripe(uv.y*1.04,.37)*max(line(sin(uv.y*9.)+.27*sin(uv.x*17.),.16),softStripe(uv.x*4.2,.072));
+    color=base*(.61+mark*.51)+vec3(.18,.035,.18)+.32*mark;
+  } else if(part==13 || part==14) {
+    color=base*(.48+.54*abs(n.y))+vec3(.011,.009,.043)+vec3(.26,.075,.174)*edge;
+    if(part==14) color+=vec3(.49,.18,.13)*exp(-square((r.y-.52)*6.));
   }
-
-  const shadowCenter = projectPoint({ x: carX, y: roadY + 0.02, z: carZ + 0.4 }, cam);
-  if (shadowCenter) {
-    const sw = shadowCenter.scale * 1.48;
-    const sh = shadowCenter.scale * 0.36;
-    ctx.fillStyle = rgba(6, 3, 14, 0.8);
-    ctx.beginPath();
-    ctx.ellipse(shadowCenter.x, shadowCenter.y, sw, sh, 0, 0, TAU);
-    ctx.fill();
-    drawRadialGlow(ctx, shadowCenter.x, shadowCenter.y + sh * 0.2, sw * 1.45, rgba(255, 92, 198, 0.36), rgba(109, 231, 255, 0));
-  }
-
-  const batch = new DepthBatch();
-
-  const wheelSpin = elapsed * 18;
-  for (const wx of [-0.94, 0.94]) {
-    for (const wz of [-0.95, 1.35]) {
-      batch.addBox(carX + wx, carY + 0.14, carZ + wz, 0.36, 0.54, 0.64, cam, {
-        front: "#0d0919",
-        left: "#130d24",
-        right: "#130d24",
-        top: "#19122e",
-        stroke: rgba(109, 231, 255, 0.28 + 0.15 * Math.sin(wheelSpin)),
-      });
-    }
-  }
-
-  const lowerPts = [
-    local(-1.04, 0.12, -1.55),
-    local(1.04, 0.12, -1.55),
-    local(1.08, 0.62, -1.42),
-    local(-1.08, 0.62, -1.42),
-    local(-0.98, 0.12, 1.85),
-    local(0.98, 0.12, 1.85),
-    local(0.98, 0.56, 1.72),
-    local(-0.98, 0.56, 1.72),
-  ];
-  const lp = (idx: number): Vec3 => lowerPts[idx] ?? { x: carX, y: carY, z: carZ };
-
-  batch.add3D([lp(0), lp(1), lp(2), lp(3)], cam, "#23123d", rgba(255, 134, 209, 0.58), 1.1);
-  batch.add3D([lp(4), lp(0), lp(3), lp(7)], cam, "#1c0f33", rgba(109, 231, 255, 0.38), 1);
-  batch.add3D([lp(1), lp(5), lp(6), lp(2)], cam, "#321a56", rgba(255, 134, 209, 0.48), 1);
-  batch.add3D([lp(3), lp(2), lp(6), lp(7)], cam, "#3d2268", rgba(109, 231, 255, 0.52), 1);
-
-  const cabin = [
-    local(-0.76, 0.62, -0.78),
-    local(0.76, 0.62, -0.78),
-    local(0.62, 1.06, -0.1),
-    local(-0.62, 1.06, -0.1),
-    local(-0.62, 1.06, 0.82),
-    local(0.62, 1.06, 0.82),
-    local(0.76, 0.58, 1.15),
-    local(-0.76, 0.58, 1.15),
-  ];
-  const cp = (idx: number): Vec3 => cabin[idx] ?? { x: carX, y: carY, z: carZ };
-
-  batch.add3D([cp(0), cp(1), cp(2), cp(3)], cam, "#161130", rgba(109, 231, 255, 0.65), 1.1);
-  batch.add3D([cp(3), cp(2), cp(5), cp(4)], cam, "#4b2779", rgba(255, 177, 112, 0.55), 1);
-  batch.add3D([cp(7), cp(0), cp(3), cp(4)], cam, "#1b143b", rgba(109, 231, 255, 0.42), 1);
-  batch.add3D([cp(1), cp(6), cp(5), cp(2)], cam, "#271c52", rgba(255, 134, 209, 0.45), 1);
-
-  const spoiler = [local(-1.06, 0.86, -1.58), local(1.06, 0.86, -1.58), local(1.04, 0.88, -1.26), local(-1.04, 0.88, -1.26)];
-  batch.add3D(spoiler, cam, "#341957", rgba(255, 134, 209, 0.76), 1.2, -0.15);
-
-  batch.flush(ctx);
-
-  for (let slat = 0; slat < 4; slat++) {
-    const frac = slat / 4;
-    const yL = 0.66 + frac * 0.34;
-    const zL = -0.82 + frac * 0.58;
-    const leftPt = projectPoint(local(-0.62 + frac * 0.08, yL, zL), cam);
-    const rightPt = projectPoint(local(0.62 - frac * 0.08, yL, zL), cam);
-    if (leftPt && rightPt) {
-      ctx.strokeStyle = rgba(109, 231, 255, 0.52);
-      ctx.lineWidth = Math.max(0.8, leftPt.scale * 0.034);
-      ctx.beginPath();
-      ctx.moveTo(leftPt.x, leftPt.y);
-      ctx.lineTo(rightPt.x, rightPt.y);
-      ctx.stroke();
-    }
-  }
-
-  const tailL0 = projectPoint(local(-0.94, 0.45, -1.52), cam);
-  const tailL1 = projectPoint(local(-0.28, 0.45, -1.52), cam);
-  const tailR0 = projectPoint(local(0.28, 0.45, -1.52), cam);
-  const tailR1 = projectPoint(local(0.94, 0.45, -1.52), cam);
-  const pulse = 0.84 + 0.16 * Math.sin(elapsed * 2.8);
-
-  if (tailL0 && tailL1) {
-    ctx.strokeStyle = rgba(255, 64, 152, 0.96 * pulse);
-    ctx.lineWidth = Math.max(2.4, tailL0.scale * 0.09);
-    ctx.beginPath();
-    ctx.moveTo(tailL0.x, tailL0.y);
-    ctx.lineTo(tailL1.x, tailL1.y);
-    ctx.stroke();
-    drawRadialGlow(ctx, (tailL0.x + tailL1.x) * 0.5, tailL0.y, tailL0.scale * 0.82, rgba(255, 72, 165, 0.65 * pulse), rgba(255, 72, 165, 0));
-  }
-  if (tailR0 && tailR1) {
-    ctx.strokeStyle = rgba(255, 64, 152, 0.96 * pulse);
-    ctx.lineWidth = Math.max(2.4, tailR0.scale * 0.09);
-    ctx.beginPath();
-    ctx.moveTo(tailR0.x, tailR0.y);
-    ctx.lineTo(tailR1.x, tailR1.y);
-    ctx.stroke();
-    drawRadialGlow(ctx, (tailR0.x + tailR1.x) * 0.5, tailR0.y, tailR0.scale * 0.82, rgba(255, 72, 165, 0.65 * pulse), rgba(255, 72, 165, 0));
-  }
-
-  const plate = projectPoint(local(0, 0.36, -1.53), cam);
-  if (plate) {
-    const pw = plate.scale * 0.32;
-    const ph = plate.scale * 0.11;
-    ctx.fillStyle = rgba(109, 231, 255, 0.9);
-    ctx.fillRect(plate.x - pw * 0.5, plate.y - ph * 0.5, pw, ph);
-    drawRadialGlow(ctx, plate.x, plate.y, pw * 1.4, rgba(109, 231, 255, 0.44), rgba(109, 231, 255, 0));
-  }
-
-  for (const ex of [-0.52, 0.52]) {
-    const pipe = projectPoint(local(ex, 0.19, -1.54), cam);
-    if (pipe) {
-      drawRadialGlow(ctx, pipe.x, pipe.y, pipe.scale * 0.16, rgba(255, 168, 96, 0.72 * pulse), rgba(255, 92, 148, 0));
-    }
-    const refNear = projectPoint({ x: carX + ex * 1.05, y: roadY + 0.01, z: carZ - 1.6 }, cam);
-    const refFar = projectPoint({ x: carX + ex * 1.15, y: roadY + 0.01, z: carZ - 3.9 }, cam);
-    if (refNear && refFar) {
-      const grad = ctx.createLinearGradient(refNear.x, refNear.y, refFar.x, refFar.y);
-      grad.addColorStop(0, rgba(255, 72, 165, 0.5 * pulse));
-      grad.addColorStop(1, rgba(255, 72, 165, 0));
-      ctx.strokeStyle = grad;
-      ctx.lineWidth = Math.max(2, refNear.scale * 0.24);
-      ctx.beginPath();
-      ctx.moveTo(refNear.x, refNear.y);
-      ctx.lineTo(refFar.x, refFar.y);
-      ctx.stroke();
-    }
-  }
-}
-
-export function renderNeonDrive(ctx: CanvasRenderingContext2D, frame: SceneFrame): void {
-  const { width, height, elapsed } = frame;
-  const horizonY = height * 0.53;
-
-  drawSkyGradient(ctx, width, height, [
-    [0, "#0e0a22"],
-    [0.34, "#1e1135"],
-    [0.54, "#3b1950"],
-    [0.72, "#1c1030"],
-    [1, "#120c21"],
-  ]);
-
-  drawStarfield(ctx, width, height, 65, elapsed, [238, 206, 255], 0.5, 11, -elapsed * 1.8);
-  drawSynthSun(ctx, width * 0.49, horizonY - height * 0.08, Math.min(width, height) * 0.16, elapsed);
-  drawHorizonMountains(ctx, width, horizonY, elapsed);
-
-  const cam: Camera3D = makeCamera(width, height, {
-    x: roadCurve(1.4, elapsed) + Math.sin(elapsed * 0.42) * 0.26,
-    y: 2.05 + Math.sin(elapsed * 1.3) * 0.05,
-    z: 0,
-    fov: Math.min(width, height) * 0.98,
-    pitch: -0.055,
-    yaw: -Math.sin(elapsed * 0.19) * 0.035,
-    roll: -Math.cos(elapsed * 0.42) * 0.012,
-    cx: width * 0.5,
-    cy: horizonY,
-  });
-
-  drawHighway(ctx, cam, elapsed);
-  drawPassingCityAndLamps(ctx, cam, elapsed);
-  drawOncomingTraffic(ctx, cam, elapsed);
-  drawHeroSportsCar(ctx, cam, elapsed);
-
-  drawContrastVeil(ctx, width, height, 20, 14, 36, 0.34, 0.2, 0.16);
-}
+  return mix(color,vec3(.468,.15,.35),fog);`,
+};

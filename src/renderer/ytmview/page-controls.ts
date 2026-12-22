@@ -2,8 +2,8 @@ import pageControlsCss from "./page-controls.css?raw";
 import hostControlsCss from "./page-controls.user.css?raw";
 import { ipcRenderer } from "electron";
 import { executePageScript } from "./execute-page-script";
-import { followThemePlayhead, type ThemePlayheadHandle } from "./theme-playhead";
-import { isSceneId, type SceneId } from "~shared/themes/scenes/types";
+import { followThemePlayhead, readStageToken, type ThemePlayheadHandle } from "./theme-playhead";
+import type { BackgroundMode } from "~shared/themes/scenes/types";
 import { isRecord } from "~shared/unknown";
 import playerBarControlsScript from "./scripts/playerbarcontrols.script?raw";
 import hookPlayerApiEventsScript from "./scripts/hookplayerapievents.script?raw";
@@ -20,21 +20,18 @@ export function applyThemeStyle(css: string) {
   element.textContent = css;
 }
 
-function extractStageId(cssText: string): SceneId | null {
-  const match = /--ytmd-stage\s*:\s*([a-z0-9-]+)\s*;/.exec(cssText);
-  const candidate = match?.[1];
-  return isSceneId(candidate) ? candidate : null;
-}
-
-export function createThemeStyleSheet() {
+export function createThemeStyleSheet(initialMode?: BackgroundMode) {
   const css: unknown = ipcRenderer.sendSync("themes:getActiveCss");
   if (!isRecord(css) || typeof css.ytm !== "string") throw new TypeError("Invalid theme CSS");
   let playhead: AbortController | undefined;
   let playheadHandle: ThemePlayheadHandle | undefined;
+  let mode = initialMode;
   function apply(cssText: string) {
     applyThemeStyle(cssText);
-    const stageId = extractStageId(cssText);
-    if (/--ytmd-light\s*:/.test(cssText) || stageId !== null) {
+    const tokens = getComputedStyle(document.documentElement);
+    const scene = readStageToken(tokens);
+    if (scene || tokens.getPropertyValue("--ytmd-light").trim()) {
+      const stageId = mode === "2d" ? null : scene;
       if (!playhead) {
         playhead = new AbortController();
         playheadHandle = followThemePlayhead(playhead.signal, stageId);
@@ -51,6 +48,11 @@ export function createThemeStyleSheet() {
   ipcRenderer.on("themes:changed", (_event, next: unknown) => {
     if (isRecord(next) && typeof next.ytm === "string") apply(next.ytm);
   });
+  return (next: BackgroundMode | undefined) => {
+    if (mode === next) return;
+    mode = next;
+    playheadHandle?.setStage(mode === "2d" ? null : readStageToken());
+  };
 }
 
 export function createStyleSheet() {

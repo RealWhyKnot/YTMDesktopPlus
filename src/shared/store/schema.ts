@@ -1,6 +1,7 @@
 import type { AddonDescriptor, AddonTitlebarBadge } from "~shared/addons/sdk";
 import type { ThemeDescriptor } from "../themes/sdk";
 import type { SeasonChoice } from "../themes/seasons";
+import type { BackgroundMode } from "../themes/scenes/types";
 
 export const TrayIconStyle = {
   Auto: 0,
@@ -99,6 +100,7 @@ export type StoreSchema = {
   themes: {
     active: string | null;
     season?: SeasonChoice;
+    background?: BackgroundMode;
   };
 };
 

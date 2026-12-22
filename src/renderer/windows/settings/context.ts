@@ -4,6 +4,7 @@ import type { AuthToken } from "~shared/integrations/companion-server/types";
 import type { AddonDescriptor } from "~shared/addons/sdk";
 import type { ThemeDescriptor } from "~shared/themes/sdk";
 import type { SeasonChoice } from "~shared/themes/seasons";
+import type { BackgroundMode } from "~shared/themes/scenes/types";
 
 export type SettingsShell = {
   isDarwin: boolean;
@@ -36,6 +37,7 @@ export type SettingsShell = {
   openAddonsFolder: () => void;
 
   themes: Ref<ThemeDescriptor[]>;
+  backgroundMode: Ref<BackgroundMode>;
   themeError: Ref<string | null>;
   setActiveTheme: (id: string | null, season?: SeasonChoice) => Promise<void>;
   createTheme: () => Promise<void>;
