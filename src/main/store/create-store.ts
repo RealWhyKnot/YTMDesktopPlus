@@ -88,6 +88,10 @@ export function createAppStore(): CachedConf<MigratingStoreSchema> {
   if (addons.settings?.dj !== undefined) {
     store.delete("addons.settings.dj");
   }
+  const themes: unknown = store.get("themes");
+  if (isRecord(themes) && themes.background !== undefined) {
+    store.delete("themes.background");
+  }
   restoreNumbers(store);
 
   return store;

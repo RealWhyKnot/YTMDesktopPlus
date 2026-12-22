@@ -2,8 +2,7 @@ import pageControlsCss from "./page-controls.css?raw";
 import hostControlsCss from "./page-controls.user.css?raw";
 import { ipcRenderer } from "electron";
 import { executePageScript } from "./execute-page-script";
-import { followThemePlayhead, readStageToken, type ThemePlayheadHandle } from "./theme-playhead";
-import type { BackgroundMode } from "~shared/themes/scenes/types";
+import { followThemePlayhead } from "./theme-playhead";
 import { isRecord } from "~shared/unknown";
 import playerBarControlsScript from "./scripts/playerbarcontrols.script?raw";
 import hookPlayerApiEventsScript from "./scripts/hookplayerapievents.script?raw";
@@ -20,39 +19,25 @@ export function applyThemeStyle(css: string) {
   element.textContent = css;
 }
 
-export function createThemeStyleSheet(initialMode?: BackgroundMode) {
+export function createThemeStyleSheet() {
   const css: unknown = ipcRenderer.sendSync("themes:getActiveCss");
   if (!isRecord(css) || typeof css.ytm !== "string") throw new TypeError("Invalid theme CSS");
   let playhead: AbortController | undefined;
-  let playheadHandle: ThemePlayheadHandle | undefined;
-  let mode = initialMode;
   function apply(cssText: string) {
     applyThemeStyle(cssText);
-    const tokens = getComputedStyle(document.documentElement);
-    const scene = readStageToken(tokens);
-    if (scene || tokens.getPropertyValue("--ytmd-light").trim()) {
-      const stageId = mode === "2d" ? null : scene;
-      if (!playhead) {
-        playhead = new AbortController();
-        playheadHandle = followThemePlayhead(playhead.signal, stageId);
-      } else {
-        playheadHandle?.setStage(stageId);
-      }
+    if (/--ytmd-light\s*:/.test(cssText)) {
+      if (playhead) return;
+      playhead = new AbortController();
+      followThemePlayhead(playhead.signal);
     } else {
       playhead?.abort();
       playhead = undefined;
-      playheadHandle = undefined;
     }
   }
   apply(css.ytm);
   ipcRenderer.on("themes:changed", (_event, next: unknown) => {
     if (isRecord(next) && typeof next.ytm === "string") apply(next.ytm);
   });
-  return (next: BackgroundMode | undefined) => {
-    if (mode === next) return;
-    mode = next;
-    playheadHandle?.setStage(mode === "2d" ? null : readStageToken());
-  };
 }
 
 export function createStyleSheet() {

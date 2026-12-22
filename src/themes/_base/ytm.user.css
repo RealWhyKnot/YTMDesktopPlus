@@ -66,7 +66,8 @@ ytmusic-app {
   font-family: var(--ytmd-font, inherit);
 }
 
-ytmusic-player-bar :is(#progressContainer, #sliderBar) #primaryProgress,
+ytmusic-player-bar #sliderBar #primaryProgress,
+ytmusic-player-bar #progressContainer #primaryProgress,
 ytmusic-player-bar .slider-knob-inner {
   background-color: var(--ytmd-accent) !important;
 }
@@ -96,17 +97,24 @@ ytmusic-chip-cloud-chip-renderer:not([chip-style="STYLE_TRANSPARENT"], [is-selec
 .text.ytmusic-menu-service-item-renderer,
 .text.ytmusic-toggle-menu-service-item-renderer,
 yt-formatted-string.ytmusic-menu-service-item-download-renderer,
-tp-yt-paper-tab.iron-selected.ytmusic-player-page,
-.ytSpecButtonShapeNextMono:is(.ytSpecButtonShapeNextText, .ytSpecButtonShapeNextOutline, .ytSpecButtonShapeNextTonal) {
+tp-yt-paper-tab.iron-selected.ytmusic-player-page {
   color: var(--ytmd-text) !important;
 }
 
-:is(.strapline, .subtitle).ytmusic-carousel-shelf-basic-header-renderer,
-:is(.byline, .duration).ytmusic-player-queue-item,
+.strapline.ytmusic-carousel-shelf-basic-header-renderer,
+.subtitle.ytmusic-carousel-shelf-basic-header-renderer,
+.byline.ytmusic-player-queue-item,
+.duration.ytmusic-player-queue-item,
 .time-info.ytmusic-player-bar,
 .autoplay.ytmusic-tab-renderer .subtitle.ytmusic-tab-renderer,
 tp-yt-paper-tab.ytmusic-player-page {
   color: var(--ytmd-text-muted) !important;
+}
+
+.ytSpecButtonShapeNextMono.ytSpecButtonShapeNextText,
+.ytSpecButtonShapeNextMono.ytSpecButtonShapeNextOutline,
+.ytSpecButtonShapeNextMono.ytSpecButtonShapeNextTonal {
+  color: var(--ytmd-text) !important;
 }
 
 .ytSpecButtonShapeNextMono.ytSpecButtonShapeNextTonal {
@@ -141,7 +149,8 @@ ytmusic-background-overlay-renderer.ytmusic-item-thumbnail-overlay-renderer {
   background-image: linear-gradient(color-mix(in srgb, var(--ytmd-bg) 70%, transparent), var(--ytmd-bg)) !important;
 }
 
-ytmusic-player-bar :is(#progressContainer, #sliderBar) #primaryProgress {
+ytmusic-player-bar #progressContainer #primaryProgress,
+ytmusic-player-bar #sliderBar #primaryProgress {
   background-image: linear-gradient(90deg, var(--ytmd-accent), var(--ytmd-highlight, var(--ytmd-accent))) !important;
 }
 
@@ -201,13 +210,15 @@ ytmusic-player-queue-item[selected] {
     background-color: var(--bg-control);
   }
 
-  :is(ytmusic-two-row-item-renderer, ytmusic-player-bar) .subtitle,
-  :is(ytmusic-two-row-item-renderer, ytmusic-player-bar) .subtitle a,
+  ytmusic-two-row-item-renderer .subtitle,
+  ytmusic-two-row-item-renderer .subtitle a,
+  ytmusic-player-bar .subtitle,
+  ytmusic-player-bar .subtitle a,
   ytmusic-player-queue-item .byline a,
   ytmusic-responsive-list-item-renderer .index,
   ytmusic-responsive-list-item-renderer .secondary-flex-columns :is(yt-formatted-string, a),
   ytmusic-search-box input::placeholder {
-    color: var(--ytmd-stage-caption, var(--text-muted)) !important;
+    color: var(--text-muted) !important;
   }
 
   ytmusic-nav-bar {
@@ -354,9 +365,11 @@ ytmusic-player-queue-item[selected] {
   }
 
   ytmusic-app-layout::before,
-  :where(ytmusic-app-layout > #content, ytmusic-player-page:not([is-fullscreen]))::before,
-  :where(ytmusic-app-layout > #content, ytmusic-player-page:not([is-fullscreen]))::after,
-  .ytmd-stage-host {
+  ytmusic-app-layout > #content::before,
+  ytmusic-app-layout > #content::after,
+  ytmusic-player-page:not([is-fullscreen])::before,
+  ytmusic-player-page:not([is-fullscreen])::after {
+    content: "";
     position: fixed;
     inset-block: var(--ytmusic-nav-bar-height, 0) var(--ytmusic-player-bar-height, 0);
     inset-inline: var(--ytmusic-guide-width, 0) 0;
@@ -365,14 +378,9 @@ ytmusic-player-queue-item[selected] {
   }
 
   ytmusic-player-page:not([is-fullscreen])::before,
-  ytmusic-player-page:not([is-fullscreen])::after,
-  ytmusic-player-page:not([is-fullscreen]) > .ytmd-stage-host {
+  ytmusic-player-page:not([is-fullscreen])::after {
     position: absolute;
     inset: 0;
-  }
-
-  ytmusic-app-layout::before {
-    content: "";
   }
 
   ytmusic-app-layout::before,
@@ -380,55 +388,24 @@ ytmusic-player-queue-item[selected] {
     background: linear-gradient(color-mix(in srgb, var(--bg) 18%, transparent) 0 100%), var(--ytmd-scene) !important;
   }
 
-  :is(ytmusic-app-layout > #content, ytmusic-player-page:not([is-fullscreen]))::before {
+  ytmusic-app-layout > #content::before,
+  ytmusic-player-page:not([is-fullscreen])::before {
     --ytmd-position: inherit;
 
-    content: "";
     background: var(--ytmd-light);
     mask-image: linear-gradient(90deg, transparent, var(--bg) 10% 90%, transparent);
     opacity: 0.8;
   }
 
-  :is(ytmusic-app-layout > #content, ytmusic-player-page:not([is-fullscreen]))::after {
-    content: "";
+  ytmusic-app-layout > #content::after,
+  ytmusic-player-page:not([is-fullscreen])::after {
     background: var(--ytmd-foreground);
     clip-path: var(--ytmd-contour, none);
   }
 
-  .ytmd-stage-host {
-    background: var(--bg);
-    contain: strict;
-  }
-
-  html[data-ytmd-stage] ytmusic-app-layout > #content {
-    --ytmd-stage-caption: color-mix(in srgb, var(--text-muted) 55%, var(--text));
-  }
-
-  .ytmd-stage-canvas {
-    display: block;
-    opacity: 0.31;
-    width: 100%;
-    height: 100%;
-  }
-
-  ytmusic-player-page .ytmd-stage-canvas {
-    --ytmd-stage-focus: 0.58;
-
-    opacity: 0.65;
-  }
-
-  html:not([data-ytmd-stage]) .ytmd-stage-host {
-    opacity: 0;
-  }
-
-  html[data-ytmd-stage="active"] :is(ytmusic-app-layout > #content, ytmusic-player-page:not([is-fullscreen]))::before,
-  html[data-ytmd-stage="active"] :is(ytmusic-app-layout > #content, ytmusic-player-page:not([is-fullscreen]))::after,
-  html[data-ytmd-stage="active"] ytmusic-app-layout::before {
-    display: none;
-  }
-
   @media (prefers-reduced-motion: no-preference) {
-    :is(ytmusic-app-layout > #content, ytmusic-player-page:not([is-fullscreen]))::before {
+    ytmusic-app-layout > #content::before,
+    ytmusic-player-page:not([is-fullscreen])::before {
       --ytmd-elapsed: inherit;
       --ytmd-wave: calc(sin(var(--ytmd-elapsed) * 0.32) + 0.22 * sin(var(--ytmd-elapsed) * 0.57));
       --ytmd-x: calc((var(--ytmd-position) - 0.5) * var(--ytmd-pan, 0%) + var(--ytmd-wave) * var(--ytmd-sway, 0%));
@@ -440,7 +417,8 @@ ytmusic-player-queue-item[selected] {
     }
 
     @container style(--ytmd-smooth: 1) {
-      :is(ytmusic-app-layout > #content, ytmusic-player-page:not([is-fullscreen]))::before {
+      ytmusic-app-layout > #content::before,
+      ytmusic-player-page:not([is-fullscreen])::before {
         transition-property: translate, opacity;
         transition-duration: 270ms;
         transition-timing-function: linear;
@@ -452,7 +430,8 @@ ytmusic-player-queue-item[selected] {
     }
 
     @container style(--ytmd-flow) {
-      :is(ytmusic-app-layout > #content, ytmusic-player-page:not([is-fullscreen]))::before {
+      ytmusic-app-layout > #content::before,
+      ytmusic-player-page:not([is-fullscreen])::before {
         --ytmd-drop: calc(var(--ytmd-y) + var(--ytmd-elapsed) * var(--ytmd-flow));
 
         background-size: 100% 50%;

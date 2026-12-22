@@ -25,7 +25,6 @@
   --ytmd-highlight: #b55205;
   --ytmd-key: 50%;
   --ytmd-glint: #ffc762;
-  --ytmd-stage: daylight;
   --ytmd-scene:
     linear-gradient(112deg, #637e6424 5%, transparent 5.6% 18%, #51715817 18.6% 20.2%, transparent 20.8% 52%, #64816a17 52.7% 54%, transparent 54.6%),
     linear-gradient(19deg, transparent 42%, #60785618 43% 46%, transparent 47%), radial-gradient(ellipse 65% 95% at 31% 21%, #fff8d3, transparent),

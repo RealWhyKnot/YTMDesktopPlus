@@ -162,12 +162,10 @@ App tokens:
 | `--ease`                | The easing curve motion uses                    |
 
 Most page colours follow the app palette. The bundled themes also use these
-properties for artwork and playback controls. The app sets
-`--ytmd-stage-caption` for artist names and other secondary text over 3D backgrounds.
+properties for artwork and playback controls.
 
 | Token               | What it colours                                                                                                                            |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `--ytmd-stage`      | Built-in scene for the 3D setting under Settings > Themes (2D uses the CSS artwork)                                                        |
 | `--ytmd-scene`      | Background behind the library and player                                                                                                   |
 | `--ytmd-light`      | A second background that moves with the song. Leave parts of it transparent so the scene shows through.                                    |
 | `--ytmd-foreground` | Fixed layer in front of the light, behind the music and controls                                                                           |

@@ -25,7 +25,6 @@
   --ytmd-highlight: #e3d983;
   --ytmd-glint: #ff9185;
   --ytmd-key: 60% 12% 60% 12%;
-  --ytmd-stage: autumn;
   --ytmd-scene:
     radial-gradient(ellipse 59% 42% at 78% 97%, #613027 99%, transparent 99.5%), radial-gradient(ellipse 48% 49% at 1% 96%, #713526 99%, transparent 99.6%),
     radial-gradient(ellipse 35% 45% at 45% 98%, #804128 99%, transparent 99.6%), radial-gradient(ellipse 70% 40% at 96% 82%, #73332e 99%, transparent 99.6%),

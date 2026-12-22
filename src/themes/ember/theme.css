@@ -25,7 +25,6 @@
   --ytmd-highlight: #ffd377;
   --ytmd-key: 50%;
   --ytmd-glint: #e24a31;
-  --ytmd-stage: ember;
   --ytmd-scene:
     radial-gradient(ellipse 30% 64% at 6% 106%, #6d301c, transparent), radial-gradient(ellipse 64% 51% at 74% 113%, #af3b228f, transparent),
     radial-gradient(ellipse 41% 78% at 45% 100%, #561c30, transparent), linear-gradient(145deg, #1b0e18 6%, var(--bg) 39%, #431b29);

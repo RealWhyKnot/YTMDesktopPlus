@@ -1,7 +1,6 @@
 import type { StoreSchema } from "./schema";
 import { isRecord } from "../unknown";
 import { isSeasonChoice } from "../themes/seasons";
-import { isBackgroundMode } from "../themes/scenes/types";
 import { arrayOf, isBoolean, isNumber, isString, nullable, objectOf, optional, recordOf, type GuardMap } from "../validation";
 
 export const storeGuards: GuardMap<StoreSchema> = {
@@ -67,7 +66,7 @@ export const storeGuards: GuardMap<StoreSchema> = {
     states: recordOf(objectOf({ enabled: isBoolean, riskAcknowledged: optional(isBoolean), fingerprint: optional(isString) })),
     settings: recordOf(isRecord),
   }),
-  themes: objectOf({ active: nullable(isString), season: optional(isSeasonChoice), background: optional(isBackgroundMode) }),
+  themes: objectOf({ active: nullable(isString), season: optional(isSeasonChoice) }),
 };
 
 export const isStoreSchema = objectOf(storeGuards);

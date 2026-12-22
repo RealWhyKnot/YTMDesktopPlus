@@ -25,7 +25,6 @@
   --ytmd-highlight: #e1eefc;
   --ytmd-key: 50% 50% 38% 38%;
   --ytmd-glint: #fbb692;
-  --ytmd-stage: drift;
   --ytmd-scene:
     radial-gradient(ellipse 66% 36% at 68% 61%, #76475585, transparent), linear-gradient(174deg, #102237, #284361 44%, #42556b 62%, #29394c 70%, var(--bg));
   --ytmd-light:
