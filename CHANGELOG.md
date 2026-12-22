@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- fix: remove 3D theme backgrounds
+
 ## [v2026.1222.0](https://github.com/RealWhyKnot/YTMDesktopPlus/releases/tag/v2026.1222.0) - 2026-12-22
 
 - perf: fix 3D theme frame pacing and CPU overhead
