@@ -1,4 +1,5 @@
-import { ThemeStageController, type StageClockSample } from "~shared/themes/scenes/stage-controller";
+import { ThemeStageController } from "~shared/themes/scenes/stage-controller";
+import type { StageClockSample } from "~shared/themes/scenes/stage-clock";
 import { isSceneId, type SceneId } from "~shared/themes/scenes/types";
 
 type Playhead = { progress: string; elapsed: string; seconds: number; ratio: number };
@@ -55,13 +56,17 @@ export function followThemePlayhead(signal: AbortSignal, initialStage?: SceneId 
   let stageController: ThemeStageController | null = null;
   let stageParent: HTMLElement | null = null;
   let album: HTMLElement | null = null;
+  let cachedVideo: HTMLVideoElement | null = null;
+  let isStageActive = false;
   const framing = new ResizeObserver(frameDrive);
 
   const layoutObserver = new MutationObserver(() => refresh());
   const fullscreenObserver = new MutationObserver(() => refresh());
 
   function currentVideo(): HTMLVideoElement | null {
-    return document.querySelector("ytmusic-player video");
+    if (cachedVideo?.isConnected) return cachedVideo;
+    cachedVideo = document.querySelector("ytmusic-player video");
+    return cachedVideo;
   }
 
   function isFullscreenPlayer(): boolean {
@@ -70,11 +75,22 @@ export function followThemePlayhead(signal: AbortSignal, initialStage?: SceneId 
 
   function sampleClock(): StageClockSample {
     const video = currentVideo();
-    const playhead = currentPosition(video);
     const isPlaying = !isFullscreenPlayer() && !!video && !video.paused && !video.seeking && !video.ended && video.readyState >= 2;
+    if (video && Number.isFinite(video.duration) && video.duration > 0) {
+      const duration = video.duration;
+      const elapsed = Math.max(0, Math.min(video.currentTime, duration));
+      return {
+        elapsed,
+        progress: elapsed / duration,
+        isPlaying,
+        duration,
+        playbackRate: video.playbackRate,
+      };
+    }
+    const fallback = sliderPosition();
     return {
-      elapsed: playhead?.seconds ?? 0,
-      progress: playhead?.ratio ?? 0,
+      elapsed: fallback?.seconds ?? 0,
+      progress: fallback?.ratio ?? 0,
       isPlaying,
     };
   }
@@ -98,12 +114,23 @@ export function followThemePlayhead(signal: AbortSignal, initialStage?: SceneId 
   function teardownStage(): void {
     framing.disconnect();
     album = null;
+    isStageActive = false;
     stageController?.dispose();
     stageController = null;
     stageHost?.remove();
     stageHost = null;
     stageParent = null;
     document.documentElement.removeAttribute("data-ytmd-stage");
+  }
+
+  function syncFallbackProgress(): void {
+    if (signal.aborted || document.hidden || reducedMotion.matches) return;
+    const layer = resolveLayer();
+    const video = currentVideo();
+    const playhead = currentPosition(video);
+    setProgress(layer, playhead, false);
+    if (video && Number.isFinite(video.duration) && (video.paused || video.ended)) setProgress(layer === browse ? player : browse, playhead);
+    visibleLayer = layer;
   }
 
   function ensureStageMounted(targetLayer: HTMLElement | null): void {
@@ -120,8 +147,16 @@ export function followThemePlayhead(signal: AbortSignal, initialStage?: SceneId 
       host.appendChild(canvas);
       stageHost = host;
       stageController = new ThemeStageController(canvas, sampleClock, reducedMotion.matches, (isReady) => {
-        if (isReady) document.documentElement.setAttribute("data-ytmd-stage", "active");
-        else document.documentElement.removeAttribute("data-ytmd-stage");
+        if (isStageActive === isReady) return;
+        isStageActive = isReady;
+        if (isReady) {
+          document.documentElement.setAttribute("data-ytmd-stage", "active");
+          setProgress(browse, null);
+          setProgress(player, null);
+        } else {
+          document.documentElement.removeAttribute("data-ytmd-stage");
+          syncFallbackProgress();
+        }
       });
     }
     if (stageParent !== targetLayer || !stageHost.isConnected) {
@@ -172,7 +207,7 @@ export function followThemePlayhead(signal: AbortSignal, initialStage?: SceneId 
       stageHost.hidden = isFullscreenPlayer();
       stageController.sync(stageHost.hidden);
     }
-    if (document.hidden || reducedMotion.matches) return;
+    if (isStageActive || document.hidden || reducedMotion.matches) return;
     const playhead = currentPosition(video);
     const isSmooth = isTick && !!playhead && !!video && !video.paused && !video.seeking && !video.ended;
     setProgress(layer, playhead, isSmooth && layer === visibleLayer);
@@ -186,6 +221,7 @@ export function followThemePlayhead(signal: AbortSignal, initialStage?: SceneId 
 
   function onProgress(event: Event) {
     if (event.target instanceof HTMLVideoElement && event.target.closest("ytmusic-player")) {
+      cachedVideo = event.target;
       update(event.target, event.type === "timeupdate");
     }
   }
@@ -206,6 +242,7 @@ export function followThemePlayhead(signal: AbortSignal, initialStage?: SceneId 
     () => {
       layoutObserver.disconnect();
       fullscreenObserver.disconnect();
+      cachedVideo = null;
       teardownStage();
       setProgress(browse, null);
       setProgress(player, null);

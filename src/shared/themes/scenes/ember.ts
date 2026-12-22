@@ -90,7 +90,8 @@ export const ember: Scene = {
     color+=vec3(.524,.093,.017)*smoothstep(.61,.725,veins)*smoothstep(.6,1.,edge);
   }
   float haze=smoothstep(3.,22.,world.z);
-  vec3 smoke=mix(vec3(.82,.179,.039),backdrop(p,vec3(p,1.)),smoothstep(14.,30.,world.z));
+  float far=smoothstep(14.,30.,world.z);
+  vec3 smoke=far>0.?mix(vec3(.82,.179,.039),backdrop(p,vec3(p,1.)),far):vec3(.82,.179,.039);
   return mix(color+vec3(.443,.057,.009)*glow(p,8.),smoke,haze);
   `,
 };

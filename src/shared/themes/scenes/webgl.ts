@@ -4,26 +4,26 @@ import { fragmentSource, vertexSource } from "./shaders";
 
 export function createStageContext(canvas: HTMLCanvasElement) {
   return canvas.getContext("webgl2", {
-    alpha: true,
+    alpha: false,
     stencil: true,
     antialias: false,
     preserveDrawingBuffer: true,
-    powerPreference: "low-power",
     failIfMajorPerformanceCaveat: true,
   });
 }
 
 function createSurfaceTarget(gl: WebGL2RenderingContext, width: number, height: number) {
   const framebuffer = gl.createFramebuffer();
+  const samples = Math.min(4, Number(gl.getParameter(gl.MAX_SAMPLES)) || 4);
   gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
   function plane(attachment: number, format: number) {
     const handle = gl.createRenderbuffer();
     gl.bindRenderbuffer(gl.RENDERBUFFER, handle);
-    gl.renderbufferStorageMultisample(gl.RENDERBUFFER, 4, format, width, height);
+    gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, format, width, height);
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, attachment, gl.RENDERBUFFER, handle);
     return handle;
   }
-  const color = plane(gl.COLOR_ATTACHMENT0, gl.RGBA8);
+  const color = plane(gl.COLOR_ATTACHMENT0, gl.RGB8);
   const depth = plane(gl.DEPTH_STENCIL_ATTACHMENT, gl.DEPTH24_STENCIL8);
   function dispose() {
     gl.deleteFramebuffer(framebuffer);
@@ -34,13 +34,15 @@ function createSurfaceTarget(gl: WebGL2RenderingContext, width: number, height: 
     dispose();
     throw new Error("Could not allocate the background surface");
   }
+  const attachments = [gl.COLOR_ATTACHMENT0, gl.DEPTH_STENCIL_ATTACHMENT];
   return {
     width,
     height,
     framebuffer,
-    resolve() {
+    resolve(needsDepth: boolean) {
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
-      gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+      gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, needsDepth ? gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT : gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, attachments);
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
     },
     dispose,
@@ -121,36 +123,40 @@ export function createRenderer(gl: WebGL2RenderingContext, scene: Scene) {
         resources = upload(gl, scene, program);
       }
       const { surfaces, sprites, screen, time, progress, pass, solidCount, lightCount } = resources;
-      gl.bindVertexArray(surfaces);
       const width = gl.drawingBufferWidth;
       const height = gl.drawingBufferHeight;
       if (width !== target?.width || height !== target.height) {
         target?.dispose();
         target = createSurfaceTarget(gl, width, height);
       }
+      gl.useProgram(program);
       gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
       gl.viewport(0, 0, width, height);
       gl.uniform4f(screen, width, height, focus, horizon);
       gl.uniform1f(resources.lens, scene.lens * zoom);
       gl.uniform1f(time, elapsed);
       gl.uniform1f(progress, ratio);
+      gl.depthMask(true);
       gl.clear(gl.DEPTH_BUFFER_BIT);
-      gl.disable(gl.DEPTH_TEST);
-      gl.uniform1i(pass, 0);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LESS);
+      gl.bindVertexArray(surfaces);
       gl.uniform1i(pass, 1);
       gl.drawArrays(gl.TRIANGLES, 0, solidCount);
-      target.resolve();
+      gl.depthFunc(gl.LEQUAL);
+      gl.depthMask(false);
+      gl.uniform1i(pass, 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      target.resolve(sprites !== null);
       if (sprites) {
         gl.bindVertexArray(sprites);
         gl.enable(gl.BLEND);
-        gl.depthMask(false);
+        gl.depthFunc(gl.LESS);
         gl.uniform1i(pass, 2);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, lightCount);
-        gl.depthMask(true);
         gl.disable(gl.BLEND);
       }
+      gl.depthMask(true);
     },
     dispose() {
       target?.dispose();

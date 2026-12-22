@@ -96,7 +96,8 @@ ytmusic-chip-cloud-chip-renderer:not([chip-style="STYLE_TRANSPARENT"], [is-selec
 .text.ytmusic-menu-service-item-renderer,
 .text.ytmusic-toggle-menu-service-item-renderer,
 yt-formatted-string.ytmusic-menu-service-item-download-renderer,
-tp-yt-paper-tab.iron-selected.ytmusic-player-page {
+tp-yt-paper-tab.iron-selected.ytmusic-player-page,
+.ytSpecButtonShapeNextMono:is(.ytSpecButtonShapeNextText, .ytSpecButtonShapeNextOutline, .ytSpecButtonShapeNextTonal) {
   color: var(--ytmd-text) !important;
 }
 
@@ -106,12 +107,6 @@ tp-yt-paper-tab.iron-selected.ytmusic-player-page {
 .autoplay.ytmusic-tab-renderer .subtitle.ytmusic-tab-renderer,
 tp-yt-paper-tab.ytmusic-player-page {
   color: var(--ytmd-text-muted) !important;
-}
-
-.ytSpecButtonShapeNextMono.ytSpecButtonShapeNextText,
-.ytSpecButtonShapeNextMono.ytSpecButtonShapeNextOutline,
-.ytSpecButtonShapeNextMono.ytSpecButtonShapeNextTonal {
-  color: var(--ytmd-text) !important;
 }
 
 .ytSpecButtonShapeNextMono.ytSpecButtonShapeNextTonal {
@@ -402,6 +397,7 @@ ytmusic-player-queue-item[selected] {
 
   .ytmd-stage-host {
     background: var(--bg);
+    contain: strict;
   }
 
   html[data-ytmd-stage] ytmusic-app-layout > #content {
@@ -421,10 +417,14 @@ ytmusic-player-queue-item[selected] {
     opacity: 0.65;
   }
 
-  html:not([data-ytmd-stage]) .ytmd-stage-host,
-  html[data-ytmd-stage="active"] :is(ytmusic-app-layout > #content, ytmusic-player-page:not([is-fullscreen]))::before,
-  html[data-ytmd-stage="active"] :is(ytmusic-app-layout > #content, ytmusic-player-page:not([is-fullscreen]))::after {
+  html:not([data-ytmd-stage]) .ytmd-stage-host {
     opacity: 0;
+  }
+
+  html[data-ytmd-stage="active"] :is(ytmusic-app-layout > #content, ytmusic-player-page:not([is-fullscreen]))::before,
+  html[data-ytmd-stage="active"] :is(ytmusic-app-layout > #content, ytmusic-player-page:not([is-fullscreen]))::after,
+  html[data-ytmd-stage="active"] ytmusic-app-layout::before {
+    display: none;
   }
 
   @media (prefers-reduced-motion: no-preference) {

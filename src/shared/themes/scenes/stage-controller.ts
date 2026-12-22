@@ -1,16 +1,11 @@
 import { SCENE_RENDERERS } from "./registry";
+import { StageClock, type StageClockSample } from "./stage-clock";
 import type { SceneId } from "./types";
 import { createRenderer, createStageContext } from "./webgl";
 
-export type StageClockSample = {
-  elapsed: number;
-  progress: number;
-  isPlaying: boolean;
-};
-
 type Camera = { focus: number; horizon: number; zoom: number };
 
-const STILL = { elapsed: 24, progress: 0.25, isPlaying: false };
+const STILL: StageClockSample = { elapsed: 24, progress: 0.25, isPlaying: false };
 
 export class ThemeStageController {
   private readonly canvas: HTMLCanvasElement;
@@ -22,6 +17,7 @@ export class ThemeStageController {
   private gl: WebGL2RenderingContext | null = null;
   private renderer: ReturnType<typeof createRenderer> | null = null;
   private sceneId: SceneId | null = null;
+  private readonly clock = new StageClock();
   private frame: number | null = null;
   private last: StageClockSample | null = null;
   private size: { width: number; height: number } | null = null;
@@ -37,7 +33,10 @@ export class ThemeStageController {
     this.sampleClock = clock;
     this.ready = ready;
     this.isReduced = isReduced;
-    this.resize = new ResizeObserver(() => this.syncSize());
+    this.resize = new ResizeObserver((entries) => {
+      const rect = entries.at(-1)?.contentRect;
+      this.syncSize(rect);
+    });
     this.resize.observe(canvas);
     this.intersection = new IntersectionObserver((entries) => {
       this.isVisible = entries.at(-1)?.isIntersecting === true;
@@ -68,12 +67,13 @@ export class ThemeStageController {
 
   private invalidate() {
     this.last = null;
+    this.clock.reset();
     this.ready(false);
     this.stopLoop();
   }
 
-  public syncSize() {
-    const { width, height } = this.canvas.getBoundingClientRect();
+  public syncSize(rect?: { width: number; height: number }) {
+    const { width, height } = rect ?? this.canvas.getBoundingClientRect();
     if (width < 1 || height < 1) return;
     const scale = Math.min(window.devicePixelRatio || 1, 2, 1920 / width, 1080 / height);
     const targetWidth = Math.max(1, Math.round(width * scale));
@@ -122,7 +122,7 @@ export class ThemeStageController {
     if (this.frame === null && !(this.isReduced && this.last)) this.frame = requestAnimationFrame(this.tick);
   }
 
-  private tick = () => {
+  private tick = (now: number) => {
     this.frame = null;
     if (!this.sceneId || !this.size || document.hidden) return;
     try {
@@ -137,14 +137,17 @@ export class ThemeStageController {
         return;
       }
       const sample = this.isReduced ? STILL : this.sampleClock();
-      if (sample.elapsed !== this.last?.elapsed || sample.progress !== this.last.progress) {
-        const elapsed = Number.isFinite(sample.elapsed) ? Math.max(0, sample.elapsed) : 0;
-        const progress = Number.isFinite(sample.progress) ? Math.min(1, Math.max(0, sample.progress)) : 0;
+      const step = this.clock.advance(sample, now, this.last !== null);
+      if (step.kind === "skip") {
+        this.sync();
+        return;
+      }
+      if (step.elapsed !== this.last?.elapsed || step.progress !== this.last.progress) {
         if (this.canvas.width !== this.size.width) this.canvas.width = this.size.width;
         if (this.canvas.height !== this.size.height) this.canvas.height = this.size.height;
-        this.renderer.draw(elapsed, progress, this.camera?.focus ?? this.focus, this.camera?.horizon, this.camera?.zoom);
+        this.renderer.draw(step.elapsed, step.progress, this.camera?.focus ?? this.focus, this.camera?.horizon, this.camera?.zoom);
         if (!this.last) this.ready(true);
-        this.last = sample;
+        this.last = { elapsed: step.elapsed, progress: step.progress, isPlaying: sample.isPlaying };
       }
       if (sample.isPlaying) this.sync();
     } catch (error) {
@@ -160,6 +163,7 @@ export class ThemeStageController {
   private stopLoop() {
     if (this.frame !== null) cancelAnimationFrame(this.frame);
     this.frame = null;
+    this.clock.reset();
   }
 
   public dispose() {
