@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [v2026.1222.0-beta](https://github.com/RealWhyKnot/YTMDesktopPlus/releases/tag/v2026.1222.0-beta) - 2026-12-22
+
 - perf: move only the theme layer on screen
 - fix: skip unreadable listen along updates
 - fix: start with defaults when settings are damaged
