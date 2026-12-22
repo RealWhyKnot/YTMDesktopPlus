@@ -12,7 +12,7 @@ export type DeepLinkRouter = {
   flushPending: () => void;
 };
 
-export function createDeepLinkRouter(deps: { hasYtmView(): boolean }): DeepLinkRouter {
+export function createDeepLinkRouter(deps: { isYtmViewReady(): boolean }): DeepLinkRouter {
   let pendingProtocolUrl: string | null = null;
 
   const deepLinkHandlers = new Map<string, (segments: string[], params: URLSearchParams) => void>();
@@ -38,7 +38,7 @@ export function createDeepLinkRouter(deps: { hasYtmView(): boolean }): DeepLinkR
       return;
     }
 
-    if (!deps.hasYtmView()) {
+    if (!deps.isYtmViewReady()) {
       pendingProtocolUrl = url;
       return;
     }

@@ -94,6 +94,27 @@ const optionalModule = async (name: string, fn: () => void | Promise<void>) => {
   }
 };
 
+const isPlaylist = objectOf<{ playlistId: string; title: { runs: { text: string }[] } }>({
+  playlistId: isString,
+  title: objectOf({ runs: arrayOf(objectOf({ text: isString })) }),
+});
+
+const readPlaylists = async () => {
+  const rawPlaylists = await (await executePageScript(getPlaylistsScript))();
+  if (!isArray(rawPlaylists)) throw new TypeError("Invalid playlist response");
+  return rawPlaylists.map((rawPlaylist) => {
+    const playlist = isRecord(rawPlaylist) ? rawPlaylist.playlistAddToOptionRenderer : undefined;
+    if (!isPlaylist(playlist)) throw new TypeError("Invalid playlist entry");
+    return { id: playlist.playlistId, title: getYTMTextRun(playlist.title.runs) };
+  });
+};
+
+const applyVolumeSliderSetting = (appearance: StoreSchema["appearance"]) => {
+  const volumeSlider = document.querySelector(`${PLAYER_BAR_SELECTOR} #volume-slider`);
+  if (volumeSlider) volumeSlider.classList.toggle("ytmd-persist-volume-slider", appearance.alwaysShowVolumeSlider);
+  else reportContractMiss(`${PLAYER_BAR_SELECTOR} #volume-slider`);
+};
+
 const startHooking = async () => {
   console.debug(`[ytmd] hook setup starting for ${window.location.hostname} (readyState=${document.readyState})`);
   if (window.location.hostname !== "music.youtube.com") {
@@ -107,6 +128,28 @@ const startHooking = async () => {
 
   ipcRenderer.on("ytmView:scriptRegistered", (_event, namespace: string, name: string, script: string) => {
     mergeScript(integrationScripts, namespace, name, script);
+  });
+
+  const playerReady = Promise.withResolvers<undefined>();
+  onAsyncMessage("remoteControl:execute", async (_event, command, value) => {
+    await playerReady.promise;
+    await executeRemoteCommand(command, value);
+  });
+  onAsyncMessage("ytmView:getPlaylists", async (_event, requestId) => {
+    if (typeof requestId !== "number" && typeof requestId !== "string") return;
+    await playerReady.promise;
+    ipcRenderer.send(`ytmView:getPlaylists:response:${requestId}`, await readPlaylists());
+  });
+
+  let changedAppearance: StoreSchema["appearance"] | undefined;
+  let isPlayerReady = false;
+  store.onDidAnyChange((newState) => {
+    changedAppearance = newState.appearance;
+    webFrame.executeJavaScript(`window.__ytmdAdPrune && (window.__ytmdAdPrune.enabled = ${newState.playback.adBlockerEnabled});`).catch((error: unknown) => {
+      console.warn("preload: operation failed", error);
+      return undefined;
+    });
+    if (isPlayerReady) applyVolumeSliderSetting(newState.appearance);
   });
 
   const prefetchedIpc = Promise.all([
@@ -244,52 +287,9 @@ const startHooking = async () => {
     }
   });
 
-  await optionalModule("persist-volume-slider", () => {
-    if (initialAppearance.alwaysShowVolumeSlider) {
-      document.querySelector(`${PLAYER_BAR_SELECTOR} #volume-slider`)?.classList.add("ytmd-persist-volume-slider");
-    }
-  });
-
-  onAsyncMessage("remoteControl:execute", async (_event, command, value) => {
-    await executeRemoteCommand(command, value);
-  });
-
-  onAsyncMessage("ytmView:getPlaylists", async (_event, requestId) => {
-    if (typeof requestId !== "number" && typeof requestId !== "string") return;
-    const rawPlaylists = await (await executePageScript(getPlaylistsScript))();
-
-    if (!isArray(rawPlaylists)) throw new TypeError("Invalid playlist response");
-    const isPlaylist = objectOf<{ playlistId: string; title: { runs: { text: string }[] } }>({
-      playlistId: isString,
-      title: objectOf({ runs: arrayOf(objectOf({ text: isString })) }),
-    });
-    const playlists = [];
-    for (const rawPlaylist of rawPlaylists) {
-      const playlist = isRecord(rawPlaylist) ? rawPlaylist.playlistAddToOptionRenderer : undefined;
-      if (!isPlaylist(playlist)) throw new TypeError("Invalid playlist entry");
-      playlists.push({
-        id: playlist.playlistId,
-        title: getYTMTextRun(playlist.title.runs),
-      });
-    }
-    ipcRenderer.send(`ytmView:getPlaylists:response:${requestId}`, playlists);
-  });
-
-  store.onDidAnyChange((newState) => {
-    webFrame.executeJavaScript(`window.__ytmdAdPrune && (window.__ytmdAdPrune.enabled = ${newState.playback.adBlockerEnabled});`).catch((error: unknown) => {
-      console.warn("preload: operation failed", error);
-      return undefined;
-    });
-
-    const volumeSlider = document.querySelector(`${PLAYER_BAR_SELECTOR} #volume-slider`);
-    if (!volumeSlider) {
-      reportContractMiss(`${PLAYER_BAR_SELECTOR} #volume-slider`);
-    } else if (newState.appearance.alwaysShowVolumeSlider) {
-      volumeSlider.classList.add("ytmd-persist-volume-slider");
-    } else {
-      volumeSlider.classList.remove("ytmd-persist-volume-slider");
-    }
-  });
+  applyVolumeSliderSetting(changedAppearance ?? initialAppearance);
+  isPlayerReady = true;
+  playerReady.resolve(undefined);
 
   if (isYtmdDevTools) {
     await optionalModule("dev-probe", async () => {

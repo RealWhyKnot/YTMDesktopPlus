@@ -26,7 +26,9 @@ export function initializeProtocol(context: MainContext): ReturnType<typeof crea
     });
   }
 
-  const deepLinks = createDeepLinkRouter({ hasYtmView: () => context.ytmView !== null });
+  const deepLinks = createDeepLinkRouter({
+    isYtmViewReady: () => context.ytmView !== null && context.memoryStore.get("ytmViewLoading") === false,
+  });
 
   if (!isTestClient() && !app.isDefaultProtocolClient("ytmdplus")) {
     if (process.defaultApp) {
