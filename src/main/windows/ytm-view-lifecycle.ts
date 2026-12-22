@@ -72,6 +72,14 @@ export function setYtmViewParked(window: BrowserWindow, view: WebContentsView, i
   });
 }
 
+export function destroyYtmView(view: WebContentsView): void {
+  const contents = contentsOf(view);
+  if (contents === undefined || contents === null || contents.isDestroyed()) return;
+  const destroy: unknown = Reflect.get(contents, "destroy");
+  if (typeof destroy !== "function") throw new TypeError("Web contents cannot be destroyed");
+  Reflect.apply(destroy, contents, []);
+}
+
 export function attachYtmView(window: BrowserWindow, view: WebContentsView): void {
   const views = attachedViews.get(window);
   if (views === undefined) throw new Error("View lifecycle is not installed");

@@ -1,5 +1,5 @@
-import { createYtmContentsView } from "../windows/ytm-view-lifecycle";
-import { app, dialog, Menu } from "electron";
+import { createYtmContentsView, destroyYtmView, detachYtmView } from "../windows/ytm-view-lifecycle";
+import { app, dialog, Menu, type WebContentsView } from "electron";
 import log from "electron-log";
 import path from "path";
 
@@ -7,19 +7,70 @@ import { stallTasks } from "../stall-watch";
 
 import { injectYtmExperimentFlags, isTestRun } from "../test-seams";
 
-import { providePlaybackView } from "../playback";
+import { cancelCue, providePlaybackView } from "../playback";
+import { playerStateStore } from "../player-state-store";
 
 import { classifyYtmNavigation, isPremiumRequiredRedirect } from "../ytm-navigation";
 
+import { createCrashLimiter, createLoadRetry } from "./view-recovery";
+
 import type { MainContext } from "../index";
 
+const YTM_HOME_URL = "https://music.youtube.com/";
+const UNSTARTED_PLAYER_STATE = -1;
+
+const crashLimiter = createCrashLimiter();
+
+function clearLoadTimeout(context: MainContext): void {
+  if (context.ytmViewLoadTimeout !== null) clearTimeout(context.ytmViewLoadTimeout);
+  context.ytmViewLoadTimeout = null;
+}
+
+function armLoadTimeout(context: MainContext): void {
+  clearLoadTimeout(context);
+  context.ytmViewLoadTimeout = setTimeout(() => {
+    context.ytmViewLoadTimeout = null;
+    context.memoryStore.set("ytmViewLoadTimedout", true);
+  }, 30 * 1000);
+}
+
+function retireYtmView(context: MainContext, view: WebContentsView): void {
+  if (context.mainWindow) detachYtmView(context.mainWindow, view);
+  clearLoadTimeout(context);
+  cancelCue();
+  playerStateStore.updateVideoState(UNSTARTED_PLAYER_STATE);
+}
+
+export function replaceYtmView(context: MainContext): void {
+  const view = context.ytmView;
+  if (view === null) return;
+  retireYtmView(context, view);
+  destroyYtmView(view);
+  context.ytmView = null;
+  context.createYTMView();
+}
+
+function recoverCrashedView(context: MainContext, view: WebContentsView): void {
+  if (context.isApplicationQuitting || context.ytmView !== view) return;
+  if (crashLimiter.canRecover()) {
+    replaceYtmView(context);
+    return;
+  }
+  log.error("YTM view keeps crashing, waiting for a manual retry");
+  retireYtmView(context, view);
+  context.memoryStore.set("ytmViewLoadingStatus", "YouTube Music keeps crashing");
+  context.memoryStore.set("ytmViewLoadingError", true);
+  context.memoryStore.set("ytmViewLoading", true);
+}
+
 export function createYtmView(context: MainContext): void {
+  context.memoryStore.set("ytmViewUnresponsive", false);
   context.memoryStore.set("ytmViewLoadTimedout", false);
   context.memoryStore.set("ytmViewLoading", true);
   context.memoryStore.set("ytmViewLoadingError", false);
   context.memoryStore.set("ytmViewLoadingStatus", "Initializing...");
 
-  context.ytmView = stallTasks.timeSync("BrowserView create", () =>
+  const view = stallTasks.timeSync("BrowserView create", () =>
     createYtmContentsView({
       webPreferences: {
         sandbox: true,
@@ -40,6 +91,7 @@ export function createYtmView(context: MainContext): void {
       },
     })
   );
+  context.ytmView = view;
   context.companionServer.provide(context.store, context.memoryStore, context.ytmView);
   context.ratioVolume.provide(context.ytmView);
   context.nonStop.provide(context.ytmView);
@@ -85,9 +137,10 @@ export function createYtmView(context: MainContext): void {
       context.mainWindow.setFullScreen(false);
     }
   });
-  context.ytmView.webContents.on("render-process-gone", () => {
+  context.ytmView.webContents.on("render-process-gone", (_event, details) => {
+    log.warn(`YTM view process ended: ${details.reason} (${details.exitCode})`);
     context.saveState();
-    context.createYTMView();
+    setImmediate(() => recoverCrashedView(context, view));
   });
   context.ytmView.webContents.on("page-title-updated", (_event, title) => {
     if (context.mainWindow) {
@@ -163,7 +216,18 @@ export function createYtmView(context: MainContext): void {
     };
   });
 
+  const loadRetry = createLoadRetry((url) => {
+    if (context.isApplicationQuitting || context.ytmView !== view || context.memoryStore.get("ytmViewLoading") !== true) return;
+    log.info("Trying the YouTube Music load again");
+    context.memoryStore.set("ytmViewLoadingError", false);
+    context.memoryStore.set("ytmViewLoadTimedout", false);
+    armLoadTimeout(context);
+    void view.webContents.loadURL(url).catch((error: unknown) => log.debug("YTM view retry did not load", error));
+  });
+  context.ytmView.webContents.once("destroyed", loadRetry.cancel);
+
   context.ytmView.webContents.on("did-start-loading", () => {
+    loadRetry.cancel();
     context.memoryStore.set("ytmViewLoadingStatus", "Loading YouTube Music...");
   });
 
@@ -173,16 +237,17 @@ export function createYtmView(context: MainContext): void {
     }
   });
 
-  context.ytmView.webContents.on("did-fail-load", (_event, errorCode, errorDescription, _validatedURL, isMainFrame) => {
+  context.ytmView.webContents.on("did-fail-load", (_event, errorCode, errorDescription, validatedUrl, isMainFrame) => {
     if (isMainFrame) {
-      if (context.ytmViewLoadTimeout !== null) {
-        clearTimeout(context.ytmViewLoadTimeout);
-        context.ytmViewLoadTimeout = null;
-      }
+      clearLoadTimeout(context);
 
       log.warn(`YTM view failed to load: ${errorDescription} (${errorCode})`);
       context.memoryStore.set("ytmViewLoadingError", true);
       context.memoryStore.set("ytmViewLoadingStatus", `Failed to load YouTube Music: ${errorDescription} (${errorCode})`);
+
+      if (context.memoryStore.get("ytmViewLoading") !== true) return;
+      const retryDelay = loadRetry.schedule(errorCode, validatedUrl || YTM_HOME_URL);
+      if (retryDelay !== null) log.info(`Trying YouTube Music again in ${retryDelay / 1000}s`);
     }
   });
 
@@ -202,17 +267,9 @@ export function createYtmView(context: MainContext): void {
   }
 
   if (isNavigateDefault) {
-    void context.ytmView.webContents.loadURL("https://music.youtube.com/").catch((error: unknown) => log.warn("createYtmView failed", error));
-    context.store.set("state.lastUrl", "https://music.youtube.com/");
+    void context.ytmView.webContents.loadURL(YTM_HOME_URL).catch((error: unknown) => log.warn("createYtmView failed", error));
+    context.store.set("state.lastUrl", YTM_HOME_URL);
   }
 
-  if (context.ytmViewLoadTimeout !== null) {
-    clearTimeout(context.ytmViewLoadTimeout);
-    context.ytmViewLoadTimeout = null;
-  }
-
-  context.ytmViewLoadTimeout = setTimeout(() => {
-    context.ytmViewLoadTimeout = null;
-    context.memoryStore.set("ytmViewLoadTimedout", true);
-  }, 30 * 1000);
+  armLoadTimeout(context);
 }

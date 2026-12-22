@@ -1,4 +1,4 @@
-import { attachYtmView, detachYtmView } from "../windows/ytm-view-lifecycle";
+import { attachYtmView } from "../windows/ytm-view-lifecycle";
 import { trimWebContentsMemory } from "../windows/visibility-trim";
 import { app, autoUpdater, dialog, ipcMain, safeStorage, session, shell } from "electron";
 import log from "electron-log";
@@ -13,8 +13,8 @@ import { playerStateStore } from "../player-state-store";
 
 import { blockWatchHistoryWrites, isTestRun } from "../test-seams";
 
-import { cancelCue } from "../playback";
 import { syncMainViewVisibility } from "./view-visibility";
+import { replaceYtmView } from "./ytm-view";
 
 import { appWindowPermissionAllowed, createSenderGuards } from "../ipc/sender-guards";
 import { YTM_ORIGIN, YTM_SIGN_IN_ORIGINS } from "../ytm-navigation";
@@ -279,25 +279,7 @@ export function installApplicationIpc(context: MainContext) {
   ipcMain.on("ytmView:recreate", (event) => {
     if (!isMainWindowSender(event.sender)) return;
 
-    if (context.ytmView) {
-      if (context.mainWindow) {
-        detachYtmView(context.mainWindow, context.ytmView);
-      }
-
-      if (context.ytmViewLoadTimeout !== null) {
-        clearTimeout(context.ytmViewLoadTimeout);
-        context.ytmViewLoadTimeout = null;
-      }
-
-      cancelCue();
-
-      const contents = context.ytmView.webContents;
-      const destroy: unknown = Reflect.get(contents, "destroy");
-      if (typeof destroy !== "function") throw new TypeError("Web contents cannot be destroyed");
-      Reflect.apply(destroy, contents, []);
-      context.ytmView = null;
-      context.createYTMView();
-    }
+    replaceYtmView(context);
   });
 
   ipcMain.handle("ytmView:getIntegrationScripts", (event) => {
