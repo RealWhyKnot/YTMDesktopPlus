@@ -2,6 +2,8 @@ import { WebContentsView, type BrowserWindow, type WebContents, type WebContents
 
 const attachedViews = new WeakMap<BrowserWindow, Set<WebContentsView>>();
 const owners = new WeakMap<WebContentsView, BrowserWindow>();
+const parkedViews = new WeakSet<WebContentsView>();
+const windowsAwaitingFocus = new WeakSet<BrowserWindow>();
 
 function contentsOf(view: { webContents?: WebContents | null }): WebContents | null | undefined {
   return view.webContents;
@@ -39,6 +41,35 @@ export function detachYtmView(window: BrowserWindow, view: WebContentsView): voi
   setOwner(view, null);
   owners.delete(view);
   views.delete(view);
+  parkedViews.delete(view);
+}
+
+function focusAttachedView(window: BrowserWindow): void {
+  for (const view of attachedViews.get(window) ?? []) {
+    const contents = contentsOf(view);
+    if (contents && !contents.isDestroyed() && !parkedViews.has(view)) contents.focus();
+  }
+}
+
+export function setYtmViewParked(window: BrowserWindow, view: WebContentsView, isParked: boolean): void {
+  if (!attachedViews.get(window)?.has(view) || parkedViews.has(view) === isParked) return;
+  if (isParked) {
+    parkedViews.add(view);
+    window.contentView.removeChildView(view);
+    return;
+  }
+  parkedViews.delete(view);
+  window.contentView.addChildView(view);
+  if (window.isFocused()) {
+    focusAttachedView(window);
+    return;
+  }
+  if (windowsAwaitingFocus.has(window)) return;
+  windowsAwaitingFocus.add(window);
+  window.once("focus", () => {
+    windowsAwaitingFocus.delete(window);
+    focusAttachedView(window);
+  });
 }
 
 export function attachYtmView(window: BrowserWindow, view: WebContentsView): void {

@@ -1,5 +1,5 @@
 import { attachYtmView, detachYtmView } from "../windows/ytm-view-lifecycle";
-import { syncYtmViewVisibility, trimWebContentsMemory } from "../windows/visibility-trim";
+import { trimWebContentsMemory } from "../windows/visibility-trim";
 import { app, autoUpdater, dialog, ipcMain, safeStorage, session, shell } from "electron";
 import log from "electron-log";
 import path from "path";
@@ -14,6 +14,7 @@ import { playerStateStore } from "../player-state-store";
 import { blockWatchHistoryWrites, isTestRun } from "../test-seams";
 
 import { cancelCue } from "../playback";
+import { syncMainViewVisibility } from "./view-visibility";
 
 import { appWindowPermissionAllowed, createSenderGuards } from "../ipc/sender-guards";
 import { YTM_ORIGIN, YTM_SIGN_IN_ORIGINS } from "../ytm-navigation";
@@ -71,7 +72,7 @@ export function installApplicationIpc(context: MainContext) {
       }
       log.info("YTM view loaded");
       attachYtmView(context.mainWindow, context.ytmView);
-      syncYtmViewVisibility(context.mainWindow, context.ytmView);
+      syncMainViewVisibility(context);
       if (context.mainWindow.isVisible() && !context.mainWindow.isMinimized()) {
         trimWebContentsMemory(context.mainWindow.webContents);
       }
