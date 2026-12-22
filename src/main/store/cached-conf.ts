@@ -215,17 +215,19 @@ export class CachedConf<T extends Record<string, unknown>> implements ConfigStor
     this.events.addEventListener("change", () => {
       if (this.pending !== undefined) return;
       const written = this.written;
-      if (written !== undefined) {
-        const file = fs.statSync(this.path, { throwIfNoEntry: false });
-        if (file?.ino === written.ino && file.size === written.size && file.mtimeMs === written.mtimeMs) return;
+      const file = fs.statSync(this.path, { throwIfNoEntry: false });
+      if (written !== undefined && file?.ino === written.ino && file.size === written.size && file.mtimeMs === written.mtimeMs) return;
+      try {
+        if (file !== undefined) this.cached = this.readFromDisk();
+      } catch (error) {
+        log.warn("Ignoring a config file change that could not be read", error);
       }
-      this.cached = undefined;
     });
     this.isDeferWrites = true;
   }
 
   private initializeStore(options: Readonly<CachedConfOptions<T>>): void {
-    const existing = this.readDiskRaw();
+    const existing = this.readInitialDisk();
     const merged: T = Object.assign(createPlainObject(), structuredClone(this.defaultValues), existing);
     const hasDefaults = Object.keys(this.defaultValues).length > 0;
     const isMissingOnDisk = !fs.existsSync(this.path);
@@ -307,6 +309,18 @@ export class CachedConf<T extends Record<string, unknown>> implements ConfigStor
       throw error;
     }
     return createPlainObject();
+  }
+
+  private readInitialDisk(): Record<string, unknown> {
+    try {
+      return this.readDiskRaw();
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      const backupPath = `${this.path}.damaged-${Date.now()}`;
+      fs.renameSync(this.path, backupPath);
+      log.error(`The config file could not be read, starting with default settings. The old file is kept at ${backupPath}`, error);
+      return createPlainObject();
+    }
   }
 
   private readFromDisk(): T {
