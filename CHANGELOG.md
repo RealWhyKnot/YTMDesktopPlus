@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- perf: move only the theme layer on screen
+- fix: skip unreadable listen along updates
+- fix: start with defaults when settings are damaged
+- fix: hold links and commands until the page loads
+- fix: apply the saved zoom at launch
+- fix: recover from page crashes and failed loads
+- perf: stop drawing while in the tray
+- fix: keep the current song through shutdown
 - fix: keep windows on active displays
 - docs: fix the README status badges
 
