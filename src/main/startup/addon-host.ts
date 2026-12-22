@@ -1,5 +1,5 @@
 import { cueTrack, sendPlaybackCommand, getPlaylists } from "../playback";
-import { app, ipcMain, Notification } from "electron";
+import { app, ipcMain, Notification, screen } from "electron";
 
 import path from "path";
 import { randomUUID } from "crypto";
@@ -9,8 +9,9 @@ import { AddonManager } from "../addons/manager";
 import { playerStateStore, playerEvents } from "../player-state-store";
 
 import { senderIsView } from "../ipc/sender-guards";
-import { holdNotificationInTestRun } from "../test-seams";
+import { holdNotificationInTestRun, keepsWindowsOffscreen } from "../test-seams";
 
+import { centerBoundsOnAnchor, installWindowBoundsGuard } from "../windows/window-bounds";
 import { createAppWindow, loadWindowEntry } from "../windows/window-factory";
 
 import type { MainContext } from "../index";
@@ -100,11 +101,19 @@ export function createAddonHost(context: MainContext): AddonManager {
     },
     createWindow: (options) => {
       const anchorBounds = context.mainWindow?.getBounds();
+      const addonBounds = anchorBounds
+        ? centerBoundsOnAnchor(
+            anchorBounds,
+            { width: options.width, height: options.height },
+            screen.getAllDisplays().map((display) => display.workArea),
+            screen.getPrimaryDisplay().workArea
+          )
+        : undefined;
       const addonWindow = createAppWindow({
-        width: options.width,
-        height: options.height,
-        x: anchorBounds ? Math.round(anchorBounds.x + (anchorBounds.width / 2 - options.width / 2)) : undefined,
-        y: anchorBounds ? Math.round(anchorBounds.y + (anchorBounds.height / 2 - options.height / 2)) : undefined,
+        width: addonBounds?.width ?? options.width,
+        height: addonBounds?.height ?? options.height,
+        x: addonBounds?.x,
+        y: addonBounds?.y,
         minimizable: false,
         maximizable: false,
         resizable: options.resizable ?? false,
@@ -122,6 +131,9 @@ export function createAddonHost(context: MainContext): AddonManager {
 
           backgroundThrottling: options.show !== false,
         },
+      });
+      installWindowBoundsGuard(addonWindow, screen, {
+        isDisabled: keepsWindowsOffscreen,
       });
       if (options.show !== false) addonWindow.on("ready-to-show", () => addonWindow.show());
       if (options.filePath) void addonWindow.loadFile(options.filePath).catch((error: unknown) => console.warn("createAddonHost failed", error));

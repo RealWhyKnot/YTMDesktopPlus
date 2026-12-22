@@ -4,8 +4,10 @@ import log from "electron-log";
 import path from "path";
 
 import { markWindowMessages, stallTasks } from "../stall-watch";
+import { keepsWindowsOffscreen } from "../test-seams";
 
 import { createAppWindow, loadWindowEntry } from "../windows/window-factory";
+import { installWindowBoundsGuard, isBoundsEqual, resolveInitialWindowBounds } from "../windows/window-bounds";
 import { syncYtmViewBounds } from "../windows/ytm-view-bounds";
 import { syncYtmViewVisibility } from "../windows/visibility-trim";
 
@@ -15,13 +17,21 @@ import { applyLaunchVisibility, startsHidden } from "../windows/launch-visibilit
 import type { MainContext } from "../index";
 
 export function openMainWindow(context: MainContext): void {
-  const scaleFactor = screen.getPrimaryDisplay().scaleFactor;
-  const windowBounds = context.store.get("state").windowBounds;
+  const primaryDisplay = screen.getPrimaryDisplay();
+  const scaleFactor = primaryDisplay.scaleFactor;
+  const savedWindowBounds = context.store.get("state").windowBounds;
+  const resolvedBounds = resolveInitialWindowBounds(
+    savedWindowBounds,
+    { width: 1280 / scaleFactor, height: 720 / scaleFactor },
+    screen.getAllDisplays().map((display) => display.workArea),
+    primaryDisplay.workArea,
+    { minWidth: 156, minHeight: 180 }
+  );
   context.mainWindow = createAppWindow({
-    width: windowBounds?.width ?? 1280 / scaleFactor,
-    height: windowBounds?.height ?? 720 / scaleFactor,
-    x: windowBounds?.x,
-    y: windowBounds?.y,
+    width: resolvedBounds.width,
+    height: resolvedBounds.height,
+    x: resolvedBounds.x,
+    y: resolvedBounds.y,
     minWidth: 156,
     minHeight: 180,
     show: false,
@@ -35,9 +45,29 @@ export function openMainWindow(context: MainContext): void {
   if (process.platform === "win32") markWindowMessages(context.mainWindow, stallTasks);
   const isWindowMaximized = context.store.get("state").windowMaximized;
 
-  if (windowBounds) {
-    context.mainWindow.setBounds(windowBounds);
+  if (savedWindowBounds && !keepsWindowsOffscreen()) {
+    context.mainWindow.setBounds(resolvedBounds);
+    if (!isBoundsEqual(savedWindowBounds, resolvedBounds)) {
+      log.info("Clamped saved main window bounds onto active display", { saved: savedWindowBounds, resolved: resolvedBounds });
+      context.store.set("state", {
+        ...context.store.get("state"),
+        windowBounds: resolvedBounds,
+      });
+    }
   }
+  installWindowBoundsGuard(context.mainWindow, screen, {
+    minWidth: 156,
+    minHeight: 180,
+    isDisabled: keepsWindowsOffscreen,
+    onClamped: (nextBounds) => {
+      log.info("Moved main window back onto active display", nextBounds);
+      syncYtmViewBounds(context.mainWindow, context.ytmView);
+      context.store.set("state", {
+        ...context.store.get("state"),
+        windowBounds: nextBounds,
+      });
+    },
+  });
   applyLaunchVisibility(context.mainWindow, { hidden: startsHidden(context.store.get("general"), process.platform), maximized: isWindowMaximized });
 
   context.mainWindow.on(

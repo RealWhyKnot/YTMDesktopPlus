@@ -1,5 +1,8 @@
+import { screen } from "electron";
 import path from "path";
 
+import { keepsWindowsOffscreen } from "../test-seams";
+import { centerBoundsOnAnchor, installWindowBoundsGuard } from "../windows/window-bounds";
 import { createAppWindow, loadWindowEntry } from "../windows/window-factory";
 
 import type { MainContext } from "../index";
@@ -15,14 +18,21 @@ export function showSettingsWindow(context: MainContext): void {
   }
 
   const mainWindowBounds = context.mainWindow.getBounds();
+  const settingsBounds = centerBoundsOnAnchor(
+    mainWindowBounds,
+    { width: 800, height: 600 },
+    screen.getAllDisplays().map((display) => display.workArea),
+    screen.getPrimaryDisplay().workArea,
+    { minWidth: 560, minHeight: 420 }
+  );
 
   context.settingsWindow = createAppWindow({
-    width: 800,
-    height: 600,
+    width: settingsBounds.width,
+    height: settingsBounds.height,
     minWidth: 560,
     minHeight: 420,
-    x: Math.round(mainWindowBounds.x + (mainWindowBounds.width / 2 - 400)),
-    y: Math.round(mainWindowBounds.y + (mainWindowBounds.height / 2 - 300)),
+    x: settingsBounds.x,
+    y: settingsBounds.y,
     minimizable: false,
     maximizable: false,
     resizable: true,
@@ -35,6 +45,11 @@ export function showSettingsWindow(context: MainContext): void {
       preload: path.join(__dirname, `../renderer/windows/settings/preload.js`),
       devTools: context.store.get("developer").enableDevTools,
     },
+  });
+  installWindowBoundsGuard(context.settingsWindow, screen, {
+    minWidth: 560,
+    minHeight: 420,
+    isDisabled: keepsWindowsOffscreen,
   });
 
   context.settingsWindow.on("maximize", context.sendSettingsWindowStateIpc);
