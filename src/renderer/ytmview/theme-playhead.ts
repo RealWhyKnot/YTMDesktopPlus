@@ -28,12 +28,16 @@ export function followThemePlayhead(signal: AbortSignal) {
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   let browse: HTMLElement | null = null;
   let player: HTMLElement | null = null;
+  let visibleLayer: HTMLElement | null = null;
+  const layoutObserver = new MutationObserver(() => refresh());
 
   function update(video: HTMLVideoElement | null, isTick = false) {
     if (document.hidden || reducedMotion.matches) return;
     if (!browse?.isConnected) {
       setProgress(browse, null);
       browse = document.querySelector("ytmusic-app-layout > #content");
+      layoutObserver.disconnect();
+      if (browse?.parentElement) layoutObserver.observe(browse.parentElement, { attributes: true, attributeFilter: ["player-page-open"] });
     }
     if (!player?.isConnected) {
       setProgress(player, null);
@@ -41,8 +45,10 @@ export function followThemePlayhead(signal: AbortSignal) {
     }
     const playhead = video && !Number.isNaN(video.duration) ? position(video.currentTime, video.duration) : sliderPosition();
     const isSmooth = isTick && !!playhead && !!video && !video.paused && !video.seeking && !video.ended;
-    setProgress(browse, playhead, isSmooth);
-    setProgress(player, playhead, isSmooth);
+    const isPlayerOpen = player !== null && browse?.parentElement?.hasAttribute("player-page-open") === true;
+    const layer = isPlayerOpen ? player : browse;
+    setProgress(layer, playhead, isSmooth && layer === visibleLayer);
+    visibleLayer = layer;
   }
 
   function refresh() {
@@ -61,6 +67,7 @@ export function followThemePlayhead(signal: AbortSignal) {
   signal.addEventListener(
     "abort",
     () => {
+      layoutObserver.disconnect();
       setProgress(browse, null);
       setProgress(player, null);
     },
