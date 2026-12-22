@@ -45,6 +45,7 @@ import { initializeProtocol } from "./startup/protocol";
 import { installLifecycle } from "./startup/lifecycle";
 import { configureElectronStartup } from "./startup/electron-tuning";
 import { createIntegrationRegistrations } from "./startup/integrations";
+import { createResumePoint } from "./startup/resume-point";
 
 function createMainContext() {
   return {
@@ -204,17 +205,8 @@ function createMainContext() {
     get isRemoteProbeActive() {
       return isRemoteProbeActive;
     },
-    get lastVideoId() {
-      return lastVideoId;
-    },
-    set lastVideoId(value: typeof lastVideoId) {
-      lastVideoId = value;
-    },
-    get lastPlaylistId() {
-      return lastPlaylistId;
-    },
-    set lastPlaylistId(value: typeof lastPlaylistId) {
-      lastPlaylistId = value;
+    get resumePoint() {
+      return resumePoint;
     },
     get launchPause() {
       return launchPause;
@@ -366,10 +358,6 @@ function requireThemeManager(): ThemeManager {
   return themeManager;
 }
 
-let lastUrl = "";
-let lastVideoId = "";
-let lastPlaylistId: string | null | undefined = "";
-
 let ytmViewLoadTimeout: NodeJS.Timeout | null = null;
 
 const deepLinks = initializeProtocol(mainContext);
@@ -420,6 +408,7 @@ function getControlsIconPath(icon: string) {
 }
 
 const store = createAppStore();
+const resumePoint = createResumePoint(store);
 
 const applyDebugLogging = () => setLogOutputEnabled(!app.isPackaged || store.get("developer").debugLogging);
 applyDebugLogging();
@@ -449,13 +438,7 @@ if (!electronSquirrelStartup) {
 }
 
 function saveState() {
-  stallTasks.timeSync("saveState", () => {
-    const current = store.get("state");
-    if (current.lastUrl === lastUrl && current.lastVideoId === lastVideoId && current.lastPlaylistId === lastPlaylistId) {
-      return;
-    }
-    store.set("state", { ...current, lastUrl, lastVideoId, lastPlaylistId });
-  });
+  stallTasks.timeSync("saveState", () => resumePoint.save());
 }
 
 const sendRemoteCommand = (command: string) => {
@@ -487,7 +470,7 @@ function ytmViewNavigated() {
   if (ytmView !== null) {
     const url = ytmView.webContents.getURL();
     if (url.startsWith("https://music.youtube.com/")) {
-      lastUrl = url;
+      resumePoint.update({ lastUrl: url });
       ytmView.webContents.send("ytmView:navigationStateChanged", {
         canGoBack: ytmView.webContents.navigationHistory.canGoBack(),
         canGoForward: ytmView.webContents.navigationHistory.canGoForward(),

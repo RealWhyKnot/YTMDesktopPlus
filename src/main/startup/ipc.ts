@@ -198,8 +198,7 @@ export function installApplicationIpc(context: MainContext) {
       return;
     }
 
-    context.lastVideoId = videoDetails.videoId;
-    context.lastPlaylistId = playlistId;
+    context.resumePoint.update({ lastVideoId: videoDetails.videoId, lastPlaylistId: playlistId });
 
     playerStateStore.updateVideoDetails(videoDetails, playlistId, album ?? null, likeStatus, hasFullMetadata === true);
   });

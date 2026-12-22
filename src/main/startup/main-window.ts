@@ -1,5 +1,5 @@
 import { installYtmViewLifecycle } from "../windows/ytm-view-lifecycle";
-import { app, screen } from "electron";
+import { app, screen, type BrowserWindow } from "electron";
 import log from "electron-log";
 import path from "path";
 
@@ -15,6 +15,14 @@ import { coalesce } from "../windows/coalesce";
 import { applyLaunchVisibility, startsHidden } from "../windows/launch-visibility";
 
 import type { MainContext } from "../index";
+
+function saveWindowState(context: MainContext, window: BrowserWindow): void {
+  context.store.set("state", {
+    ...context.store.get("state"),
+    windowBounds: window.getNormalBounds(),
+    windowMaximized: window.isMaximized(),
+  });
+}
 
 export function openMainWindow(context: MainContext): void {
   const primaryDisplay = screen.getPrimaryDisplay();
@@ -111,13 +119,13 @@ export function openMainWindow(context: MainContext): void {
       context.requireMainWindow().hide();
     }
 
-    context.store.set("state", {
-      ...context.store.get("state"),
-      windowBounds: context.requireMainWindow().getNormalBounds(),
-      windowMaximized: context.requireMainWindow().isMaximized(),
-    });
+    saveWindowState(context, context.requireMainWindow());
   });
-  context.mainWindow.on("session-end", () => context.store.flushSync());
+  context.mainWindow.on("session-end", () => {
+    context.saveState();
+    saveWindowState(context, context.requireMainWindow());
+    context.store.flushSync();
+  });
 
   context.mainWindow.once("closed", () => {
     context.mainWindow = null;
