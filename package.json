@@ -106,7 +106,7 @@
     "@electron/universal/minimatch": "^11.0.12",
     "editorconfig/minimatch": "^11.0.12",
     "external-editor/tmp": "^0.2.7",
-    "extract-zip/yauzl": "^3.4.0",
+    "extract-zip": "npm:@electron-internal/extract-zip@^1.0.11",
     "js-beautify/glob": "^14.0.9",
     "socket.io-adapter": "~2.5.8",
     "tar": "^8.1.7",
