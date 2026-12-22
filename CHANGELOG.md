@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- chore(deps): fix build tooling alerts
+
 ## [v2026.1222.0-beta](https://github.com/RealWhyKnot/YTMDesktopPlus/releases/tag/v2026.1222.0-beta) - 2026-12-22
 
 - perf: move only the theme layer on screen
