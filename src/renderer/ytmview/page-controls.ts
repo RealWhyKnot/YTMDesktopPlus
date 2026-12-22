@@ -2,7 +2,8 @@ import pageControlsCss from "./page-controls.css?raw";
 import hostControlsCss from "./page-controls.user.css?raw";
 import { ipcRenderer } from "electron";
 import { executePageScript } from "./execute-page-script";
-import { followThemePlayhead } from "./theme-playhead";
+import { followThemePlayhead, type ThemePlayheadHandle } from "./theme-playhead";
+import { isSceneId, type SceneId } from "~shared/themes/scenes/types";
 import { isRecord } from "~shared/unknown";
 import playerBarControlsScript from "./scripts/playerbarcontrols.script?raw";
 import hookPlayerApiEventsScript from "./scripts/hookplayerapievents.script?raw";
@@ -19,19 +20,31 @@ export function applyThemeStyle(css: string) {
   element.textContent = css;
 }
 
+function extractStageId(cssText: string): SceneId | null {
+  const match = /--ytmd-stage\s*:\s*([a-z0-9-]+)\s*;/.exec(cssText);
+  const candidate = match?.[1];
+  return isSceneId(candidate) ? candidate : null;
+}
+
 export function createThemeStyleSheet() {
   const css: unknown = ipcRenderer.sendSync("themes:getActiveCss");
   if (!isRecord(css) || typeof css.ytm !== "string") throw new TypeError("Invalid theme CSS");
   let playhead: AbortController | undefined;
+  let playheadHandle: ThemePlayheadHandle | undefined;
   function apply(cssText: string) {
     applyThemeStyle(cssText);
-    if (/--ytmd-light\s*:/.test(cssText)) {
-      if (playhead) return;
-      playhead = new AbortController();
-      followThemePlayhead(playhead.signal);
+    const stageId = extractStageId(cssText);
+    if (/--ytmd-light\s*:/.test(cssText) || stageId !== null) {
+      if (!playhead) {
+        playhead = new AbortController();
+        playheadHandle = followThemePlayhead(playhead.signal, stageId);
+      } else {
+        playheadHandle?.setStage(stageId);
+      }
     } else {
       playhead?.abort();
       playhead = undefined;
+      playheadHandle = undefined;
     }
   }
   apply(css.ytm);

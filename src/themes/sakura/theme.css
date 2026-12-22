@@ -33,6 +33,7 @@
   --ytmd-highlight: #773ca1;
   --ytmd-key: 50% 50% 50% 16%;
   --ytmd-glint: #f486aa;
+  --ytmd-stage: sakura;
   --ytmd-scene:
     radial-gradient(ellipse 50% 33% at 3% 12%, #eda8c95e, transparent), radial-gradient(ellipse 66% 36% at 98% 98%, #d7aedc69, transparent),
     radial-gradient(ellipse 64% 40% at 17% 103%, #e994ae4d, transparent), linear-gradient(154deg, #ffe6ee, #fffaf6 47%, var(--bg));

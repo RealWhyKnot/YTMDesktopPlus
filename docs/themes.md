@@ -166,6 +166,7 @@ properties for artwork and playback controls.
 
 | Token               | What it colours                                                                                                                            |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--ytmd-stage`      | Built-in 3D scene id rendered behind the library and player while playing                                                                  |
 | `--ytmd-scene`      | Background behind the library and player                                                                                                   |
 | `--ytmd-light`      | A second background that moves with the song. Leave parts of it transparent so the scene shows through.                                    |
 | `--ytmd-foreground` | Fixed layer in front of the light, behind the music and controls                                                                           |

@@ -367,9 +367,10 @@ ytmusic-player-queue-item[selected] {
   ytmusic-app-layout::before,
   ytmusic-app-layout > #content::before,
   ytmusic-app-layout > #content::after,
+  ytmusic-app-layout > #content > .ytmd-stage-host,
   ytmusic-player-page:not([is-fullscreen])::before,
-  ytmusic-player-page:not([is-fullscreen])::after {
-    content: "";
+  ytmusic-player-page:not([is-fullscreen])::after,
+  ytmusic-player-page:not([is-fullscreen]) > .ytmd-stage-host {
     position: fixed;
     inset-block: var(--ytmusic-nav-bar-height, 0) var(--ytmusic-player-bar-height, 0);
     inset-inline: var(--ytmusic-guide-width, 0) 0;
@@ -378,9 +379,14 @@ ytmusic-player-queue-item[selected] {
   }
 
   ytmusic-player-page:not([is-fullscreen])::before,
-  ytmusic-player-page:not([is-fullscreen])::after {
+  ytmusic-player-page:not([is-fullscreen])::after,
+  ytmusic-player-page:not([is-fullscreen]) > .ytmd-stage-host {
     position: absolute;
     inset: 0;
+  }
+
+  ytmusic-app-layout::before {
+    content: "";
   }
 
   ytmusic-app-layout::before,
@@ -392,6 +398,7 @@ ytmusic-player-queue-item[selected] {
   ytmusic-player-page:not([is-fullscreen])::before {
     --ytmd-position: inherit;
 
+    content: "";
     background: var(--ytmd-light);
     mask-image: linear-gradient(90deg, transparent, var(--bg) 10% 90%, transparent);
     opacity: 0.8;
@@ -399,8 +406,22 @@ ytmusic-player-queue-item[selected] {
 
   ytmusic-app-layout > #content::after,
   ytmusic-player-page:not([is-fullscreen])::after {
+    content: "";
     background: var(--ytmd-foreground);
     clip-path: var(--ytmd-contour, none);
+  }
+
+  .ytmd-stage-canvas {
+    --ytmd-stage-scene: var(--ytmd-stage);
+
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  html[data-ytmd-stage="active"] :is(ytmusic-app-layout > #content, ytmusic-player-page:not([is-fullscreen]))::before,
+  html[data-ytmd-stage="active"] :is(ytmusic-app-layout > #content, ytmusic-player-page:not([is-fullscreen]))::after {
+    opacity: 0;
   }
 
   @media (prefers-reduced-motion: no-preference) {

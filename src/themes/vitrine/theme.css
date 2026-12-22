@@ -25,6 +25,7 @@
   --ytmd-highlight: #bab4ff;
   --ytmd-key: 12px;
   --ytmd-glint: #72ffd4;
+  --ytmd-stage: vitrine;
   --ytmd-scene:
     linear-gradient(145deg, #23374355 15%, #77edff2e 15.1%, transparent 15.4% 53%, #477a8557 53.1%, #13263638 63%),
     linear-gradient(63deg, transparent 68%, #8177b32b 68.2%, #223e4a4d 75%, transparent), radial-gradient(ellipse 93% 76% at 27% 8%, #213e4e, transparent 70%),

@@ -26,6 +26,7 @@
   --ytmd-key: 50%;
   --ytmd-key-ink: var(--accent);
   --ytmd-glint: #277bb1;
+  --ytmd-stage: pitch;
   --ytmd-scene:
     radial-gradient(circle at 19% 31%, #b1dcf04d 0.5px, transparent 1px), radial-gradient(circle at 7% 16%, #87ccff52 0.5px, transparent 1.5px),
     radial-gradient(circle at 42% 61%, #92b6cb42 0.5px, transparent 1.5px),

@@ -25,6 +25,7 @@
   --ytmd-highlight: #65b8ff;
   --ytmd-key: 50%;
   --ytmd-glint: #0aa49e;
+  --ytmd-stage: abyss;
   --ytmd-scene:
     radial-gradient(ellipse 80% 12% at 32% -4%, #49978f30, transparent),
     conic-gradient(from 145deg at 36% -14%, transparent, #50f5dd16 12deg, transparent 19deg 36deg, #66d6fe15 48deg, transparent 61deg),

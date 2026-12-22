@@ -33,6 +33,7 @@
   --ytmd-highlight: #007477;
   --ytmd-key: 2px;
   --ytmd-glint: #7ea7e6;
+  --ytmd-stage: blueprint;
   --ytmd-scene:
     linear-gradient(90deg, #1769aa15 1px, transparent 1px) 50% 50% / 100px 100px, linear-gradient(#1769aa15 1px, transparent 1px) 50% 50% / 100px 100px,
     linear-gradient(90deg, #1769aa0e 1px, transparent 1px) 50% 50% / 20px 20px, linear-gradient(#1769aa0e 1px, transparent 1px) 50% 50% / 20px 20px,

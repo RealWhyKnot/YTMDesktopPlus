@@ -25,6 +25,7 @@
   --ytmd-highlight: #d4bbff;
   --ytmd-glint: #fbdda0;
   --ytmd-key: 50%;
+  --ytmd-stage: winter;
   --ytmd-scene:
     conic-gradient(from 140deg at 80% 41%, #213659 38deg, #304e72 82deg, transparent 82.4deg),
     conic-gradient(from 144deg at 63% 52%, #2a4467 40deg, #365371 76deg, transparent 76.3deg),

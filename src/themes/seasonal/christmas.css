@@ -25,6 +25,7 @@
   --ytmd-highlight: #ff9c93;
   --ytmd-glint: #ab3042;
   --ytmd-key: 50%;
+  --ytmd-stage: christmas;
   --ytmd-scene:
     radial-gradient(ellipse 2.5% 0.33% at 28% 27%, #a86c31 7%, #986735 27%, transparent),
     radial-gradient(ellipse 0.2% 5% at 28% 27%, #a46c29 11%, #936738 36%, transparent),

@@ -25,6 +25,7 @@
   --ytmd-highlight: #03605c;
   --ytmd-glint: #ffb734;
   --ytmd-key: 50% 50% 50% 14%;
+  --ytmd-stage: summer;
   --ytmd-scene:
     linear-gradient(90deg, transparent, #ffffffaf 25%, #fffffa63, transparent) 0 61% / 100% 2px no-repeat,
     radial-gradient(ellipse 25% 2.8% at 28% 61%, #fffcec, transparent),

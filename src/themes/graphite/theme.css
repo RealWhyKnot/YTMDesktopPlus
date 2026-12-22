@@ -25,6 +25,7 @@
   --ytmd-highlight: #98aaac;
   --ytmd-key: 7px;
   --ytmd-glint: #819197;
+  --ytmd-stage: graphite;
   --ytmd-scene:
     repeating-linear-gradient(0deg, #c5d5da05 0 1px, transparent 1px 3px),
     linear-gradient(114deg, transparent 30%, #0003 30.1%, #d3e9f722 30.24%, transparent 30.35%),

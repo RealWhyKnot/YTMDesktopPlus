@@ -31,6 +31,7 @@
   --ytmd-highlight: #b43118;
   --ytmd-key: 0px;
   --ytmd-glint: #e8a934;
+  --ytmd-stage: placard;
   --ytmd-scene:
     radial-gradient(circle, #54392012 0.65px, transparent 0.9px) 0 0 / 5px 5px,
     linear-gradient(104deg, transparent 76%, #c8bd9e4f 76.1%, #fffcf0d9 77%, transparent 80%), linear-gradient(172deg, #ebe4d4, var(--bg) 41%, #efeada);

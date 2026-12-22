@@ -32,6 +32,7 @@
   --ytmd-highlight: #d5929d;
   --ytmd-key: 50%;
   --ytmd-glint: #8a3852;
+  --ytmd-stage: velvet;
   --ytmd-scene:
     linear-gradient(176deg, #14081266, transparent 39%, #160d1666 89%),
     linear-gradient(

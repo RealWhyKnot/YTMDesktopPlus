@@ -32,6 +32,7 @@
   --ytmd-highlight: #6de7ff;
   --ytmd-key: 15px 4px;
   --ytmd-glint: #ffb170;
+  --ytmd-stage: neon-drive;
   --ytmd-scene:
     radial-gradient(circle at 18% 12%, #ffb8dc67 0.5px, transparent 1.5px),
     radial-gradient(circle at 68% 35%, #95caff40 0.5px, transparent 1px) 0 0 / 143px 127px,

@@ -32,6 +32,7 @@
   --ytmd-highlight: #ff8256;
   --ytmd-key: 6px;
   --ytmd-glint: #d24e27;
+  --ytmd-stage: cassette;
   --ytmd-scene:
     radial-gradient(circle at 70% 10%, #ffcb7822 0.5px, transparent 1px) 0 0 / 5px 5px, radial-gradient(ellipse 94% 80% at 39% -13%, #493323, transparent),
     linear-gradient(155deg, #201812 28%, var(--bg) 68%, #321c14);
