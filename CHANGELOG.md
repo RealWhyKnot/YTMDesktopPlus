@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- ci: check main.log and idle CPU in smoke test
+- perf: idle paused audio and minimized views
+- perf: start room capture only with listeners
+- perf: keep theme motion on GPU compositor
+
 ## [v2026.1222.1](https://github.com/RealWhyKnot/YTMDesktopPlus/releases/tag/v2026.1222.1) - 2026-12-22
 
 - fix: remove 3D theme backgrounds
