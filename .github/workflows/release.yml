@@ -276,12 +276,26 @@ jobs:
             Start-Sleep -Seconds 5
             if ($app.HasExited) { Write-Output "::error::The app exited with code $($app.ExitCode)"; break }
             $log = Get-Content $logfile -Raw -ErrorAction SilentlyContinue
+            if ($log -match "YTM view hook failed|YTM view failed to load|WebContents#unresponsive|Application crashed") {
+              Write-Output "::error::Fatal runtime error detected in main.log"
+              break
+            }
             if ($env:PRERELEASE -eq 'true') {
-              if ($log -match "YTM view hook failed|YTM view failed to load") { break }
               if ($log -match "YTM view loaded") { $ok = $true; break }
             } elseif ($i -ge 11) {
               $ok = $true
               break
+            }
+          }
+          if ($ok) {
+            $cpuStart = (Get-Process ytmdesktop-plus -ErrorAction SilentlyContinue | Measure-Object -Property CPU -Sum).Sum
+            Start-Sleep -Seconds 5
+            $cpuEnd = (Get-Process ytmdesktop-plus -ErrorAction SilentlyContinue | Measure-Object -Property CPU -Sum).Sum
+            $idleCpuPct = [math]::Round((($cpuEnd - $cpuStart) / 5) * 100, 1)
+            Write-Output "Idle tree CPU over 5s: $idleCpuPct%"
+            if ($idleCpuPct -gt 40) {
+              Write-Output "::error::Idle CPU exceeded threshold ($idleCpuPct% > 40%)"
+              $ok = $false
             }
           }
           if ($ok -and -not (Get-ChildItem $userData -ErrorAction SilentlyContinue)) { Write-Output "::error::The app never wrote its user data directory"; $ok = $false }
