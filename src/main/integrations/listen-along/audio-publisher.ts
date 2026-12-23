@@ -22,6 +22,7 @@ const BACKOFF_MS = [1000, 2000, 4000, 8000, 15000, 30000];
 const MAX_CONNECTION_ATTEMPTS = 30;
 
 const PAUSE_GATE_MS = 5000;
+export const CAPTURE_IDLE_STOP_MS = 15_000;
 
 export const MAX_BUFFERED_BYTES = 32_768;
 export const HEALTHY_CONNECTION_MS = 30_000;
@@ -165,6 +166,8 @@ export class AudioPublisher {
   private lastSentAnchor: RoomStateFrame | null = null;
   private webListeners = 0;
   private isStreaming = false;
+  private isCaptureActive = false;
+  private captureIdleTimer: NodeJS.Timeout | null = null;
   private fault: AudioFault | null = null;
   private readyAt: number | null = null;
   private pubSentAt: number | null = null;
@@ -215,13 +218,45 @@ export class AudioPublisher {
   private start(creds: AudioCredentials) {
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     this.reconnectTimer = null;
+    this.clearCaptureIdleTimer();
     this.creds = creds;
     this.fault = null;
     this.attempts = 0;
     this.readyAt = null;
     this.phase = "connecting";
-    this.deps.startCapture();
     this.dial();
+  }
+
+  private clearCaptureIdleTimer() {
+    if (this.captureIdleTimer) clearTimeout(this.captureIdleTimer);
+    this.captureIdleTimer = null;
+  }
+
+  private startCaptureIfNeeded() {
+    this.clearCaptureIdleTimer();
+    if (this.isCaptureActive) return;
+    this.isCaptureActive = true;
+    this.deps.startCapture();
+  }
+
+  private stopCaptureIfActive() {
+    this.clearCaptureIdleTimer();
+    if (!this.isCaptureActive) return;
+    this.isCaptureActive = false;
+    this.deps.stopCapture();
+  }
+
+  private syncCaptureDemand() {
+    if (this.phase !== "ready") return;
+    if (this.webListeners > 0) {
+      this.startCaptureIfNeeded();
+      return;
+    }
+    if (!this.isCaptureActive || this.captureIdleTimer) return;
+    this.captureIdleTimer = setTimeout(() => {
+      this.captureIdleTimer = null;
+      if (this.webListeners <= 0) this.stopCaptureIfActive();
+    }, CAPTURE_IDLE_STOP_MS);
   }
 
   handleChunks(packets: BatchPacket[]) {
@@ -277,7 +312,7 @@ export class AudioPublisher {
 
   stop() {
     this.creds = null;
-    this.deps.stopCapture();
+    this.stopCaptureIfActive();
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     this.reconnectTimer = null;
     this.transport?.close();
@@ -303,7 +338,7 @@ export class AudioPublisher {
     this.phase = "failed";
     this.fault = fault;
     this.readyAt = null;
-    this.deps.stopCapture();
+    this.stopCaptureIfActive();
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     this.reconnectTimer = null;
     this.transport?.close();
@@ -348,10 +383,12 @@ export class AudioPublisher {
         }
         this.sendStatus();
         this.publishUpdate(true, frame.n ?? this.webListeners);
+        this.syncCaptureDemand();
         return;
       }
       case "n": {
         this.publishUpdate(this.isStreaming, frame.n);
+        this.syncCaptureDemand();
         return;
       }
       case "e": {

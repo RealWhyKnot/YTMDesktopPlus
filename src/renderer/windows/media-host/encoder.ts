@@ -33,11 +33,17 @@ export type EncoderApi = {
   AudioData: new (init: AudioDataInit) => AudioData;
 };
 
-export function createCaptureEncoder(deps: { api: EncoderApi; sendPackets(packets: EncodedPacket[]): void; sendStatus(status: CaptureStatus): void }) {
+export function createCaptureEncoder(deps: {
+  api: EncoderApi;
+  sendPackets(packets: EncodedPacket[]): void;
+  sendStatus(status: CaptureStatus): void;
+  onPacketEncoded?: () => void;
+}) {
   let encoder: InstanceType<EncoderApi["AudioEncoder"]> | null = null;
   let sampleRate = 0;
   let clockUs = 0;
   let pending: EncodedPacket[] = [];
+  let planar = new Float32Array(0);
   let isFailed = false;
 
   const fail = (error: unknown) => {
@@ -52,6 +58,7 @@ export function createCaptureEncoder(deps: { api: EncoderApi; sendPackets(packet
         const data = new ArrayBuffer(chunk.byteLength);
         chunk.copyTo(data);
         pending.push({ t: chunk.timestamp, d: data });
+        deps.onPacketEncoded?.();
       },
       error: fail,
     });
@@ -66,16 +73,17 @@ export function createCaptureEncoder(deps: { api: EncoderApi; sendPackets(packet
       try {
         if (!encoder || chunk.sampleRate !== sampleRate) configure(chunk.sampleRate);
         const frames = chunk.left.length;
-        const data = new Float32Array(frames * CHANNELS);
-        data.set(chunk.left, 0);
-        data.set(chunk.right, frames);
+        const needed = frames * CHANNELS;
+        if (planar.length !== needed) planar = new Float32Array(needed);
+        planar.set(chunk.left, 0);
+        planar.set(chunk.right, frames);
         const audio = new deps.api.AudioData({
           format: "f32-planar",
           sampleRate: chunk.sampleRate,
           numberOfFrames: frames,
           numberOfChannels: CHANNELS,
           timestamp: Math.round(clockUs),
-          data,
+          data: planar,
         });
         clockUs += (frames * 1e6) / chunk.sampleRate;
         try {

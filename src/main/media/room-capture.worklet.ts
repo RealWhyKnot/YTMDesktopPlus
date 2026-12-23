@@ -5,6 +5,7 @@ class RoomCapture extends AudioWorkletProcessor {
   private out: { postMessage(message: unknown): void; close(): void } | null;
   private isStopped: boolean;
   private isAd: boolean;
+  private isPaused: boolean;
   private left: Float32Array;
   private right: Float32Array;
   private filled: number;
@@ -14,6 +15,7 @@ class RoomCapture extends AudioWorkletProcessor {
     this.out = null;
     this.isStopped = false;
     this.isAd = false;
+    this.isPaused = false;
     this.left = new Float32Array(CHUNK_FRAMES);
     this.right = new Float32Array(CHUNK_FRAMES);
     this.filled = 0;
@@ -22,6 +24,10 @@ class RoomCapture extends AudioWorkletProcessor {
       if (typeof data !== "object" || data === null) return;
       if ("port" in data && this.isOutput(data.port)) this.out = data.port;
       if ("ad" in data && typeof data.ad === "boolean") this.isAd = data.ad;
+      if ("paused" in data && typeof data.paused === "boolean") {
+        this.isPaused = data.paused;
+        if (this.isPaused) this.filled = 0;
+      }
       if ("stop" in data && data.stop) {
         this.isStopped = true;
         if (this.out) this.out.close();
@@ -43,7 +49,7 @@ class RoomCapture extends AudioWorkletProcessor {
 
   override process(inputs: Float32Array[][]) {
     if (this.isStopped) return false;
-    if (this.isAd) return true;
+    if (this.isAd || this.isPaused) return true;
     const input = inputs[0];
     const left = input?.[0];
     const right = input?.[1] ?? left;

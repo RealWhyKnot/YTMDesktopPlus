@@ -16,8 +16,12 @@ type RoomCaptureState = {
   effectiveVolume(): number;
   mutedDesc: MediaAccessor;
   virtualMuted(): boolean;
+  isListening(): boolean;
+  isPaused(): boolean;
   setListening(active: boolean): void;
   onVolumeChange: () => void;
+  onPlaybackChange: () => void;
+  pauseTimer: ReturnType<typeof setTimeout> | null;
   unsubscribeAd: unknown;
   stopped: boolean;
 };

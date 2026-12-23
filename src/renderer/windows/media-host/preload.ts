@@ -10,10 +10,19 @@ const isCaptureChunk = objectOf<CaptureChunk>({
 });
 
 const uplink = createUplink();
+let flushTimer: ReturnType<typeof setTimeout> | null = null;
+const scheduleFlush = () => {
+  if (flushTimer !== null) return;
+  flushTimer = setTimeout(() => {
+    flushTimer = null;
+    encoder.flush();
+  }, FLUSH_MS);
+};
 const encoder = createCaptureEncoder({
   api: { AudioEncoder, AudioData },
   sendPackets: (packets) => uplink.sendPackets(packets),
   sendStatus: (status) => uplink.sendStatus(status),
+  onPacketEncoded: scheduleFlush,
 });
 
 let input: MessagePort | null = null;
@@ -32,5 +41,3 @@ ipcRenderer.on("mediaHost:capturePort", (event) => {
     encoder.push(message.data);
   };
 });
-
-setInterval(() => encoder.flush(), FLUSH_MS);

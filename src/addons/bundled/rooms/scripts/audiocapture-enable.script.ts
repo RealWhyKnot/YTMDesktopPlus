@@ -82,6 +82,32 @@ export function runScript() {
   const onVolumeChange = () => postMuted();
   video.addEventListener("volumechange", onVolumeChange);
 
+  const pauseGateMs = 5000;
+  let isWorkletPaused = false;
+  const setWorkletPaused = (isNext: boolean) => {
+    if (isWorkletPaused === isNext) return;
+    isWorkletPaused = isNext;
+    if (state.node) state.node.port.postMessage({ paused: isWorkletPaused });
+  };
+  const onPlaybackChange = () => {
+    if (state.pauseTimer !== null) {
+      clearTimeout(state.pauseTimer);
+      state.pauseTimer = null;
+    }
+    if (video.paused || video.ended) {
+      state.pauseTimer = setTimeout(() => {
+        state.pauseTimer = null;
+        if (!state.stopped && (video.paused || video.ended)) setWorkletPaused(true);
+      }, pauseGateMs);
+    } else {
+      setWorkletPaused(false);
+    }
+  };
+  video.addEventListener("pause", onPlaybackChange);
+  video.addEventListener("ended", onPlaybackChange);
+  video.addEventListener("playing", onPlaybackChange);
+  video.addEventListener("play", onPlaybackChange);
+
   const hook: unknown = Reflect.get(window, "__YTMD_HOOK__");
   const store = isRecord(hook) && isStore(hook.ytmStore) ? hook.ytmStore : undefined;
   let isAdPlaying = false;
@@ -104,12 +130,17 @@ export function runScript() {
     effectiveVolume,
     mutedDesc,
     virtualMuted: () => isVirtualMuted,
+    isListening: () => isListening,
+    isPaused: () => isWorkletPaused,
     setListening,
     onVolumeChange,
+    onPlaybackChange,
+    pauseTimer: null,
     unsubscribeAd: null,
     stopped: false,
   };
   pageWindow.__ytmdAudioStream = state;
+  if (video.paused || video.ended) onPlaybackChange();
 
   if (store) {
     state.unsubscribeAd = store.subscribe(() => {
@@ -133,6 +164,7 @@ export function runScript() {
       });
       const channel = new MessageChannel();
       node.port.postMessage({ port: channel.port1, ad: isAdPlaying }, [channel.port1]);
+      if (isWorkletPaused) node.port.postMessage({ paused: true });
       base.source.connect(node);
       state.node = node;
       window.postMessage({ type: "ytmd-room-capture-port" }, "*", [channel.port2]);

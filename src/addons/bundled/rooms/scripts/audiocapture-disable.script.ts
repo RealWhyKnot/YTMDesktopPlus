@@ -21,11 +21,23 @@ export function runScript() {
     if (typeof state.unsubscribeAd === "function") Reflect.apply(state.unsubscribeAd, state, []);
   });
   step(() => {
+    if (state.pauseTimer !== null) {
+      clearTimeout(state.pauseTimer);
+      state.pauseTimer = null;
+    }
+  });
+  step(() => {
     if (state.node) state.node.port.postMessage({ stop: true });
   });
 
   if (video) {
     step(() => video.removeEventListener("volumechange", state.onVolumeChange));
+    step(() => {
+      video.removeEventListener("pause", state.onPlaybackChange);
+      video.removeEventListener("ended", state.onPlaybackChange);
+      video.removeEventListener("playing", state.onPlaybackChange);
+      video.removeEventListener("play", state.onPlaybackChange);
+    });
     let effective = video.volume;
     step(() => {
       effective = state.effectiveVolume();
