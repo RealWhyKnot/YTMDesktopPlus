@@ -236,6 +236,8 @@ export default {
     },
     "declaration-property-value-disallowed-list": {
       "/^(transition|transition-property)$/": ["/\\ball\\b/"],
+      "transition-property": ["/--/"],
+      transition: ["/(?:^|,\\s*)--/"],
       "/^outline(-style)?$/": ["none", "0"],
       "/^font(-size)?$/": ["/^(?!.*\\d(rem|em|%)).*\\d(vw|vi|cqi|cqw)\\b/"],
       "/^(height|min-height|max-height|block-size|min-block-size|max-block-size)$/": ["/^100vh$/"],

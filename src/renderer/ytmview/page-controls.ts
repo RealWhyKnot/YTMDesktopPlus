@@ -2,7 +2,7 @@ import pageControlsCss from "./page-controls.css?raw";
 import hostControlsCss from "./page-controls.user.css?raw";
 import { ipcRenderer } from "electron";
 import { executePageScript } from "./execute-page-script";
-import { followThemePlayhead } from "./theme-playhead";
+import { followThemePlayhead, type ThemePlayheadHandle } from "./theme-playhead";
 import { isRecord } from "~shared/unknown";
 import playerBarControlsScript from "./scripts/playerbarcontrols.script?raw";
 import hookPlayerApiEventsScript from "./scripts/hookplayerapievents.script?raw";
@@ -22,15 +22,18 @@ export function applyThemeStyle(css: string) {
 export function createThemeStyleSheet() {
   const css: unknown = ipcRenderer.sendSync("themes:getActiveCss");
   if (!isRecord(css) || typeof css.ytm !== "string") throw new TypeError("Invalid theme CSS");
-  let playhead: AbortController | undefined;
+  let playhead: { controller: AbortController; handle: ThemePlayheadHandle } | undefined;
   function apply(cssText: string) {
     applyThemeStyle(cssText);
     if (/--ytmd-light\s*:/.test(cssText)) {
-      if (playhead) return;
-      playhead = new AbortController();
-      followThemePlayhead(playhead.signal);
+      if (playhead) {
+        playhead.handle.updateThemeCss(cssText);
+        return;
+      }
+      const controller = new AbortController();
+      playhead = { controller, handle: followThemePlayhead(controller.signal, cssText) };
     } else {
-      playhead?.abort();
+      playhead?.controller.abort();
       playhead = undefined;
     }
   }
