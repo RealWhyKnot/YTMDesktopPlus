@@ -17,6 +17,8 @@ type BlendState = {
   watchdog: ReturnType<typeof setTimeout> | null;
   blends: number;
   resourceBufferHooked?: boolean;
+  lastResourceCount?: number;
+  lastResourceTail?: string;
   lastClock?: BlendClock | null;
   detachAll?: () => void;
 };

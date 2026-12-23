@@ -42,12 +42,52 @@ export function installMainWorldHooks() {
   contextBridge.executeInMainWorld({
     func: () => {
       type AudioGraph = { context: AudioContext; source: MediaElementAudioSourceNode; out: GainNode };
-      const graphWindow = window as typeof window & { __ytmdAudioGraph?: AudioGraph; __ytmdEnsureAudioGraph?: () => AudioGraph | null };
+      type GraphWindow = typeof window & {
+        __ytmdAudioGraph?: AudioGraph;
+        __ytmdEnsureAudioGraph?: () => AudioGraph | null;
+        __ytmdBlend?: { phase?: string };
+        __ytmdAudioStream?: { stopped?: boolean; isListening?: () => boolean; isPaused?: () => boolean };
+      };
+      const graphWindow: GraphWindow = window;
+      const suspendDelayMs = 6000;
+      let suspendTimer: ReturnType<typeof setTimeout> | null = null;
+
+      const clearSuspend = () => {
+        if (suspendTimer !== null) {
+          clearTimeout(suspendTimer);
+          suspendTimer = null;
+        }
+      };
+
+      const canSuspend = (video: HTMLVideoElement) => {
+        if (!video.paused && !video.ended) return false;
+        if (graphWindow.__ytmdBlend?.phase === "blending") return false;
+        const stream = graphWindow.__ytmdAudioStream;
+        if (stream && !stream.stopped && stream.isListening?.() && !stream.isPaused?.()) return false;
+        return true;
+      };
+
+      const scheduleSuspend = (video: HTMLVideoElement, context: AudioContext) => {
+        clearSuspend();
+        suspendTimer = setTimeout(() => {
+          suspendTimer = null;
+          if (context.state === "running" && canSuspend(video)) {
+            void context.suspend().catch((error: unknown) => console.warn("installMainWorldHooks suspend failed", error));
+          }
+        }, suspendDelayMs);
+      };
+
+      const resumeContext = (context: AudioContext) => {
+        clearSuspend();
+        if (context.state === "suspended") {
+          void context.resume().catch((error: unknown) => console.warn("installMainWorldHooks failed", error));
+        }
+      };
 
       graphWindow.__ytmdEnsureAudioGraph = () => {
         let graph = graphWindow.__ytmdAudioGraph;
+        const video = document.querySelector("video");
         if (!graph) {
-          const video = document.querySelector("video");
           if (!video) return null;
 
           const context = new AudioContext();
@@ -56,11 +96,20 @@ export function installMainWorldHooks() {
           source.connect(out);
           out.connect(context.destination);
 
+          video.addEventListener("play", () => resumeContext(context));
+          video.addEventListener("playing", () => resumeContext(context));
+          video.addEventListener("pause", () => scheduleSuspend(video, context));
+          video.addEventListener("ended", () => scheduleSuspend(video, context));
+
           graph = { context, source, out };
           graphWindow.__ytmdAudioGraph = graph;
         }
 
-        if (graph.context.state === "suspended") void graph.context.resume().catch((error: unknown) => console.warn("installMainWorldHooks failed", error));
+        if (video && canSuspend(video)) {
+          scheduleSuspend(video, graph.context);
+        } else {
+          resumeContext(graph.context);
+        }
         return graph;
       };
     },

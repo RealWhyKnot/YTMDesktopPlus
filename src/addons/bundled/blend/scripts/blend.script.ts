@@ -16,8 +16,9 @@ export function runScript(options: unknown) {
     );
   }
   if (!isRecord(options)) return false;
-  const graph = pageWindow.__ytmdEnsureAudioGraph?.();
-  if (!graph) return false;
+  if (typeof pageWindow.__ytmdEnsureAudioGraph !== "function") return false;
+  const ensureGraph = () => pageWindow.__ytmdEnsureAudioGraph?.() ?? null;
+  const existingGraph = () => pageWindow.__ytmdAudioGraph ?? null;
 
   const syncToleranceS = 0.15;
   const rampTickMs = 50;
@@ -141,14 +142,29 @@ export function runScript(options: unknown) {
   const equalPower = (t: number, direction: "in" | "out") => (direction === "out" ? Math.cos((t * Math.PI) / 2) : Math.sin((t * Math.PI) / 2));
 
   const segmentUrl = (durationS: number) => {
-    const urls = performance
-      .getEntriesByType("resource")
-      .filter((entry) => entry.name.includes("videoplayback") && entry.name.includes("mime=audio"))
-      .map((entry) => new URL(entry.name));
-    const dated = urls.filter((url) => url.searchParams.has("dur"));
-    const url = dated.length
-      ? dated.findLast((candidate) => Math.abs(Number(candidate.searchParams.get("dur")) - durationS) < durationMatchS)
-      : urls[urls.length - 1];
+    const entries = performance.getEntriesByType("resource");
+    const tail = entries.length > 0 ? (entries[entries.length - 1]?.name ?? "") : "";
+    if (entries.length === state.lastResourceCount && tail === state.lastResourceTail) return undefined;
+    state.lastResourceCount = entries.length;
+    state.lastResourceTail = tail;
+
+    let fallbackUrl: URL | null = null;
+    let hasDated = false;
+    let matchedUrl: URL | null = null;
+    for (let i = entries.length - 1; i >= 0; i--) {
+      const name = entries[i]?.name;
+      if (!name || !name.includes("videoplayback") || !name.includes("mime=audio")) continue;
+      const candidate = new URL(name);
+      fallbackUrl ??= candidate;
+      if (candidate.searchParams.has("dur")) {
+        hasDated = true;
+        if (Math.abs(Number(candidate.searchParams.get("dur")) - durationS) < durationMatchS) {
+          matchedUrl = candidate;
+          break;
+        }
+      }
+    }
+    const url = hasDated ? matchedUrl : fallbackUrl;
     if (!url) return null;
     for (const param of ["range", "rn", "rbuf", "ump", "srfvp", "alr"]) url.searchParams.delete(param);
     return url.toString();
@@ -170,6 +186,7 @@ export function runScript(options: unknown) {
 
   const armShadow = (videoId: string | null, clock: BlendClock) => {
     const url = segmentUrl(clock.durationS);
+    if (url === undefined) return;
     if (!url) {
       reportOnce("arm", "armFailed", { reason: "no audio segment url yet" });
       return;
@@ -220,6 +237,8 @@ export function runScript(options: unknown) {
   };
 
   const setOutGain = (value: number, timeConstant: number) => {
+    const graph = value === 1 ? (existingGraph() ?? ensureGraph()) : ensureGraph();
+    if (!graph) return;
     const gain = graph.out.gain;
     gain.cancelScheduledValues(graph.context.currentTime);
     if (timeConstant) gain.setTargetAtTime(value, graph.context.currentTime, timeConstant);
@@ -249,8 +268,11 @@ export function runScript(options: unknown) {
         state.phase = "idle";
         state.pendingFadeIn = false;
         state.awaitingAdvance = false;
-        graph.out.gain.cancelScheduledValues(graph.context.currentTime);
-        graph.out.gain.value = 1;
+        const graph = existingGraph() ?? ensureGraph();
+        if (graph) {
+          graph.out.gain.cancelScheduledValues(graph.context.currentTime);
+          graph.out.gain.value = 1;
+        }
         state.outLevel = 1;
         report("silenceRecovered", { videoId: currentVideoId() });
       },
@@ -270,6 +292,8 @@ export function runScript(options: unknown) {
   };
 
   const beginFadeIn = () => {
+    const graph = existingGraph() ?? ensureGraph();
+    if (!graph) return;
     const remainingS = state.ramp ? state.ramp.endsAt - performance.now() / 1000 : configuration().seconds;
     const fadeInS = Math.max(minFadeInS, remainingS);
     const gain = graph.out.gain;
@@ -286,7 +310,7 @@ export function runScript(options: unknown) {
   };
 
   const startBlend = (level: number, isAdvance: boolean) => {
-    if (!state.shadow) return;
+    if (!state.shadow || !ensureGraph()) return;
     const seconds = configuration().seconds;
     stopRamp();
     state.shadow.volume = level;
@@ -375,6 +399,8 @@ export function runScript(options: unknown) {
       const previous = state.lastVideoId;
       state.lastVideoId = videoId;
       state.reported = {};
+      state.lastResourceCount = undefined;
+      state.lastResourceTail = undefined;
       onTrackChange(previous);
       return;
     }
@@ -390,8 +416,9 @@ export function runScript(options: unknown) {
     }
     if (state.phase !== "idle" || !clock) return;
 
-    if (state.shadowVideoId !== videoId) armShadow(videoId, clock);
-    else syncShadow(clock.positionS);
+    if (state.shadowVideoId !== videoId) {
+      if (!video.paused) armShadow(videoId, clock);
+    } else syncShadow(clock.positionS);
 
     if (clock.positionS < clock.durationS - configuration().seconds - triggerSlackS) return;
     if (!configuration().hasNext) {
