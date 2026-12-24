@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- revert: restore desktop themes
+
 ## [v2026.1224.0-beta](https://github.com/RealWhyKnot/YTMDesktopPlus/releases/tag/v2026.1224.0-beta) - 2026-12-24
 
 - feat: animate themes with playback
