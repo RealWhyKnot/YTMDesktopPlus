@@ -1,5 +1,6 @@
 import type { ThemeActionResult, ThemeCss, ThemeDescriptor, ThemeManifest } from "./sdk";
 import { isRecord } from "../unknown";
+import { isSceneId } from "./scenes/types";
 import { isSeason, isSeasonChoice } from "./seasons";
 import { arrayOf, isBoolean, isNumber, isString, objectOf, optional, recordOf } from "../validation";
 
@@ -33,7 +34,7 @@ export const isThemeDescriptor = objectOf<ThemeDescriptor>({
   seasonal: optional(objectOf({ choice: isSeasonChoice, current: isSeason })),
 });
 
-export const isThemeCss = objectOf<ThemeCss>({ app: isString, ytm: isString, addonWindow: isString });
+export const isThemeCss = objectOf<ThemeCss>({ app: isString, ytm: isString, addonWindow: isString, scene: optional(isSceneId) });
 
 export function isThemeActionResult(value: unknown): value is ThemeActionResult {
   return isRecord(value) && ((value.ok === true && optional(isString)(value.id)) || (value.ok === false && isString(value.reason)));

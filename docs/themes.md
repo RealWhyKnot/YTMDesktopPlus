@@ -18,6 +18,11 @@ Open Settings and choose Themes. Pick a theme to try it immediately. A checkmark
 shows which one is active. Choose Default to use YouTube Music’s own styling.
 Your add-ons and desktop controls stay available.
 
+Use **2D** or **3D** in Settings under Themes. The app starts in 2D and
+remembers your choice when you switch themes. Pause a song and the scene
+holds still. Drag the playhead to see where the train is in Autumn or how
+much tape is left on the reel in Cassette.
+
 Choose [Seasonal](https://ytmdesktopplus.com/?theme=seasonal#themes) to follow your
 computer’s calendar. Spring starts in March, Summer in June and Autumn in
 September. Halloween takes over in October. Autumn returns in November.
@@ -229,10 +234,13 @@ want to go past colours.
 
 ## Motion
 
-In Neon Drive’s `theme.css`, the sky sits behind a strip of buildings.
-The light moves between the two as the song plays. Drag the playhead to
-see how it looks behind track names at either end of the song. With reduced
-motion on, the light stays in the middle of its path.
+The app draws the scenes for its built-in themes. When you duplicate a
+theme, you get its CSS background and moving light. You can edit both in
+`theme.css`.
+
+Try a copy of Neon Drive. The light moves between the sky and the buildings
+as the song plays. With reduced motion on, the light stays in the middle
+of its path.
 
 To check the light’s position in DevTools, inspect `--ytmd-x` and `--ytmd-y`
 on `::before`. The app calculates `--ytmd-wave` for the sway and `--ytmd-drop`
