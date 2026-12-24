@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feat: animate themes with playback
 - ci: check main.log and idle CPU in smoke test
 - perf: idle paused audio and minimized views
 - perf: start room capture only with listeners
