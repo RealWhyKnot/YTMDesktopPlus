@@ -3,7 +3,6 @@ import hostControlsCss from "./page-controls.user.css?raw";
 import { ipcRenderer } from "electron";
 import { executePageScript } from "./execute-page-script";
 import { followThemePlayhead, type ThemePlayheadHandle } from "./theme-playhead";
-import { isSceneId, type BackgroundMode, type SceneId } from "~shared/themes/scenes/types";
 import { isRecord } from "~shared/unknown";
 import playerBarControlsScript from "./scripts/playerbarcontrols.script?raw";
 import hookPlayerApiEventsScript from "./scripts/hookplayerapievents.script?raw";
@@ -20,45 +19,28 @@ export function applyThemeStyle(css: string) {
   element.textContent = css;
 }
 
-export function createThemeStyleSheet(initialMode: BackgroundMode = "2d") {
+export function createThemeStyleSheet() {
   const css: unknown = ipcRenderer.sendSync("themes:getActiveCss");
+  if (!isRecord(css) || typeof css.ytm !== "string") throw new TypeError("Invalid theme CSS");
   let playhead: { controller: AbortController; handle: ThemePlayheadHandle } | undefined;
-  let isVisible = true;
-  let mode = initialMode;
-  let scene: SceneId | undefined;
-  let activeCss = "";
-  function apply(cssText: string, id: unknown) {
-    activeCss = cssText;
-    scene = isSceneId(id) ? id : undefined;
-    applyThemeStyle(activeCss);
-    if (scene || /--ytmd-light\s*:/.test(activeCss)) {
+  function apply(cssText: string) {
+    applyThemeStyle(cssText);
+    if (/--ytmd-light\s*:/.test(cssText)) {
       if (playhead) {
-        playhead.handle.updateThemeCss(activeCss, scene, mode);
+        playhead.handle.updateThemeCss(cssText);
         return;
       }
       const controller = new AbortController();
-      playhead = { controller, handle: followThemePlayhead(controller.signal, activeCss, scene, mode) };
-      playhead.handle.setVisible(isVisible);
+      playhead = { controller, handle: followThemePlayhead(controller.signal, cssText) };
     } else {
       playhead?.controller.abort();
       playhead = undefined;
     }
   }
-  if (!isRecord(css) || typeof css.ytm !== "string") throw new TypeError("Invalid theme CSS");
-  apply(css.ytm, css.scene);
+  apply(css.ytm);
   ipcRenderer.on("themes:changed", (_event, next: unknown) => {
-    if (isRecord(next) && typeof next.ytm === "string") apply(next.ytm, next.scene);
+    if (isRecord(next) && typeof next.ytm === "string") apply(next.ytm);
   });
-  ipcRenderer.on("ytmView:visibility", (_event, shown: unknown) => {
-    if (typeof shown !== "boolean") return;
-    isVisible = shown;
-    playhead?.handle.setVisible(isVisible);
-  });
-  return (next: BackgroundMode = "2d") => {
-    if (mode === next) return;
-    mode = next;
-    if (scene) playhead?.handle.updateThemeCss(activeCss, scene, mode);
-  };
 }
 
 export function createStyleSheet() {

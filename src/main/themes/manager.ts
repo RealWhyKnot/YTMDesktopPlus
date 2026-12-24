@@ -2,7 +2,6 @@ import fs from "fs";
 import path from "path";
 import type { ActiveTheme, ThemeCss, ThemeDescriptor, ThemeManifest, ThemeTokens } from "~shared/themes/sdk";
 import { CONTRAST_PAIRS, contrast, resolveToken } from "~shared/themes/contrast";
-import { isSceneId } from "~shared/themes/scenes/types";
 import { isSeasonChoice, seasonOn, untilMidnight, type SeasonChoice } from "~shared/themes/seasons";
 import { bundleThemeFile, inlineAsset } from "./css-bundle";
 import { BASE_LAYER_FOLDER, scanThemeFolder, scanThemes, type ThemeScan } from "./loader";
@@ -374,9 +373,7 @@ export class ThemeManager {
 
     const ytmUserCss = active ? (base.ytmUserCss ??= this.baseFile("ytm.user.css")) : "";
     const addonUiCss = (base.addonUiCss ??= this.baseFile("addon-ui.css"));
-    const scene = active?.descriptor.seasonal?.current ?? active?.descriptor.manifest.id;
     this.css = {
-      ...(active?.scan.origin === "bundled" && isSceneId(scene) ? { scene } : {}),
       app: [base.appCss, shared.css, app.css].filter(Boolean).join("\n"),
       ytm: active ? [base.appCss, base.ytmTokensCss, ytmUserCss, shared.css, ytm.css].filter(Boolean).join("\n") : defaultPageTokens(base),
       addonWindow: [base.appCss, addonUiCss, shared.css, app.css].filter(Boolean).join("\n"),

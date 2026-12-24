@@ -142,13 +142,9 @@ const startHooking = async () => {
   });
 
   let changedAppearance: StoreSchema["appearance"] | undefined;
-  let changedThemes: StoreSchema["themes"] | undefined;
-  let setBackground: ReturnType<typeof createThemeStyleSheet> | undefined;
   let isPlayerReady = false;
   store.onDidAnyChange((newState) => {
     changedAppearance = newState.appearance;
-    changedThemes = newState.themes;
-    setBackground?.(changedThemes.sceneMode);
     webFrame.executeJavaScript(`window.__ytmdAdPrune && (window.__ytmdAdPrune.enabled = ${newState.playback.adBlockerEnabled});`).catch((error: unknown) => {
       console.warn("preload: operation failed", error);
       return undefined;
@@ -161,7 +157,6 @@ const startHooking = async () => {
     store.get("state"),
     store.get("playback"),
     store.get("appearance"),
-    store.get("themes"),
   ]);
 
   const storeHook = await pollUntil<boolean>(
@@ -201,7 +196,7 @@ const startHooking = async () => {
     reportContractMiss(`playerApi missing ${playerBar.last.missingMembers.join(",")}`);
   }
 
-  const [scriptSnapshot, initialState, initialPlaybackSettings, initialAppearance, initialThemes] = await prefetchedIpc;
+  const [scriptSnapshot, initialState, initialPlaybackSettings, initialAppearance] = await prefetchedIpc;
   for (const [namespace, scripts] of Object.entries(scriptSnapshot)) {
     for (const [name, script] of Object.entries(scripts)) mergeScript(integrationScripts, namespace, name, script);
   }
@@ -234,9 +229,7 @@ const startHooking = async () => {
   });
 
   await optionalModule("style-sheet", () => createStyleSheet());
-  await optionalModule("theme", () => {
-    setBackground = createThemeStyleSheet((changedThemes ?? initialThemes).sceneMode);
-  });
+  await optionalModule("theme", () => createThemeStyleSheet());
   await optionalModule("navigation-arrows", () => createNavigationMenuArrows());
   await optionalModule("keyboard-navigation", () => createKeyboardNavigation());
   await optionalModule("player-bar-controls", () => createAdditionalPlayerBarControls());

@@ -1,4 +1,3 @@
-import type { SceneId } from "./scenes/types";
 import type { SeasonalAppearance } from "./seasons";
 
 export const THEME_API_VERSION = 1;
@@ -53,7 +52,6 @@ export type ActiveTheme = {
 };
 
 export type ThemeCss = {
-  scene?: SceneId;
   app: string;
   ytm: string;
   addonWindow: string;

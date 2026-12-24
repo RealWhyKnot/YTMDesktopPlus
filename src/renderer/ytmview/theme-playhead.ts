@@ -1,14 +1,9 @@
-import type { BackgroundMode, SceneId } from "~shared/themes/scenes/types";
-import type { Playback } from "~shared/themes/scenes/stage";
-import { ThemeScene } from "./theme-scene";
-
-type Playhead = { progress: string; elapsed: string; ratio: number; seconds: number; duration: number };
+type Playhead = { progress: string; elapsed: string; ratio: number; seconds: number };
 type FlowParams = { flow: number; rise: number };
 type LayerKind = "browse" | "player";
 
 export type ThemePlayheadHandle = {
-  setVisible(isVisible: boolean): void;
-  updateThemeCss(cssText: string, scene?: SceneId, mode?: BackgroundMode): void;
+  updateThemeCss(cssText: string): void;
 };
 
 const TICK_INTERVAL_MS = 950;
@@ -114,7 +109,7 @@ function position(seconds: number, duration: number): Playhead | null {
   if (!Number.isFinite(seconds) || !Number.isFinite(duration) || duration <= 0) return null;
   const elapsed = Math.max(0, Math.min(seconds, duration));
   const ratio = elapsed / duration;
-  return { progress: String(ratio), elapsed: String(elapsed), ratio, seconds: elapsed, duration };
+  return { progress: String(ratio), elapsed: String(elapsed), ratio, seconds: elapsed };
 }
 
 function sliderPosition(): Playhead | null {
@@ -143,16 +138,13 @@ function setRuleProgress(style: CSSStyleDeclaration | null, playhead: Playhead |
   setRuleSmooth(style, isSmooth);
 }
 
-export function followThemePlayhead(signal: AbortSignal, initialCss?: string, scene?: SceneId, mode: BackgroundMode = "2d"): ThemePlayheadHandle {
-  const createdSheet = signal.aborted ? null : createPlayheadSheet();
-  if (!createdSheet) return { updateThemeCss: () => undefined, setVisible: () => undefined };
+export function followThemePlayhead(signal: AbortSignal, initialCss?: string): ThemePlayheadHandle {
+  if (signal.aborted) return { updateThemeCss: () => undefined };
+  const createdSheet = createPlayheadSheet();
+  if (!createdSheet) return { updateThemeCss: () => undefined };
   const playheadSheet: PlayheadSheet = createdSheet;
 
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  let artwork: ThemeScene | undefined;
-  let isWaiting = false;
-  let isVisible = true;
-  const fullscreenObserver = new MutationObserver(() => refresh());
   let browse: HTMLElement | null = null;
   let player: HTMLElement | null = null;
   let visibleLayer: LayerKind | null = null;
@@ -174,21 +166,8 @@ export function followThemePlayhead(signal: AbortSignal, initialCss?: string, sc
     return cachedVideo;
   }
 
-  function sampleClock(): Playback {
-    const video = currentVideo();
-    if (video && Number.isFinite(video.duration) && video.duration > 0 && Number.isFinite(video.currentTime)) {
-      return {
-        seconds: Math.max(0, Math.min(video.currentTime, video.duration)),
-        duration: video.duration,
-        rate: isWaiting || video.paused || video.seeking || video.ended || video.readyState < 3 ? 0 : video.playbackRate,
-      };
-    }
-    const slider = sliderPosition();
-    return { seconds: slider?.seconds ?? 0, duration: slider?.duration ?? 180, rate: 0 };
-  }
-
   function update(video: HTMLVideoElement | null, isTick = false) {
-    if (!isVisible || (!scene && (document.hidden || reducedMotion.matches))) {
+    if (document.hidden || reducedMotion.matches) {
       setRuleSmooth(ruleFor(visibleLayer), false);
       lastFlowCycle = null;
       lastTickAt = null;
@@ -203,19 +182,11 @@ export function followThemePlayhead(signal: AbortSignal, initialCss?: string, sc
     if (!player?.isConnected) {
       setRuleProgress(playheadSheet.player, null);
       player = document.querySelector("ytmusic-player-page");
-      fullscreenObserver.disconnect();
-      if (player) fullscreenObserver.observe(player, { attributes: true, attributeFilter: ["is-fullscreen"] });
     }
 
+    const playhead = video && !Number.isNaN(video.duration) ? position(video.currentTime, video.duration) : sliderPosition();
     const isPlayerOpen = player !== null && browse?.parentElement?.hasAttribute("player-page-open") === true;
     const layer: LayerKind | null = isPlayerOpen ? "player" : browse !== null ? "browse" : null;
-    const target = isPlayerOpen ? player : browse;
-    if (scene && target) {
-      artwork ??= new ThemeScene(sampleClock);
-      const isHidden = document.fullscreenElement != null || player?.hasAttribute("is-fullscreen") === true;
-      if (artwork.show(target, scene, mode, isHidden) || isHidden || reducedMotion.matches || document.hidden) return;
-    }
-    const playhead = video && !Number.isNaN(video.duration) ? position(video.currentTime, video.duration) : sliderPosition();
     const isSameLayer = layer === visibleLayer;
     const isPlayingTick = isTick && isSameLayer && !!playhead && !!video && !video.paused && !video.seeking && !video.ended;
 
@@ -243,25 +214,20 @@ export function followThemePlayhead(signal: AbortSignal, initialCss?: string, sc
 
   function onProgress(event: Event) {
     if (event.target instanceof HTMLVideoElement && event.target.closest("ytmusic-player")) {
-      if (event.type === "waiting") isWaiting = true;
-      else if (event.type === "playing" || event.type === "seeked" || event.type === "emptied" || event.target !== cachedVideo) isWaiting = false;
       cachedVideo = event.target;
       update(event.target, event.type === "timeupdate");
     }
   }
 
-  for (const event of ["timeupdate", "seeking", "seeked", "durationchange", "pause", "ended", "emptied", "playing", "waiting", "ratechange"]) {
+  for (const event of ["timeupdate", "seeking", "seeked", "durationchange", "pause", "ended", "emptied"]) {
     document.addEventListener(event, onProgress, { capture: true, signal });
   }
   document.addEventListener("visibilitychange", refresh, { signal });
-  document.addEventListener("fullscreenchange", refresh, { signal });
   reducedMotion.addEventListener("change", refresh, { signal });
   signal.addEventListener(
     "abort",
     () => {
       layoutObserver.disconnect();
-      fullscreenObserver.disconnect();
-      artwork?.dispose();
       playheadSheet.dispose();
     },
     { once: true }
@@ -269,20 +235,8 @@ export function followThemePlayhead(signal: AbortSignal, initialCss?: string, sc
   refresh();
 
   return {
-    setVisible(isShown: boolean) {
-      if (signal.aborted || isShown === isVisible) return;
-      isVisible = isShown;
-      if (!isVisible) artwork?.hide();
-      refresh();
-    },
-    updateThemeCss(cssText: string, next?: SceneId, nextMode: BackgroundMode = mode) {
+    updateThemeCss(cssText: string) {
       if (signal.aborted) return;
-      scene = next;
-      mode = nextMode;
-      if (!scene) {
-        artwork?.dispose();
-        artwork = undefined;
-      }
       flowParams = readFlowParams(cssText);
       lastFlowCycle = null;
       lastTickAt = null;

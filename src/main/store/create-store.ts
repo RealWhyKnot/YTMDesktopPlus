@@ -3,7 +3,6 @@ import { app } from "electron";
 import type { StoreSchema } from "../../shared/store/schema";
 import { createStoreDefaults } from "../../shared/store/defaults.mts";
 import { NUMERIC_SETTING_KEYS, normalizeSettingValue } from "~shared/settings-staging";
-import { isBackgroundMode } from "~shared/themes/scenes/types";
 import { isRecord } from "~shared/unknown";
 import { CachedConf } from "./cached-conf";
 
@@ -92,9 +91,6 @@ export function createAppStore(): CachedConf<MigratingStoreSchema> {
   const themes: unknown = store.get("themes");
   if (isRecord(themes) && themes.background !== undefined) {
     store.delete("themes.background");
-  }
-  if (isRecord(themes) && themes.sceneMode !== undefined && !isBackgroundMode(themes.sceneMode)) {
-    store.delete("themes.sceneMode");
   }
   restoreNumbers(store);
 
