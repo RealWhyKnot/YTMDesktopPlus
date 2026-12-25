@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [v2026.1225.0](https://github.com/RealWhyKnot/YTMDesktopPlus/releases/tag/v2026.1225.0) - 2026-12-25
+
 - fix: patch domutils and selector parser
 
 ## [v2026.1224.1-beta](https://github.com/RealWhyKnot/YTMDesktopPlus/releases/tag/v2026.1224.1-beta) - 2026-12-24
