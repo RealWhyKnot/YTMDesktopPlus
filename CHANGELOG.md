@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- fix: patch domutils and selector parser
+
 ## [v2026.1224.1-beta](https://github.com/RealWhyKnot/YTMDesktopPlus/releases/tag/v2026.1224.1-beta) - 2026-12-24
 
 - revert: restore desktop themes
