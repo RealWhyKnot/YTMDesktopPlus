@@ -104,6 +104,7 @@
   "packageManager": "yarn@4.18.0",
   "resolutions": {
     "@electron/universal/minimatch": "^11.0.12",
+    "domutils": "^4.1.2",
     "editorconfig/minimatch": "^11.0.12",
     "external-editor/tmp": "^0.2.7",
     "extract-zip": "npm:@electron-internal/extract-zip@^1.0.11",
