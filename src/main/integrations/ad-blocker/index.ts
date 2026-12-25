@@ -225,7 +225,7 @@ export class AdBlocker implements Integration {
       const cachePath = this.cachePath;
       if (cachePath === null) throw new Error("Ad blocker cache path has not been provided");
 
-      const builderScript = path.join(__dirname, "ad-blocker-builder.js");
+      const builderScript = path.join(__dirname, "ad-blocker-builder.cjs");
       if (typeof process.versions.electron === "string" && existsSync(builderScript)) {
         await this.buildOutOfProcess(builderScript, cachePath);
         if (!this.isRunActive(run)) return null;

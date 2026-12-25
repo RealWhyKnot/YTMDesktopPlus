@@ -76,7 +76,7 @@ export function createYtmView(context: MainContext): void {
         sandbox: true,
         contextIsolation: true,
         partition: app.isPackaged ? "persist:ytmview" : "persist:ytmview-dev",
-        preload: path.join(__dirname, `../renderer/windows/ytmview/preload.js`),
+        preload: path.join(__dirname, `../renderer/windows/ytmview/preload.cjs`),
 
         autoplayPolicy: "no-user-gesture-required",
 

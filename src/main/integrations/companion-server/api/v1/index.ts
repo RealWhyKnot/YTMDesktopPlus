@@ -91,9 +91,9 @@ export function registerCompanionAPIv1(router: CompanionRouterRegistrar, options
     cancelPendingAuthorizations();
   });
 
-  const requireAuth = (request: CompanionRequest, reply: CompanionReply) => {
+  const requireAuth = async (request: CompanionRequest, reply: CompanionReply) => {
     let isAllowed = false;
-    isAuthValidMiddleware(options.getStore(), request, reply, () => {
+    await isAuthValidMiddleware(options.getStore(), request, reply, () => {
       isAllowed = true;
     });
     return isAllowed;
@@ -238,7 +238,7 @@ export function registerCompanionAPIv1(router: CompanionRouterRegistrar, options
         maximizable: false,
         resizable: false,
         webPreferences: {
-          preload: path.join(__dirname, `../renderer/windows/authorize-companion/preload.js`),
+          preload: path.join(__dirname, `../renderer/windows/authorize-companion/preload.cjs`),
           additionalArguments: [requestId],
           devTools: options.getStore().get("developer").enableDevTools,
         },
@@ -310,7 +310,7 @@ export function registerCompanionAPIv1(router: CompanionRouterRegistrar, options
         ipcMain.removeListener(`companionWindow:close:${requestId}`, closeListener);
 
         if (isAuthorized) {
-          const token = createAuthToken(options.getStore(), authData.appId, authData.appVersion, authData.appName);
+          const token = await createAuthToken(options.getStore(), authData.appId, authData.appVersion, authData.appName);
           clearFailedAuth(request.ip);
           reply.send({ token });
           options.getMemoryStore().set("companionServerAuthWindowEnabled", false);
@@ -406,16 +406,21 @@ export function registerCompanionAPIv1(router: CompanionRouterRegistrar, options
     }
 
     const token: unknown = socket.handshake.auth.token;
-    const [isValidSession, tokenId] = isAuthValid(options.getStore(), typeof token === "string" ? token : undefined);
-    if (isValidSession) {
-      const socketData: unknown = socket.data;
-      if (!isRecord(socketData)) throw new TypeError("Companion socket metadata is unavailable");
-      socketData.tokenId = tokenId;
-      next();
-    } else {
-      recordFailedAuth(address);
-      next(new UnauthenticatedError());
-    }
+    void isAuthValid(options.getStore(), typeof token === "string" ? token : undefined)
+      .then(([isValidSession, tokenId]) => {
+        if (isValidSession) {
+          const socketData: unknown = socket.data;
+          if (!isRecord(socketData)) throw new TypeError("Companion socket metadata is unavailable");
+          socketData.tokenId = tokenId;
+          next();
+        } else {
+          recordFailedAuth(address);
+          next(new UnauthenticatedError());
+        }
+      })
+      .catch((error: unknown) => {
+        next(error instanceof Error ? error : new Error(String(error)));
+      });
   });
 
   const stateStoreListener = (state: PlayerState) => {

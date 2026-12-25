@@ -73,7 +73,7 @@ export function decide(ctx: SyncContext): SyncResult {
 
   if (local.videoId !== null && local.videoId !== remote.videoId) {
     const isWeAskedForIt = hasLiveExpectation(ctx, "navigate", local.videoId);
-    const wasInSync = ctx.previousLocal !== null && ctx.previousLocal.videoId === remote.videoId;
+    const wasInSync = ctx.previousLocal?.videoId === remote.videoId;
     if (wasInSync && !isWeAskedForIt) return stay("suspended", [{ kind: "suspend", reason: "You changed the track" }]);
   }
 
@@ -94,7 +94,7 @@ export function decide(ctx: SyncContext): SyncResult {
     } else if (local.trackState === VideoState.Paused) {
       const isWeAskedForIt = hasLiveExpectation(ctx, "pause") || hasLiveExpectation(ctx, "seek");
 
-      if (ctx.previousLocal !== null && ctx.previousLocal.trackState === VideoState.Playing && !isWeAskedForIt) {
+      if (ctx.previousLocal?.trackState === VideoState.Playing && !isWeAskedForIt) {
         return stay("suspended", [{ kind: "suspend", reason: "You paused playback" }]);
       }
       decisions.push({ kind: "play" });

@@ -24,7 +24,7 @@ export type CommunityWorkerSuccess = {
 
 export type CommunityWorkerMessage = { ok: true; result: CommunityWorkerSuccess } | { ok: false; error: string };
 
-const WORKER_FILE_NAME = "community-list-builder.js";
+const WORKER_FILE_NAME = "community-list-builder.cjs";
 
 function isSourceOutcome(value: unknown): value is CommunitySourceOutcome {
   return value === "updated" || value === "304" || value === "failed";

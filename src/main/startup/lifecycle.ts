@@ -59,7 +59,7 @@ export function installLifecycle(context: MainContext): void {
       log.info("Created YTM view");
     }
 
-    if (!safeStorage.isEncryptionAvailable()) {
+    if (!(await safeStorage.isAsyncEncryptionAvailable())) {
       context.memoryStore.set("safeStorageAvailable", false);
     } else {
       context.memoryStore.set("safeStorageAvailable", true);

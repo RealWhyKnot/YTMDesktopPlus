@@ -60,19 +60,21 @@ function isAuthToken(value: unknown): value is AuthToken {
   );
 }
 
-export function getAuthTokens(store: AuthTokenStore): AuthToken[] {
+export async function getAuthTokens(store: AuthTokenStore): Promise<AuthToken[]> {
   const encrypted = store.get("integrations.companionServerAuthTokens");
   const normalized = encrypted ?? null;
   if (decryptedAuthTokens?.encrypted !== normalized) {
     let tokens: AuthToken[];
     try {
       if (encrypted === undefined) throw new TypeError("Auth tokens are missing");
-      const value: unknown = encrypted === null ? [] : JSON.parse(safeStorage.decryptString(Buffer.from(encrypted, "hex")));
+      const value: unknown = encrypted === null ? [] : JSON.parse((await safeStorage.decryptStringAsync(Buffer.from(encrypted, "hex"))).result);
       tokens = Array.isArray(value) ? value.filter(isAuthToken) : [];
     } catch {
       tokens = [];
     }
-    decryptedAuthTokens = { encrypted: normalized, tokens };
+    if ((store.get("integrations.companionServerAuthTokens") ?? null) === normalized) {
+      decryptedAuthTokens = { encrypted: normalized, tokens };
+    }
     return tokens;
   }
   return decryptedAuthTokens.tokens;
@@ -123,8 +125,8 @@ export function getIsTemporaryAuthCodeValidAndRemove(appId: string, code: string
   return false;
 }
 
-export function createAuthToken(store: AuthTokenStore, appId: string, appVersion: string, appName: string) {
-  const authTokens = [...getAuthTokens(store)];
+export async function createAuthToken(store: AuthTokenStore, appId: string, appVersion: string, appName: string): Promise<string> {
+  const authTokens = [...(await getAuthTokens(store))];
   const currentTokenIndex = authTokens.findIndex((token) => token.appId === appId);
   if (currentTokenIndex > -1) {
     authTokens.splice(currentTokenIndex, 1);
@@ -144,19 +146,22 @@ export function createAuthToken(store: AuthTokenStore, appId: string, appVersion
     },
   });
 
-  store.set("integrations.companionServerAuthTokens", safeStorage.encryptString(JSON.stringify(authTokens)).toString("hex"));
+  const encrypted = (await safeStorage.encryptStringAsync(JSON.stringify(authTokens))).toString("hex");
+  store.set("integrations.companionServerAuthTokens", encrypted);
 
   return token;
 }
 
-function touchAuthToken(store: AuthTokenStore, id: string, now: number) {
-  const tokens = getAuthTokens(store);
+async function touchAuthToken(store: AuthTokenStore, id: string, now: number): Promise<void> {
+  const previousEncrypted = store.get("integrations.companionServerAuthTokens") ?? null;
+  const tokens = await getAuthTokens(store);
   const current = tokens.find((token) => token.id === id);
   if (!current || (typeof current.lastUsed === "number" && now - current.lastUsed < LAST_USED_RESOLUTION_MS)) return;
 
   const updated = tokens.map((token) => (token.id === id ? { ...token, lastUsed: now } : token));
   try {
-    const encrypted = safeStorage.encryptString(JSON.stringify(updated)).toString("hex");
+    const encrypted = (await safeStorage.encryptStringAsync(JSON.stringify(updated))).toString("hex");
+    if ((store.get("integrations.companionServerAuthTokens") ?? null) !== previousEncrypted) return;
     store.set("integrations.companionServerAuthTokens", encrypted);
     decryptedAuthTokens = { encrypted, tokens: updated };
   } catch (error) {
@@ -164,14 +169,14 @@ function touchAuthToken(store: AuthTokenStore, id: string, now: number) {
   }
 }
 
-export function isAuthValid(store: AuthTokenStore, token?: string): [true, string] | [false, null] {
+export async function isAuthValid(store: AuthTokenStore, token?: string): Promise<[true, string] | [false, null]> {
   if (!token) return [false, null];
-  const authTokens = getAuthTokens(store);
+  const authTokens = await getAuthTokens(store);
   const candidate = Buffer.from(crypto.createHash("sha256").update(token).digest("hex"), "utf8");
   for (const authToken of authTokens) {
     const expected = Buffer.from(authToken.token, "utf8");
     if (candidate.length === expected.length && crypto.timingSafeEqual(candidate, expected)) {
-      touchAuthToken(store, authToken.id, Date.now());
+      await touchAuthToken(store, authToken.id, Date.now());
       return [true, authToken.id];
     }
   }
@@ -215,12 +220,12 @@ function readAuthHeader(request: AuthRequestLike): string | undefined {
   return typeof header === "string" ? header : undefined;
 }
 
-export function rateLimitKey(store: AuthTokenStore, request: AuthRequestLike) {
-  const [isValidSession, tokenId] = isAuthValid(store, readAuthHeader(request));
+export async function rateLimitKey(store: AuthTokenStore, request: AuthRequestLike): Promise<string> {
+  const [isValidSession, tokenId] = await isAuthValid(store, readAuthHeader(request));
   return isValidSession ? `token:${tokenId}` : `ip:${request.ip}`;
 }
 
-export function isAuthValidMiddleware(store: AuthTokenStore, request: AuthRequestLike, response: AuthReplyLike, next: () => void) {
+export async function isAuthValidMiddleware(store: AuthTokenStore, request: AuthRequestLike, response: AuthReplyLike, next: () => void): Promise<void> {
   if (isAuthLockedOut(request.ip)) {
     response.code(429);
     response.send({
@@ -239,7 +244,7 @@ export function isAuthValidMiddleware(store: AuthTokenStore, request: AuthReques
     return;
   }
 
-  const [isValidSession, tokenId] = isAuthValid(store, authToken);
+  const [isValidSession, tokenId] = await isAuthValid(store, authToken);
 
   if (isValidSession) {
     Object.assign(request, { authId: tokenId });

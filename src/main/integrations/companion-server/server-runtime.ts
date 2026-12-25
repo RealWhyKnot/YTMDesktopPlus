@@ -35,7 +35,7 @@ export type CompanionReply = {
 export type RouteRateLimit = {
   max: number;
   timeWindow: number;
-  keyGenerator?: (request: CompanionRequest) => string;
+  keyGenerator?: (request: CompanionRequest) => string | Promise<string>;
 };
 
 export type CompanionRoute = {
@@ -265,7 +265,7 @@ export function buildCompanionServer(deps: CompanionServerRuntimeDeps): Companio
     }
 
     if (route.rateLimit) {
-      const limitKey = `${route.path}:${route.rateLimit.keyGenerator ? route.rateLimit.keyGenerator(request) : request.ip}`;
+      const limitKey = `${route.path}:${route.rateLimit.keyGenerator ? await route.rateLimit.keyGenerator(request) : request.ip}`;
       if (!rateLimiter.consume(limitKey, route.rateLimit.max, route.rateLimit.timeWindow)) {
         reply.code(429).send({
           statusCode: 429,
@@ -284,7 +284,7 @@ export function buildCompanionServer(deps: CompanionServerRuntimeDeps): Companio
     }
 
     if (route.preHandler) {
-      route.preHandler(request, reply);
+      await route.preHandler(request, reply);
       if (reply.isSent) return;
     }
 
@@ -504,7 +504,7 @@ export async function revokeCompanionSockets(
   isActiveServer: (target: CompanionHttpServer) => boolean
 ): Promise<void> {
   if (!server.server.listening) return;
-  const validTokenIds = new Set(getAuthTokens(store).map((authToken) => authToken.id));
+  const validTokenIds = new Set((await getAuthTokens(store)).map((authToken) => authToken.id));
   const namespaces = socketServer(server)._nsps.keys();
   const sockets: RemoteSocket<DefaultEventsMap, { tokenId: string }>[] = [];
 

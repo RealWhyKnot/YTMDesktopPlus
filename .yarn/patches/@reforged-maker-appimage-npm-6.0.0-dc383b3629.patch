@@ -1,8 +1,8 @@
 diff --git a/dist/utils.js b/dist/utils.js
-index 7b2f165029c91bb685153638188c02495f43c8f3..8a4fd308c12702e8899e9ec5944377fb40a12223 100644
+index 3fd6d2170bc9130706f1c22f63ac5f576cce89b7..1f80ba2429607f03a34c5795ae68a48cb46adea1 100644
 --- a/dist/utils.js
 +++ b/dist/utils.js
-@@ -82,7 +82,7 @@ export function mkSquashFs(...argv) {
+@@ -129,7 +129,7 @@ export function mkSquashFs(...argv) {
  export function getSquashFsVer() {
      let output = execFileSync("mksquashfs", ["-version"], {
          encoding: "utf8",

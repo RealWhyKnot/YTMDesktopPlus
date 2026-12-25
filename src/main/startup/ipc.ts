@@ -318,8 +318,8 @@ export function installApplicationIpc(context: MainContext) {
       isSettingsSender(event.sender) ||
       isYtmViewPage(event, ytmViewLoadedOrigins) ||
       context.addonManager.ownsWebContents(event.sender),
-    decryptString: (value) => safeStorage.decryptString(Buffer.from(value, "hex")),
-    encryptString: (value) => safeStorage.encryptString(value).toString("hex"),
+    decryptString: async (value) => (await safeStorage.decryptStringAsync(Buffer.from(value, "hex"))).result,
+    encryptString: async (value) => (await safeStorage.encryptStringAsync(value)).toString("hex"),
   });
 
   ipcMain.handle("addons:getAll", (event) => {

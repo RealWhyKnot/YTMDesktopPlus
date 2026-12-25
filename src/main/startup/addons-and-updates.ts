@@ -57,7 +57,7 @@ export async function startAddonsAndUpdates(context: MainContext, externalAddonS
       skipTaskbar: true,
       focusable: false,
       webPreferences: {
-        preload: path.join(__dirname, "../renderer/windows/media-host/preload.js"),
+        preload: path.join(__dirname, "../renderer/windows/media-host/preload.cjs"),
         devTools: context.store.get("developer").enableDevTools,
         backgroundThrottling: false,
       },

@@ -20,8 +20,8 @@ export type StoreBridgeIpcDeps = {
   isSettingsSender(sender: WebContents): boolean;
 
   isSettingsReader(event: SenderEvent): boolean;
-  decryptString(hexValue: string): string;
-  encryptString(value: string): string;
+  decryptString(hexValue: string): string | Promise<string>;
+  encryptString(value: string): string | Promise<string>;
 };
 
 function isSettingsKey(value: unknown): value is keyof StoreSchema {

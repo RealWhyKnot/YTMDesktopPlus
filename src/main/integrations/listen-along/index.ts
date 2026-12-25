@@ -86,11 +86,11 @@ export class ListenAlong implements Integration {
     }
   }
 
-  private readToken() {
+  private async readToken(): Promise<string | null> {
     const stored = this.store.get("integrations").listenAlongToken;
     if (!stored) return null;
     try {
-      return safeStorage.decryptString(Buffer.from(stored, "hex"));
+      return (await safeStorage.decryptStringAsync(Buffer.from(stored, "hex"))).result;
     } catch {
       return null;
     }
@@ -115,7 +115,8 @@ export class ListenAlong implements Integration {
       const token = await pair(host, port, app.getVersion(), (code) => this.memoryStore.set("listenAlongPairingCode", code));
       this.store.set("integrations.listenAlongHost", host);
       this.store.set("integrations.listenAlongHostPort", port);
-      this.store.set("integrations.listenAlongToken", safeStorage.encryptString(token).toString("hex"));
+      const encryptedToken = (await safeStorage.encryptStringAsync(token)).toString("hex");
+      this.store.set("integrations.listenAlongToken", encryptedToken);
       this.memoryStore.set("listenAlongPairingCode", null);
       log.info(`Listen along paired with ${host}:${port}`);
 
@@ -184,7 +185,8 @@ export class ListenAlong implements Integration {
     this.closeSocket();
 
     const { host, port } = this.target();
-    const token = this.readToken();
+    const token = await this.readToken();
+    if (!current()) return;
     if (!host || !token) {
       this.setStatus("failed", "Not paired with a host yet");
       return;

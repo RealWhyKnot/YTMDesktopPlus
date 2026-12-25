@@ -1,7 +1,7 @@
 import { isYtmOrigin, YTM_ORIGIN } from "../ytm-navigation";
 
 export function senderIsView(view: { webContents: object } | null, sender: object): boolean {
-  return view !== null && sender === view.webContents;
+  return sender === view?.webContents;
 }
 
 export type SenderFrame = { readonly url: string; readonly parent: unknown };

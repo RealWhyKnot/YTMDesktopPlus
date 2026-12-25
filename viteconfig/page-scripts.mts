@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { build, transformWithEsbuild, type Plugin } from "vite";
+import { build, transformWithOxc, type Plugin } from "vite";
 
 export async function compilePageScript(source: string, file: string): Promise<string> {
   if (file.endsWith(".script.ts")) {
@@ -11,7 +11,7 @@ export async function compilePageScript(source: string, file: string): Promise<s
         write: false,
         emptyOutDir: false,
         target: "esnext",
-        minify: "esbuild",
+        minify: "oxc",
         lib: { entry: resolve(file), name: "pageScript", formats: ["iife"] },
       },
     });
@@ -23,7 +23,7 @@ export async function compilePageScript(source: string, file: string): Promise<s
     }
     throw new Error(`No compiled page script for ${file}`);
   }
-  const result = await transformWithEsbuild(source, file, { loader: "ts", target: "esnext", minify: true });
+  const result = await transformWithOxc(source, file, { lang: "ts", target: "esnext" });
   return result.code.trim();
 }
 

@@ -75,6 +75,7 @@ export class LastFM implements Integration {
   }
 
   private isEnabled = false;
+  private enableGeneration = 0;
 
   private possibleVideoIds: string[] | null = null;
   private lastfmDetails: StoreSchema["lastfm"] | null = null;
@@ -489,7 +490,7 @@ export class LastFM implements Integration {
     this.memoryStore = memoryStore;
   }
 
-  public enable(): void {
+  public async enable(): Promise<void> {
     if (!this.memoryStore.get("safeStorageAvailable")) {
       log.info("Refusing to enable LastFM Integration with reason: safeStorage unavailable");
       return;
@@ -498,9 +499,14 @@ export class LastFM implements Integration {
     if (this.isEnabled) {
       return;
     }
+    const generation = ++this.enableGeneration;
     this.isEnabled = true;
 
-    this.lastfmDetails = this.getSettings();
+    const details = await this.getSettings();
+    if (generation !== this.enableGeneration) {
+      return;
+    }
+    this.lastfmDetails = details;
 
     if (!this.currentSettings.sessionKey) {
       this.connect();
@@ -517,7 +523,11 @@ export class LastFM implements Integration {
       return;
     }
 
-    if (this.playerStateFunction) playerStateStore.removeEventListener(this.playerStateFunction);
+    this.enableGeneration++;
+    if (this.playerStateFunction) {
+      playerStateStore.removeEventListener(this.playerStateFunction);
+      this.playerStateFunction = undefined;
+    }
     this.isEnabled = false;
 
     this.cancelAuthFlow();
@@ -530,12 +540,12 @@ export class LastFM implements Integration {
     this.possibleVideoIds = null;
   }
 
-  private getSettings(): StoreSchema["lastfm"] {
+  private async getSettings(): Promise<StoreSchema["lastfm"]> {
     const decryptedValues = this.store.get("lastfm");
 
     if (decryptedValues.sessionKey) {
       try {
-        decryptedValues.sessionKey = safeStorage.decryptString(Buffer.from(decryptedValues.sessionKey, "hex"));
+        decryptedValues.sessionKey = (await safeStorage.decryptStringAsync(Buffer.from(decryptedValues.sessionKey, "hex"))).result;
       } catch (e) {
         decryptedValues.sessionKey = null;
         log.error(e);
@@ -544,7 +554,7 @@ export class LastFM implements Integration {
 
     if (decryptedValues.token) {
       try {
-        decryptedValues.token = safeStorage.decryptString(Buffer.from(decryptedValues.token, "hex"));
+        decryptedValues.token = (await safeStorage.decryptStringAsync(Buffer.from(decryptedValues.token, "hex"))).result;
       } catch (e) {
         decryptedValues.token = null;
         log.error(e);
@@ -554,20 +564,19 @@ export class LastFM implements Integration {
     return decryptedValues;
   }
 
-  private saveSettings(): Promise<void> {
-    return new Promise((resolve) => {
-      this.persistSettings();
-      resolve();
-    });
+  private async saveSettings(): Promise<void> {
+    await this.persistSettings();
   }
 
-  private persistSettings(): void {
+  private async persistSettings(): Promise<void> {
     try {
       if (this.currentSettings.sessionKey) {
-        this.store.set("lastfm.sessionKey", safeStorage.encryptString(this.currentSettings.sessionKey).toString("hex"));
+        const encryptedSessionKey = (await safeStorage.encryptStringAsync(this.currentSettings.sessionKey)).toString("hex");
+        this.store.set("lastfm.sessionKey", encryptedSessionKey);
       }
       if (this.currentSettings.token) {
-        this.store.set("lastfm.token", safeStorage.encryptString(this.currentSettings.token).toString("hex"));
+        const encryptedToken = (await safeStorage.encryptStringAsync(this.currentSettings.token)).toString("hex");
+        this.store.set("lastfm.token", encryptedToken);
       }
     } catch (error) {
       log.warn("index: operation failed", error);

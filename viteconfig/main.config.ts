@@ -13,7 +13,7 @@ export default defineConfig({
   },
   build: {
     outDir: ".vite/main",
-    rollupOptions: {
+    rolldownOptions: {
       external: ["bufferutil", "utf-8-validate"],
     },
   },

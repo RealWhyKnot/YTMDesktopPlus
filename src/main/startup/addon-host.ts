@@ -122,8 +122,8 @@ export function createAddonHost(context: MainContext): AddonManager {
         icon: context.getIconPath("ytmd.png"),
         webPreferences: {
           preload: options.filePath
-            ? path.join(__dirname, "../renderer/windows/addon/preload.js")
-            : path.join(__dirname, `../renderer/windows/${options.entry}/preload.js`),
+            ? path.join(__dirname, "../renderer/windows/addon/preload.cjs")
+            : path.join(__dirname, `../renderer/windows/${options.entry}/preload.cjs`),
           additionalArguments: options.filePath
             ? [`--ytmd-addon-id=${options.addonId}`, `--ytmd-addon-theme=${options.themed === false ? "0" : "1"}`]
             : undefined,

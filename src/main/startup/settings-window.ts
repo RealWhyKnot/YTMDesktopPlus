@@ -42,7 +42,7 @@ export function showSettingsWindow(context: MainContext): void {
     modal: !context.isDarwin,
     openExternalUrls: ["https://github.com/RealWhyKnot/YTMDesktopPlus"],
     webPreferences: {
-      preload: path.join(__dirname, `../renderer/windows/settings/preload.js`),
+      preload: path.join(__dirname, `../renderer/windows/settings/preload.cjs`),
       devTools: context.store.get("developer").enableDevTools,
     },
   });

@@ -46,7 +46,7 @@ export function openMainWindow(context: MainContext): void {
     show: false,
     icon: context.getIconPath("ytmd.png"),
     webPreferences: {
-      preload: path.join(__dirname, `../renderer/windows/main/preload.js`),
+      preload: path.join(__dirname, `../renderer/windows/main/preload.cjs`),
       devTools: context.store.get("developer").enableDevTools,
     },
   });

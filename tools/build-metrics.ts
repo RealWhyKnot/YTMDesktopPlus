@@ -1,8 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { FilesystemDirectoryEntry } from "@electron/asar/lib/filesystem";
-import { getRawHeader } from "@electron/asar";
+import { getRawHeader, type DirectoryRecord } from "@electron/asar";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 type FileSize = { file: string; size: number };
@@ -28,7 +27,7 @@ function walk(dir: string, base = dir, out: FileSize[] = []) {
   return out;
 }
 
-function walkAsarHeader(node: FilesystemDirectoryEntry, prefix: string, out: FileSize[]) {
+function walkAsarHeader(node: DirectoryRecord, prefix: string, out: FileSize[]) {
   for (const [name, value] of Object.entries(node.files)) {
     const full = prefix ? `${prefix}/${name}` : name;
     if ("files" in value) walkAsarHeader(value, full, out);

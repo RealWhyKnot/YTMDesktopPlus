@@ -9,7 +9,7 @@ export default defineConfig({
   root: "src/renderer",
   build: {
     outDir: "../../.vite/renderer",
-    rollupOptions: {
+    rolldownOptions: {
       input: {
         main_window: "src/renderer/windows/main/index.html",
         settings_window: "src/renderer/windows/settings/index.html",
@@ -18,8 +18,13 @@ export default defineConfig({
         media_host_window: "src/renderer/windows/media-host/index.html",
       },
       output: {
-        manualChunks: {
-          vue: ["vue"],
+        codeSplitting: {
+          groups: [
+            {
+              name: "vue",
+              test: /[\\/]node_modules[\\/]vue[\\/]/,
+            },
+          ],
         },
       },
     },

@@ -31,7 +31,7 @@ export type AudioUplinkDeps<TPort = MessagePortMain> = {
 };
 
 export function forkAudioUplink(): UplinkProcess {
-  return utilityProcess.fork(path.join(__dirname, "audio-uplink.js"), [], { serviceName: "Room audio uplink" });
+  return utilityProcess.fork(path.join(__dirname, "audio-uplink.cjs"), [], { serviceName: "Room audio uplink" });
 }
 
 export function slimState(state: PlayerState): UplinkState {
