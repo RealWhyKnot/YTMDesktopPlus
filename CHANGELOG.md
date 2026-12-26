@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: lock the AppImage patch
 - perf: lighten animated themes
 - chore: upgrade desktop dependencies
 
