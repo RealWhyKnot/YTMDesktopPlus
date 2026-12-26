@@ -126,3 +126,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for PR checks and building installers.
 GPL-3.0-only. See [LICENSE](LICENSE).
 
 Forked from [ytmdesktop](https://github.com/ytmdesktop/ytmdesktop) (GPL-3.0) in August 2026. Not affiliated with Google or YouTube.
+
+[Terms of Service](https://ytmdesktopplus.com/terms) · [Privacy Policy](https://ytmdesktopplus.com/privacy)
