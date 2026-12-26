@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- docs: link terms and privacy policy
+
 ## [v2026.1226.2](https://github.com/RealWhyKnot/YTMDesktopPlus/releases/tag/v2026.1226.2) - 2026-12-26
 
 - fix: release builds with Forge 8
