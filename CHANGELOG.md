@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- chore: upgrade desktop dependencies
+
 ## [v2026.1225.0](https://github.com/RealWhyKnot/YTMDesktopPlus/releases/tag/v2026.1225.0) - 2026-12-25
 
 - fix: patch domutils and selector parser
