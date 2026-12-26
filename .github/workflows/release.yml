@@ -136,7 +136,7 @@ jobs:
       - name: Build
         env:
           WINDOWS_CERTIFICATE_PASSWORD: ${{ matrix.os == 'windows' && secrets.WINDOWS_CERTIFICATE_PASSWORD || '' }}
-        run: yarn publish:dry --arch ${{ matrix.arch }}
+        run: yarn make --arch ${{ matrix.arch }}
       - name: Check the AppImage runtime matches the target arch
         if: matrix.os == 'linux'
         run: |
@@ -152,8 +152,12 @@ jobs:
         shell: pwsh
         run: |
           Import-Module ./scripts/ReleaseAssets.psm1
-          $artifacts = @(Get-ChildItem out/publish-dry-run -Recurse -Filter *.forge.publish | ForEach-Object { (Get-Content $_.FullName -Raw | ConvertFrom-Json).artifacts })
-          if ($artifacts.Count -eq 0) { Write-Output "::error::No dry-run artifacts to publish"; exit 1 }
+          $artifacts = @(
+            Get-ChildItem -LiteralPath out/make-results -File -Filter *.forge-make.json |
+              ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json } |
+              ForEach-Object { $_.artifacts }
+          )
+          if ($artifacts.Count -eq 0) { Write-Output "::error::No build artifacts to publish"; exit 1 }
           $staging = New-Item -ItemType Directory -Force -Path out/release-assets
           foreach ($artifact in $artifacts) {
             $target = Join-Path $staging.FullName (Get-AssetName $artifact)
@@ -512,14 +516,15 @@ jobs:
           # beta covers everything since the previous tag of any kind. The
           # first release of a kind falls back to full history.
           $all = @(git tag --list 'v20*' --sort=creatordate)
-          $candidates = $all
-          if ($env:TAG -notmatch '-beta$') {
-            $candidates = @($all | Where-Object { $_ -notmatch '-beta$' })
-          }
-          $position = [array]::IndexOf($all, $env:TAG)
+          if ($env:TAG -cnotin $all) { throw "Missing release tag $env:TAG" }
+          $published = @(gh api --paginate "repos/$env:REPO/releases?per_page=100" --jq '.[] | select(.draft == false) | .tag_name')
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           $previous = ""
-          foreach ($candidate in $candidates) {
-            if ([array]::IndexOf($all, $candidate) -lt $position) { $previous = $candidate }
+          foreach ($candidate in $all) {
+            if ($candidate -ceq $env:TAG) { break }
+            if ($candidate -cnotin $published) { continue }
+            if ($env:TAG -notmatch '-beta$' -and $candidate -match '-beta$') { continue }
+            $previous = $candidate
           }
           $range = if ($previous) { "$previous..$env:TAG" } else { $env:TAG }
           # Author logins need one API call per commit; 100 commits bounds it.
