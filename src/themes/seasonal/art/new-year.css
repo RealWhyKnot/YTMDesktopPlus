@@ -1,0 +1,8 @@
+:root {
+  --ytmd-scene: center 46% / cover no-repeat url("art/new-year.webp");
+  --ytmd-light: url("art/sparks.webp") repeat;
+  --ytmd-cycle: 16s;
+  --ytmd-tile: -448px;
+  --ytmd-pan: -4%;
+  --ytmd-sway: -1.5%;
+}

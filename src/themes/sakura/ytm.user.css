@@ -1,3 +1,12 @@
+:root {
+  --ytmd-scene: 73% top / cover no-repeat url("sakura.webp");
+  --ytmd-light: url("petals.webp") repeat;
+  --ytmd-cycle: 27s;
+  --ytmd-tile: 520px;
+  --ytmd-pan: 4%;
+  --ytmd-sway: 2.25%;
+}
+
 ytmusic-player-queue-item[selected],
 ytmusic-guide-entry-renderer[active] #item {
   box-shadow: inset 0 -2px var(--ytmd-highlight);

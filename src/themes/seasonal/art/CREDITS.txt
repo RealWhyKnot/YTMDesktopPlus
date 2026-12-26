@@ -1,0 +1,27 @@
+spring.webp
+Lupine along the Wonderland Trail | NPS Photo | Public domain
+https://www.nps.gov/npgallery/AssetDetail/9fa3abd7-9a32-4017-8ae5-99b9a386e87c
+
+summer.webp
+Another Day At The Beach | Willem V | CC0 1.0
+https://commons.wikimedia.org/wiki/File:Another_Day_At_The_Beach_%28250445667%29.jpeg
+
+autumn.webp
+Fog shrouds the mountains on Newfound Gap Road | NPS Photo | Public domain
+https://www.nps.gov/npgallery/AssetDetail/9f1250d6-1dd8-b71c-07a3-79bd498c7d71
+
+winter.webp
+Steam rising from Obsidian Creek | NPS / Jacob W. Frank | Public domain
+https://www.nps.gov/npgallery/AssetDetail/3b038341-451f-4e0d-a5c9-ba5ff42f233c
+
+halloween.webp
+Forest and Fog | NPS/B. Baccus | Public domain
+https://www.nps.gov/npgallery/AssetDetail/f25a22eb-155d-4519-3ef2-5d3c75c57bce
+
+christmas.webp
+Toklat Cabin at Night | NPS Photo / Lida Wise | Public domain
+https://www.nps.gov/npgallery/AssetDetail/68d3fd6d-6260-441d-b082-d5431424753d
+
+new-year.webp
+Fireworks Over the National Mall | NPS / Chalice Keith | Public domain
+https://www.nps.gov/npgallery/AssetDetail/d7503383-cd1e-4875-b7c2-8db6d029b748

@@ -41,6 +41,7 @@
   --ytmd-light:
     linear-gradient(121deg, transparent 26%, #8bb7ff4d 31%, #9ef8f782 34%, #fef4cdb3 37%, #f8d6ff9e 40%, transparent 45%),
     radial-gradient(ellipse 21% 70% at 52% 52%, #b1fdff84, transparent);
+  --ytmd-cycle: 23s;
   --ytmd-pan: 36%;
   --ytmd-sway: 10.5%;
   --ytmd-foreground:

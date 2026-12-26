@@ -1,0 +1,8 @@
+:root {
+  --ytmd-scene: center 41% / cover no-repeat url("art/autumn.webp");
+  --ytmd-light: url("art/leaves.webp") repeat;
+  --ytmd-cycle: 29s;
+  --ytmd-tile: 560px;
+  --ytmd-pan: 4%;
+  --ytmd-sway: 2.15%;
+}

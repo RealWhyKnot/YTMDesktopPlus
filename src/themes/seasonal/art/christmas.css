@@ -1,0 +1,8 @@
+:root {
+  --ytmd-scene: left 50% / cover no-repeat url("art/christmas.webp");
+  --ytmd-light: url("art/flurries.webp") repeat;
+  --ytmd-cycle: 23s;
+  --ytmd-tile: 512px;
+  --ytmd-pan: 3%;
+  --ytmd-sway: 1.75%;
+}

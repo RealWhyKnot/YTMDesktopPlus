@@ -1,3 +1,11 @@
+:root {
+  --ytmd-light: url("embers.webp") repeat;
+  --ytmd-cycle: 15s;
+  --ytmd-tile: -448px;
+  --ytmd-pan: -3%;
+  --ytmd-sway: 1.75%;
+}
+
 ytmusic-player-bar .time-info.ytmusic-player-bar {
   color: var(--ytmd-highlight) !important;
   font-family: var(--font-mono) !important;

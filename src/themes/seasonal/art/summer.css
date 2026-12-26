@@ -1,0 +1,10 @@
+:root {
+  --ytmd-scene: center 61% / cover no-repeat url("art/summer.webp");
+  --ytmd-light:
+    radial-gradient(ellipse 26% 18% at 32% 51%, #ffffed9c, transparent), radial-gradient(ellipse 16% 3% at 66% 58%, #fffff888, transparent),
+    radial-gradient(ellipse 10% 0.5% at 27% 61%, #fffff4b8, transparent), radial-gradient(ellipse 7% 0.4% at 36% 65%, #fff8d9da, transparent),
+    radial-gradient(ellipse 3% 0.3% at 62% 62%, #ffffffb5, transparent);
+  --ytmd-cycle: 16s;
+  --ytmd-pan: -23%;
+  --ytmd-sway: -6.5%;
+}

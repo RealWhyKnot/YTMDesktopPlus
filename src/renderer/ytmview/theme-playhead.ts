@@ -1,4 +1,6 @@
-type Playhead = { progress: string; elapsed: string; ratio: number; seconds: number };
+import { createThemeMotion } from "~shared/themes/motion";
+
+type Playhead = { ratio: number; seconds: number; duration: number };
 type FlowParams = { flow: number; rise: number };
 type LayerKind = "browse" | "player";
 
@@ -105,11 +107,12 @@ function flowCycleFor(playhead: Playhead, params: FlowParams): number | null {
   return Math.floor((50 + drop) / 100);
 }
 
-function position(seconds: number, duration: number): Playhead | null {
+function position(seconds: number, duration: number, canPlayLive = false): Playhead | null {
+  if (canPlayLive && duration === Infinity && Number.isFinite(seconds)) return { ratio: 0, seconds: Math.max(0, seconds), duration: 0 };
   if (!Number.isFinite(seconds) || !Number.isFinite(duration) || duration <= 0) return null;
   const elapsed = Math.max(0, Math.min(seconds, duration));
   const ratio = elapsed / duration;
-  return { progress: String(ratio), elapsed: String(elapsed), ratio, seconds: elapsed };
+  return { ratio, seconds: elapsed, duration };
 }
 
 function sliderPosition(): Playhead | null {
@@ -133,28 +136,38 @@ function setRuleSmooth(style: CSSStyleDeclaration | null, isSmooth: boolean) {
 
 function setRuleProgress(style: CSSStyleDeclaration | null, playhead: Playhead | null, isSmooth = false) {
   if (!style) return;
-  setRuleProperty(style, "--ytmd-position", playhead?.progress ?? "");
-  setRuleProperty(style, "--ytmd-elapsed", playhead?.elapsed ?? "");
+  setRuleProperty(style, "--ytmd-position", playhead ? String(playhead.ratio) : "");
+  setRuleProperty(style, "--ytmd-elapsed", playhead ? String(playhead.seconds) : "");
   setRuleSmooth(style, isSmooth);
+}
+
+function hasMotionCycle(css?: string): boolean {
+  return typeof KeyframeEffect === "function" && "pseudoElement" in KeyframeEffect.prototype && !!css && /--ytmd-cycle\s*:/.test(css);
 }
 
 export function followThemePlayhead(signal: AbortSignal, initialCss?: string): ThemePlayheadHandle {
   if (signal.aborted) return { updateThemeCss: () => undefined };
-  const createdSheet = createPlayheadSheet();
-  if (!createdSheet) return { updateThemeCss: () => undefined };
-  const playheadSheet: PlayheadSheet = createdSheet;
+  let hasCycle = hasMotionCycle(initialCss);
+  let motion: ReturnType<typeof createThemeMotion> | undefined;
+  let playheadSheet = hasCycle ? null : createPlayheadSheet();
 
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   let browse: HTMLElement | null = null;
   let player: HTMLElement | null = null;
   let visibleLayer: LayerKind | null = null;
   let cachedVideo: HTMLVideoElement | null = null;
-  let flowParams = readFlowParams(initialCss);
+  let flowParams = hasCycle ? null : readFlowParams(initialCss);
   let lastFlowCycle: number | null = null;
   let lastTickAt: number | null = null;
   const layoutObserver = new MutationObserver(() => refresh());
 
+  function stopMotion() {
+    motion?.cancel();
+    motion = undefined;
+  }
+
   function ruleFor(layer: LayerKind | null): CSSStyleDeclaration | null {
+    if (!playheadSheet) return null;
     if (layer === "player") return playheadSheet.player;
     if (layer === "browse") return playheadSheet.browse;
     return null;
@@ -168,24 +181,41 @@ export function followThemePlayhead(signal: AbortSignal, initialCss?: string): T
 
   function update(video: HTMLVideoElement | null, isTick = false) {
     if (document.hidden || reducedMotion.matches) {
+      stopMotion();
       setRuleSmooth(ruleFor(visibleLayer), false);
       lastFlowCycle = null;
       lastTickAt = null;
       return;
     }
-    if (!browse?.isConnected) {
-      setRuleProgress(playheadSheet.browse, null);
-      browse = document.querySelector("ytmusic-app-layout > #content");
+    const nextBrowse = browse?.isConnected ? browse : document.querySelector<HTMLElement>("ytmusic-app-layout > #content");
+    const nextPlayer = player?.isConnected ? player : document.querySelector<HTMLElement>("ytmusic-player-page");
+    if (browse !== nextBrowse || player !== nextPlayer) {
+      if (browse !== nextBrowse) setRuleProgress(ruleFor("browse"), null);
+      if (player !== nextPlayer) setRuleProgress(ruleFor("player"), null);
+      browse = nextBrowse;
+      player = nextPlayer;
       layoutObserver.disconnect();
       if (browse?.parentElement) layoutObserver.observe(browse.parentElement, { attributes: true, attributeFilter: ["player-page-open"] });
-    }
-    if (!player?.isConnected) {
-      setRuleProgress(playheadSheet.player, null);
-      player = document.querySelector("ytmusic-player-page");
+      if (player) layoutObserver.observe(player, { attributes: true, attributeFilter: ["is-fullscreen"] });
     }
 
-    const playhead = video && !Number.isNaN(video.duration) ? position(video.currentTime, video.duration) : sliderPosition();
+    const playhead = video && !Number.isNaN(video.duration) ? position(video.currentTime, video.duration, hasCycle) : sliderPosition();
     const isPlayerOpen = player !== null && browse?.parentElement?.hasAttribute("player-page-open") === true;
+    const target = isPlayerOpen ? player : browse;
+    if (hasCycle) {
+      if (!target || !playhead || (isPlayerOpen && target.hasAttribute("is-fullscreen"))) {
+        stopMotion();
+        return;
+      }
+      const speed = video?.playbackRate ?? 1;
+      if (motion?.target !== target || motion.speed !== speed || Math.abs(motion.duration - playhead.duration) > 0.1) {
+        stopMotion();
+        motion = createThemeMotion(target, playhead.duration, speed);
+      }
+      const isPlaying = !!video && speed > 0 && !video.paused && !video.seeking && !video.ended && video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA;
+      motion.sync(playhead.seconds, isPlaying, isTick);
+      return;
+    }
     const layer: LayerKind | null = isPlayerOpen ? "player" : browse !== null ? "browse" : null;
     const isSameLayer = layer === visibleLayer;
     const isPlayingTick = isTick && isSameLayer && !!playhead && !!video && !video.paused && !video.seeking && !video.ended;
@@ -198,7 +228,7 @@ export function followThemePlayhead(signal: AbortSignal, initialCss?: string): T
       setRuleSmooth(ruleFor(visibleLayer), false);
     }
 
-    const nextCycle = playhead ? flowCycleFor(playhead, flowParams) : null;
+    const nextCycle = playhead && flowParams ? flowCycleFor(playhead, flowParams) : null;
     const isWrapped = nextCycle !== null && lastFlowCycle !== null && nextCycle !== lastFlowCycle;
     const isSmooth = isPlayingTick && !isWrapped;
 
@@ -219,7 +249,7 @@ export function followThemePlayhead(signal: AbortSignal, initialCss?: string): T
     }
   }
 
-  for (const event of ["timeupdate", "seeking", "seeked", "durationchange", "pause", "ended", "emptied"]) {
+  for (const event of ["timeupdate", "playing", "waiting", "ratechange", "seeking", "seeked", "durationchange", "pause", "ended", "emptied"]) {
     document.addEventListener(event, onProgress, { capture: true, signal });
   }
   document.addEventListener("visibilitychange", refresh, { signal });
@@ -228,7 +258,8 @@ export function followThemePlayhead(signal: AbortSignal, initialCss?: string): T
     "abort",
     () => {
       layoutObserver.disconnect();
-      playheadSheet.dispose();
+      stopMotion();
+      playheadSheet?.dispose();
     },
     { once: true }
   );
@@ -237,7 +268,15 @@ export function followThemePlayhead(signal: AbortSignal, initialCss?: string): T
   return {
     updateThemeCss(cssText: string) {
       if (signal.aborted) return;
-      flowParams = readFlowParams(cssText);
+      stopMotion();
+      hasCycle = hasMotionCycle(cssText);
+      if (hasCycle) {
+        playheadSheet?.dispose();
+        playheadSheet = null;
+      } else {
+        playheadSheet ??= createPlayheadSheet();
+      }
+      flowParams = hasCycle ? null : readFlowParams(cssText);
       lastFlowCycle = null;
       lastTickAt = null;
       refresh();

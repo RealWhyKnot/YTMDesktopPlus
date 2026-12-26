@@ -3,6 +3,7 @@ import hostControlsCss from "./page-controls.user.css?raw";
 import { ipcRenderer } from "electron";
 import { executePageScript } from "./execute-page-script";
 import { followThemePlayhead, type ThemePlayheadHandle } from "./theme-playhead";
+import { isPageThemeCss } from "~shared/themes/validate-descriptor";
 import { isRecord } from "~shared/unknown";
 import playerBarControlsScript from "./scripts/playerbarcontrols.script?raw";
 import hookPlayerApiEventsScript from "./scripts/hookplayerapievents.script?raw";
@@ -21,11 +22,12 @@ export function applyThemeStyle(css: string) {
 
 export function createThemeStyleSheet() {
   const css: unknown = ipcRenderer.sendSync("themes:getActiveCss");
-  if (!isRecord(css) || typeof css.ytm !== "string") throw new TypeError("Invalid theme CSS");
+  if (!isPageThemeCss(css)) throw new TypeError("Invalid theme CSS");
   let playhead: { controller: AbortController; handle: ThemePlayheadHandle } | undefined;
-  function apply(cssText: string) {
-    applyThemeStyle(cssText);
-    if (/--ytmd-light\s*:/.test(cssText)) {
+  let cssText = css.ytm;
+  let isVisible = css.isVisible;
+  function syncMotion() {
+    if (isVisible && /--ytmd-light\s*:/.test(cssText)) {
       if (playhead) {
         playhead.handle.updateThemeCss(cssText);
         return;
@@ -37,9 +39,19 @@ export function createThemeStyleSheet() {
       playhead = undefined;
     }
   }
-  apply(css.ytm);
+  applyThemeStyle(cssText);
+  syncMotion();
+  ipcRenderer.on("ytmView:visibilityChanged", (_event, visible: unknown) => {
+    if (typeof visible !== "boolean" || visible === isVisible) return;
+    isVisible = visible;
+    syncMotion();
+  });
   ipcRenderer.on("themes:changed", (_event, next: unknown) => {
-    if (isRecord(next) && typeof next.ytm === "string") apply(next.ytm);
+    if (!isPageThemeCss(next)) return;
+    isVisible = next.isVisible;
+    cssText = next.ytm;
+    applyThemeStyle(cssText);
+    syncMotion();
   });
 }
 

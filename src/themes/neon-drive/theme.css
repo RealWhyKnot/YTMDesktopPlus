@@ -44,6 +44,7 @@
     linear-gradient(156deg, transparent 48%, #58cbfb58 50%, transparent 52%) 30% 35% / 8% 6% no-repeat,
     linear-gradient(156deg, transparent 48%, #db67f243 50%, transparent 52%) 77% 23% / 6% 5% no-repeat,
     radial-gradient(ellipse 25% 26% at 28% 70%, #ff73412a, transparent), radial-gradient(ellipse 26% 45% at 71% 6%, #28a9fc42, transparent);
+  --ytmd-cycle: 21s;
   --ytmd-pan: 28%;
   --ytmd-sway: 8.5%;
   --ytmd-foreground:

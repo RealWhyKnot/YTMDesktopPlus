@@ -53,6 +53,8 @@ function focusAttachedView(window: BrowserWindow): void {
 
 export function setYtmViewParked(window: BrowserWindow, view: WebContentsView, isParked: boolean): void {
   if (!attachedViews.get(window)?.has(view) || parkedViews.has(view) === isParked) return;
+  const contents = contentsOf(view);
+  if (contents && !contents.isDestroyed()) contents.send("ytmView:visibilityChanged", !isParked);
   if (isParked) {
     parkedViews.add(view);
     window.contentView.removeChildView(view);

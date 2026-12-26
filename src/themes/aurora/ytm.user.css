@@ -1,3 +1,13 @@
+:root {
+  --ytmd-scene: center 62% / cover no-repeat url("aurora.webp");
+  --ytmd-light:
+    radial-gradient(ellipse 22% 25% at 68% 70%, #85f6bb38, transparent), radial-gradient(ellipse 30% 38% at 38% 50%, #5ce8b331, transparent),
+    radial-gradient(ellipse 17% 33% at 54% 42%, #9b8bf436, transparent);
+  --ytmd-cycle: 21s;
+  --ytmd-pan: -15%;
+  --ytmd-sway: -8.5%;
+}
+
 ytmusic-guide-entry-renderer[active] #item,
 ytmusic-player-queue-item[selected] {
   box-shadow:

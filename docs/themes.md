@@ -168,14 +168,16 @@ properties for artwork and playback controls.
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | `--ytmd-scene`      | Background behind the library and player                                                                                                   |
 | `--ytmd-light`      | A second background that moves with the song. Leave parts of it transparent so the scene shows through.                                    |
-| `--ytmd-foreground` | Fixed layer in front of the light, behind the music and controls                                                                           |
+| `--ytmd-foreground` | Optional fixed layer in front of the light, behind the music and controls                                                                  |
 | `--ytmd-contour`    | Optional clip path for the foreground, such as the skyline in Neon Drive                                                                   |
-| `--ytmd-position`   | Playback progress from 0 to 1. The app sets it on the browse and player panels.                                                            |
-| `--ytmd-elapsed`    | Seconds into the song, including fractions. Set by the app.                                                                                |
-| `--ytmd-pan`        | Horizontal travel of the light over one track. Negative values move it left.                                                               |
-| `--ytmd-rise`       | Vertical travel of the light over one track. Negative values move it up.                                                                   |
-| `--ytmd-sway`       | Side-to-side travel as the song plays.                                                                                                     |
-| `--ytmd-flow`       | Vertical travel per second for repeating patterns. Use a negative percentage to drift upward.                                              |
+| `--ytmd-position`   | Fraction of the track played, from 0 to 1. Available to themes without a cycle.                                                            |
+| `--ytmd-elapsed`    | Seconds into the song, including fractions. Available to themes without a cycle.                                                           |
+| `--ytmd-pan`        | Horizontal travel over one track, in percent. Negative values move the light left.                                                         |
+| `--ytmd-rise`       | Vertical travel over one track, in percent. Leave this out for a repeating tile.                                                           |
+| `--ytmd-sway`       | Side-to-side travel, in percent.                                                                                                           |
+| `--ytmd-cycle`      | Length of one loop in seconds, from `1s` to `600s`. The app moves the light in time with the song.                                         |
+| `--ytmd-tile`       | Height of a repeating image in pixels. Use a negative height for rising sparks.                                                            |
+| `--ytmd-flow`       | Vertical travel per second as a percentage. Applies to themes without a cycle.                                                             |
 | `--ytmd-sleeve`     | Background for a bundled theme’s thumbnail in the picker                                                                                   |
 | `--ytmd-mark`       | Graphic on the thumbnail                                                                                                                   |
 | `--ytmd-cut`        | Clip path for the graphic                                                                                                                  |
@@ -229,14 +231,32 @@ want to go past colours.
 
 ## Motion
 
-In Neon Drive’s `theme.css`, the sky sits behind a strip of buildings.
-The light moves between the two as the song plays. Drag the playhead to
-see how it looks behind track names at either end of the song. With reduced
-motion on, the light stays in the middle of its path.
+In Neon Drive, the light passes behind the buildings. In Winter, a strip
+of snow repeats over a photo. Both follow the song. Seek to move the light,
+pause to hold it in place or turn on reduced motion to keep the picture still.
 
-To check the light’s position in DevTools, inspect `--ytmd-x` and `--ytmd-y`
-on `::before`. The app calculates `--ytmd-wave` for the sway and `--ytmd-drop`
-for falling snow or rising embers.
+Put the artwork in a stylesheet listed under `ytmStyles` so the settings
+window doesn’t have to load it. Here’s how Winter uses a 480 px tile.
+
+```css
+:root {
+  --ytmd-scene: center 40% / cover no-repeat url("art/winter.webp");
+  --ytmd-light: url("art/snow.webp") repeat;
+  --ytmd-cycle: 19s;
+  --ytmd-tile: 480px;
+  --ytmd-pan: -5%;
+  --ytmd-sway: -1.35%;
+}
+```
+
+The snow moves down exactly one tile every 19 seconds. Keep the sideways
+travel small enough that the edges stay off screen. Inspect the animation
+on `::before` in DevTools to check the join.
+
+If you leave out `--ytmd-cycle`, the app sets `--ytmd-position` and
+`--ytmd-elapsed` on `::before`. The base stylesheet uses `--ytmd-wave` for
+sway and `--ytmd-drop` for repeating patterns. Inspect `--ytmd-x` and
+`--ytmd-y` to see where the light falls.
 
 Themes can animate. Write ordinary `transition` and `animation` rules in any of
 your stylesheets and take durations and easing from the tokens:

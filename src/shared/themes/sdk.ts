@@ -57,6 +57,9 @@ export type ThemeCss = {
   addonWindow: string;
 };
 
+export type WindowThemeCss = Pick<ThemeCss, "app" | "addonWindow">;
+export type PageThemeCss = Pick<ThemeCss, "ytm"> & { isVisible: boolean };
+
 export const EMPTY_THEME_CSS: ThemeCss = { app: "", ytm: "", addonWindow: "" };
 
 export type ThemeActionResult = { ok: true; id?: string } | { ok: false; reason: string };

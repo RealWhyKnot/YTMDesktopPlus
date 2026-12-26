@@ -1,0 +1,10 @@
+:root {
+  --ytmd-scene: center 52% / cover no-repeat url("art/spring.webp");
+  --ytmd-light:
+    radial-gradient(ellipse 27% 80% at 34% 2%, #fff2ba80, transparent), radial-gradient(ellipse 16% 44% at 67% 64%, #fffced73, transparent),
+    radial-gradient(circle at 15% 54%, #fffdf0b8 2px, transparent 3px), radial-gradient(circle at 30% 44%, #faf5aec2 1px, transparent 3px),
+    radial-gradient(circle at 52% 52%, #fffddaab 2px, transparent 3px), radial-gradient(circle at 73% 61%, #fff9cece 1px, transparent 4px);
+  --ytmd-cycle: 26s;
+  --ytmd-pan: 17%;
+  --ytmd-sway: 6.5%;
+}

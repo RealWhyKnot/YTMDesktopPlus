@@ -11,5 +11,5 @@
     "symbolColor": "#e1f3ff"
   },
   "version": "4.1.0",
-  "ytmStyles": ["ytm.user.css"]
+  "ytmStyles": ["ytm.user.css", "art/winter.css"]
 }

@@ -1,7 +1,7 @@
 @import "../themes/_base/app.css";
 @import "./reduced-motion.css";
 
-@container style(--ytmd-scene) {
+@container style(--ytmd-scene) or style(--ytmd-sleeve) {
   .titlebar {
     --font-title: var(--font-ui);
   }

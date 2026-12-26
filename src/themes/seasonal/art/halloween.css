@@ -1,0 +1,9 @@
+:root {
+  --ytmd-scene: center 38% / cover no-repeat url("art/halloween.webp");
+  --ytmd-light:
+    radial-gradient(ellipse 21% 49% at 61% 16%, #ff955328, transparent), radial-gradient(ellipse 27% 12% at 38% 70%, #ceb5e528, transparent),
+    radial-gradient(ellipse 17% 7% at 67% 60%, #c297e331, transparent);
+  --ytmd-cycle: 28s;
+  --ytmd-pan: -23%;
+  --ytmd-sway: -8%;
+}

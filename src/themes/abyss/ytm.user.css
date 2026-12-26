@@ -1,3 +1,15 @@
+:root {
+  --ytmd-scene: center 47% / cover no-repeat url("abyss.webp");
+  --ytmd-light:
+    radial-gradient(circle at 24% 57%, #8aeada3c 0.5px, transparent 2px), radial-gradient(circle at 26% 54%, #8aeada3d 1px, transparent 2px),
+    radial-gradient(circle at 55% 23%, #8aeada37 0.5px, transparent 2px), radial-gradient(circle at 60% 78%, #8aeada3c 0.75px, transparent 1.5px),
+    radial-gradient(circle at 74% 45%, #8aeada3d 1px, transparent 2px), radial-gradient(ellipse 29% 76% at 36% 0, #49dbd018, transparent),
+    conic-gradient(from 169deg at 37% -25%, transparent, #6effe812 8deg, transparent 10deg 25deg, #8bffef18 29deg, transparent 34deg);
+  --ytmd-cycle: 24s;
+  --ytmd-pan: 13%;
+  --ytmd-sway: 5.5%;
+}
+
 ytmusic-player-bar #progress-bar .slider-knob-inner {
   outline: 2px solid var(--accent);
   outline-offset: 3px;

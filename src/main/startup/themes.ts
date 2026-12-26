@@ -9,7 +9,7 @@ import { migrateCustomCssSetting } from "../addons/migrate-custom-css";
 import { refreshTitleBarOverlays, setTitleBarOverlayProvider } from "../windows/window-factory";
 import { ThemeManager } from "../themes/manager";
 import { registerThemeIpc } from "../ipc/themes";
-import type { ThemeCss } from "~shared/themes/sdk";
+import type { PageThemeCss, ThemeCss, WindowThemeCss } from "~shared/themes/sdk";
 
 import type { MainContext } from "../index";
 
@@ -57,11 +57,18 @@ export function initializeThemes(context: MainContext, addonsDirPath: string, is
   const userThemesDirPath = path.join(app.getPath("userData"), "themes");
   void fs.mkdir(userThemesDirPath, { recursive: true }).catch((error: unknown) => log.warn("Could not prepare user themes directory", error));
 
+  const stylesFor = (css: ThemeCss, sender: Electron.WebContents): WindowThemeCss | PageThemeCss => {
+    const view = context.ytmView;
+    if (view?.webContents === sender) return { ytm: css.ytm, isVisible: view.getVisible() };
+    return { app: css.app, addonWindow: css.addonWindow };
+  };
+
   const broadcastTheme = (css: ThemeCss) => {
     for (const window of BrowserWindow.getAllWindows()) {
-      window.webContents.send("themes:changed", css);
+      window.webContents.send("themes:changed", stylesFor(css, window.webContents));
     }
-    context.ytmView?.webContents.send("themes:changed", css);
+    const player = context.ytmView?.webContents;
+    player?.send("themes:changed", stylesFor(css, player));
     refreshTitleBarOverlays();
   };
 
@@ -97,7 +104,7 @@ export function initializeThemes(context: MainContext, addonsDirPath: string, is
 
   registerThemeIpc(ipcMain, {
     descriptors: () => context.requireThemeManager().descriptors(),
-    getCss: () => context.requireThemeManager().getCss(),
+    getCss: (sender) => stylesFor(context.requireThemeManager().getCss(), sender),
     rescan: () => context.requireThemeManager().refresh(),
     setActive: (id, season) => context.requireThemeManager().setActive(id, season),
     create: () => context.requireThemeManager().createNew(),

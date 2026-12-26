@@ -1,11 +1,11 @@
 import type { WebContents } from "electron";
-import type { ThemeCss, ThemeDescriptor } from "~shared/themes/sdk";
+import type { PageThemeCss, ThemeDescriptor, WindowThemeCss } from "~shared/themes/sdk";
 import { isSeasonChoice, type SeasonChoice } from "~shared/themes/seasons";
 import type { IpcRegistrar } from "./registrar";
 
 export type ThemeIpcDeps = {
   descriptors(): ThemeDescriptor[];
-  getCss(): ThemeCss;
+  getCss(sender: WebContents): WindowThemeCss | PageThemeCss;
   rescan(): void;
   setActive(id: string | null, season?: SeasonChoice): { ok: true } | { ok: false; reason: string };
   create(): { ok: true; id: string; dir: string } | { ok: false; reason: string };
@@ -79,6 +79,6 @@ export function registerThemeIpc(ipc: IpcRegistrar, deps: ThemeIpcDeps): void {
   });
 
   ipc.on("themes:getActiveCss", (event) => {
-    event.returnValue = deps.getCss();
+    event.returnValue = deps.getCss(event.sender);
   });
 }

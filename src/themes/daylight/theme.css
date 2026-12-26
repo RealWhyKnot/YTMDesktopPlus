@@ -30,6 +30,7 @@
     linear-gradient(19deg, transparent 42%, #60785618 43% 46%, transparent 47%), radial-gradient(ellipse 65% 95% at 31% 21%, #fff8d3, transparent),
     linear-gradient(134deg, #fffcef, var(--bg) 53%, #dbe6d2);
   --ytmd-light: radial-gradient(ellipse 27% 59% at 29% 43%, #fff3b6a6, transparent), radial-gradient(ellipse 36% 71% at 64% 18%, #fffffff2, transparent);
+  --ytmd-cycle: 28s;
   --ytmd-pan: 18%;
   --ytmd-sway: 8%;
   --ytmd-foreground: radial-gradient(ellipse at 14% 74%, #78976843, transparent 57%), linear-gradient(124deg, #d5dcbf, #bcd6c1 37%, #b2c9ae);

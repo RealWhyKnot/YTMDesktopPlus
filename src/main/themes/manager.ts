@@ -10,7 +10,7 @@ import { createTheme, duplicateTheme } from "./scaffold";
 import { DEFAULT_TITLE_BAR_OVERLAY, type TitleBarOverlay } from "../windows/title-bar-overlay";
 
 const ROOT_BLOCK = /:root\s*\{([^}]*)\}/g;
-const TOKEN_DECLARATION = /--([a-zA-Z0-9-]+)\s*:\s*([^;]+)/g;
+const TOKEN_DECLARATION = /--([a-zA-Z0-9-]+)\s*:\s*((?:[^;"']|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')+)/g;
 const WATCH_DEBOUNCE_MS = 120;
 const PREVIEW_TOKENS = new Set([
   "--bg",
@@ -334,7 +334,8 @@ export class ThemeManager {
     const previous = theme.descriptor.seasonal;
     if (previous?.choice === choice && previous.current === current) return;
     const styles = [current === "winter" ? "theme.css" : `${current}.css`];
-    const manifest = { ...theme.scan.manifest, styles };
+    const ytmStyles = theme.scan.manifest.ytmStyles?.map((file) => (file.startsWith("art/") ? `art/${current}.css` : file));
+    const manifest = { ...theme.scan.manifest, styles, ytmStyles };
     theme.scan = { ...theme.scan, manifest };
     theme.descriptor = { ...theme.descriptor, manifest, seasonal: { choice, current } };
     theme.isDescribed = false;

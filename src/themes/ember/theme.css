@@ -28,16 +28,6 @@
   --ytmd-scene:
     radial-gradient(ellipse 30% 64% at 6% 106%, #6d301c, transparent), radial-gradient(ellipse 64% 51% at 74% 113%, #af3b228f, transparent),
     radial-gradient(ellipse 41% 78% at 45% 100%, #561c30, transparent), linear-gradient(145deg, #1b0e18 6%, var(--bg) 39%, #431b29);
-  --ytmd-light:
-    radial-gradient(ellipse 1px 3px at 6% 78%, #ffcd7a2c, transparent), radial-gradient(ellipse 1.5px 3px at 12% 59%, #ffb9553d, transparent),
-    radial-gradient(ellipse 1px 4px at 13% 61%, #ffaf7c39, transparent), radial-gradient(ellipse 2px 5px at 18% 86%, #ffaf7c2e, transparent),
-    radial-gradient(circle at 31% 51%, #ff875a4c 0.75px, transparent 1.5px), radial-gradient(ellipse 1px 4px at 35% 73%, #fb7e5742, transparent),
-    radial-gradient(ellipse 1.5px 4px at 68% 75%, #ff926c58, transparent), radial-gradient(ellipse 1px 3px at 80% 46%, #ff926c58, transparent),
-    radial-gradient(circle at 82% 40%, #ffcc794d 1px, transparent 1.75px), radial-gradient(ellipse 1px 5px at 93% 56%, #ffb47845, transparent),
-    radial-gradient(ellipse 39% 19% at 17% 81%, #ffa34021, transparent);
-  --ytmd-rise: -24%;
-  --ytmd-sway: 1.9%;
-  --ytmd-flow: -4.5%;
   --ytmd-foreground:
     radial-gradient(ellipse 88% 26% at 29% 124%, #a4523694 0 88%, #fa835943 91%, transparent 100%),
     radial-gradient(ellipse 43% 85% at -16% 132%, #280f1c 69%, #d4503348 69.6%, #ec552519 70.1%, transparent 76%),
