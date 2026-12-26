@@ -1113,6 +1113,18 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@reforged/maker-appimage@patch:@reforged/maker-appimage@npm%3A6.0.0#~/.yarn/patches/@reforged-maker-appimage-npm-6.0.0-dc383b3629.patch":
+  version: 6.0.0
+  resolution: "@reforged/maker-appimage@patch:@reforged/maker-appimage@npm%3A6.0.0#~/.yarn/patches/@reforged-maker-appimage-npm-6.0.0-dc383b3629.patch::version=6.0.0&hash=321959"
+  dependencies:
+    "@electron-forge/maker-base": "npm:^6.0.0 || ^7.0.0 || ^8.0.1"
+    "@reforged/maker-types": "npm:^2.2.0"
+    "@spacingbat3/lss": "npm:^1.0.0"
+    semver: "npm:^7.3.8"
+  checksum: 10c0/61d8a570000bb782704af1cffaaea0f72731ccd3043c7282fc974804df0dae2cacab0349264677c77f4075b3c41e4979617a98fdf348f4a01ed9309a2e9e5254
+  languageName: node
+  linkType: hard
+
 "@reforged/maker-types@npm:^2.2.0":
   version: 2.2.0
   resolution: "@reforged/maker-types@npm:2.2.0"
@@ -5587,7 +5599,7 @@ __metadata:
     "@eslint/js": "npm:10.0.1"
     "@ghostery/adblocker-electron": "npm:^2.20.3"
     "@ghostery/adblocker-electron-preload": "npm:^2.20.3"
-    "@reforged/maker-appimage": "npm:6.0.0"
+    "@reforged/maker-appimage": "patch:@reforged/maker-appimage@npm%3A6.0.0#~/.yarn/patches/@reforged-maker-appimage-npm-6.0.0-dc383b3629.patch"
     "@types/electron-squirrel-startup": "npm:^1.0.2"
     "@types/node": "npm:26.6.12"
     "@types/ws": "npm:^8.18.2"
