@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [v2026.1226.2](https://github.com/RealWhyKnot/YTMDesktopPlus/releases/tag/v2026.1226.2) - 2026-12-26
+
 - fix: release builds with Forge 8
 - fix: lock the AppImage patch
 - perf: lighten animated themes
