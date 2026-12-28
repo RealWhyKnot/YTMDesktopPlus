@@ -1,17 +1,27 @@
 import type { PlayerState } from "../../player-state-store";
 import type { CueResult } from "~shared/addons/sdk";
-import { BREAKER_WINDOW_MS, decide } from "./sync-engine";
+import { BREAKER_WINDOW_MS, decide, projectProgress } from "./sync-engine";
 import type { Decision, Expectation, Sample, SyncPhase } from "./types";
 
 export const EXPECTATION_TTL_MS = 1500;
 
 export const DECISION_INTERVAL_MS = 200;
+const MAX_DRIFT_SAMPLES = 120;
+
+export type FollowerSyncMetrics = {
+  sampleCount: number;
+  p50DriftMs: number | null;
+  p95DriftMs: number | null;
+  seekCount: number;
+  rateNudgeCount: number;
+  currentRate: number;
+};
 
 export type FollowerPhaseEvent = { phase: "loading" } | { phase: "synced" } | { phase: "suspended"; reason: string };
 
 export type FollowerDeps = {
   cueTrack(request: { videoId: string; anchor: { kind: "anchor"; epochMs: number } | null }): Promise<CueResult>;
-  sendCommand(command: "seekTo" | "play" | "pause", value?: number): void;
+  sendCommand(command: "seekTo" | "play" | "pause" | "setPlaybackRate", value?: number): void;
   onPhase(event: FollowerPhaseEvent): void;
   now(): number;
   cancelCue?(): void;
@@ -30,6 +40,10 @@ export class FollowerEngine {
   private pendingDecision: NodeJS.Timeout | null = null;
   private cueGeneration = 0;
   private isCuePending = false;
+  private currentRate = 1;
+  private driftSamplesMs: number[] = [];
+  private seekCount = 0;
+  private rateNudgeCount = 0;
 
   private readonly deps: FollowerDeps;
   constructor(deps: FollowerDeps) {
@@ -38,6 +52,23 @@ export class FollowerEngine {
 
   get currentPhase(): SyncPhase {
     return this.phase;
+  }
+
+  get syncMetrics(): FollowerSyncMetrics {
+    const sorted = [...this.driftSamplesMs].sort((a, b) => a - b);
+    const percentile = (fraction: number): number | null => {
+      if (sorted.length === 0) return null;
+      const index = Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * fraction));
+      return sorted[index] ?? null;
+    };
+    return {
+      sampleCount: sorted.length,
+      p50DriftMs: percentile(0.5),
+      p95DriftMs: percentile(0.95),
+      seekCount: this.seekCount,
+      rateNudgeCount: this.rateNudgeCount,
+      currentRate: this.currentRate,
+    };
   }
 
   updateLocal(state: PlayerState) {
@@ -63,6 +94,14 @@ export class FollowerEngine {
     this.remote = null;
     this.lastRemoteUpdateMs = null;
     this.phase = "idle";
+    this.resetRateIfNudged();
+  }
+
+  private resetRateIfNudged() {
+    if (Math.abs(this.currentRate - 1) >= 0.0005) {
+      this.currentRate = 1;
+      this.deps.sendCommand("setPlaybackRate", 1);
+    }
   }
 
   resume() {
@@ -92,6 +131,9 @@ export class FollowerEngine {
     this.expectations = [];
     this.seekTimestamps = [];
     this.lastSeekAtMs = null;
+    this.driftSamplesMs = [];
+    this.seekCount = 0;
+    this.rateNudgeCount = 0;
   }
 
   private expect(kind: Expectation["kind"], target?: string | number) {
@@ -128,8 +170,15 @@ export class FollowerEngine {
         const now = this.deps.now();
         this.expect("seek", decision.seconds);
         this.lastSeekAtMs = now;
+        this.seekCount++;
         this.seekTimestamps = [...this.seekTimestamps.filter((at) => now - at < BREAKER_WINDOW_MS), now];
         this.deps.sendCommand("seekTo", decision.seconds);
+        break;
+      }
+      case "setRate": {
+        this.currentRate = decision.rate;
+        if (Math.abs(decision.rate - 1) >= 0.0005) this.rateNudgeCount++;
+        this.deps.sendCommand("setPlaybackRate", decision.rate);
         break;
       }
       case "play": {
@@ -163,6 +212,19 @@ export class FollowerEngine {
     }
     this.lastDecisionAtMs = now;
 
+    if (
+      this.remote &&
+      this.local &&
+      this.remote.videoId !== null &&
+      this.remote.videoId === this.local.videoId &&
+      !this.local.adPlaying &&
+      !this.remote.adPlaying
+    ) {
+      const driftMs = Math.abs(projectProgress(this.remote, now) - projectProgress(this.local, now)) * 1000;
+      this.driftSamplesMs.push(driftMs);
+      if (this.driftSamplesMs.length > MAX_DRIFT_SAMPLES) this.driftSamplesMs.shift();
+    }
+
     const result = decide({
       remote: this.remote,
       local: this.local,
@@ -173,6 +235,7 @@ export class FollowerEngine {
       lastRemoteUpdateMs: this.lastRemoteUpdateMs,
       seekTimestamps: this.seekTimestamps,
       expectations: this.expectations,
+      currentRate: this.currentRate,
     });
 
     const previousPhase = this.phase;

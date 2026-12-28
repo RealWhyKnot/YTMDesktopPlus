@@ -270,6 +270,10 @@ export type RemoteCommand =
       value: number;
     }
   | {
+      command: "setPlaybackRate";
+      value: number;
+    }
+  | {
       command: "shuffle";
     }
   | {

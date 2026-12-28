@@ -15,6 +15,7 @@ export const REMOTE_COMMAND_NAMES = [
   "unmute",
   "repeatMode",
   "seekTo",
+  "setPlaybackRate",
   "shuffle",
   "playQueueIndex",
   "navigate",
@@ -28,6 +29,8 @@ export function validateRemoteCommand(command: string, value?: unknown): string 
       return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 100 ? null : "value must be a number from 0 to 100";
     case "seekTo":
       return typeof value === "number" && Number.isFinite(value) && value >= 0 ? null : "value must be a non-negative number of seconds";
+    case "setPlaybackRate":
+      return typeof value === "number" && Number.isFinite(value) && value >= 0.5 && value <= 2.0 ? null : "value must be a finite number from 0.5 to 2.0";
     case "repeatMode":
       return REPEAT_MODES.some((mode) => mode === value) ? null : 'value must be "NONE", "ALL" or "ONE"';
     case "playQueueIndex":

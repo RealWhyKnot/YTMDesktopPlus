@@ -19,7 +19,9 @@ export function isControlAction(value: unknown): value is ControlAction {
 export const MAX_DISPLAY_NAME_LENGTH = 24;
 
 export const ROOM_ID_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
-const ROOM_ID_PATTERN = new RegExp(`^[${ROOM_ID_ALPHABET}]{8}$`);
+export const ROOM_ID_MIN_LENGTH = 8;
+export const ROOM_ID_MAX_LENGTH = 27;
+const ROOM_ID_PATTERN = new RegExp(`^[${ROOM_ID_ALPHABET}]{${ROOM_ID_MIN_LENGTH},${ROOM_ID_MAX_LENGTH}}$`);
 const MEMBER_ID_PATTERN = new RegExp(`^[${ROOM_ID_ALPHABET}]{6}$`);
 const HOST_KEY_PATTERN = /^[0-9a-f]{32}$/;
 const VIDEO_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
@@ -174,27 +176,58 @@ export function anchorFrameFrom(videoId: string, progressSeconds: number, isPlay
 
 const CLOCK_SAMPLES = 8;
 const CLOCK_SAMPLE_MAX_AGE_MS = 30 * 60_000;
+const CLOCK_DRIFT_PPM = 15;
+const CLOCK_DISPERSION_PER_MS = CLOCK_DRIFT_PPM * 1e-6;
 
 export class ClockOffsetEstimator {
   private samples: { offsetMs: number; rttMs: number; atMs: number }[] = [];
+  private latestAtMs = 0;
 
   add(serverMs: number, sentAtMs: number, receivedAtMs: number) {
     const rttMs = Math.max(0, receivedAtMs - sentAtMs);
     const offsetMs = serverMs - (sentAtMs + receivedAtMs) / 2;
+    this.latestAtMs = Math.max(this.latestAtMs, receivedAtMs);
     const fresh = this.samples.filter((sample) => receivedAtMs - sample.atMs <= CLOCK_SAMPLE_MAX_AGE_MS);
     this.samples = [...fresh, { offsetMs, rttMs, atMs: receivedAtMs }].slice(-CLOCK_SAMPLES);
   }
 
-  get offsetMs(): number | null {
-    let best: { offsetMs: number; rttMs: number } | null = null;
+  private bestSample(): { offsetMs: number; rttMs: number; atMs: number } | null {
+    let best: { offsetMs: number; rttMs: number; atMs: number; score: number } | null = null;
     for (const sample of this.samples) {
-      if (!best || sample.rttMs <= best.rttMs) best = sample;
+      const ageMs = Math.max(0, this.latestAtMs - sample.atMs);
+      const score = sample.rttMs + ageMs * CLOCK_DISPERSION_PER_MS;
+      if (!best || score <= best.score) best = { ...sample, score };
     }
-    return best ? best.offsetMs : null;
+    return best;
+  }
+
+  get offsetMs(): number | null {
+    return this.bestSample()?.offsetMs ?? null;
+  }
+
+  get minRttMs(): number | null {
+    return this.bestSample()?.rttMs ?? null;
+  }
+
+  get jitterMs(): number | null {
+    const best = this.bestSample();
+    if (!best) return null;
+    if (this.samples.length <= 1) return 0;
+    let sumSq = 0;
+    for (const sample of this.samples) {
+      const diff = sample.offsetMs - best.offsetMs;
+      sumSq += diff * diff;
+    }
+    return Math.sqrt(sumSq / (this.samples.length - 1));
+  }
+
+  get sampleCount(): number {
+    return this.samples.length;
   }
 
   reset() {
     this.samples = [];
+    this.latestAtMs = 0;
   }
 }
 

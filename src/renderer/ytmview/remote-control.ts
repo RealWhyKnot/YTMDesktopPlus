@@ -192,6 +192,22 @@ export async function executeRemoteCommand(command: unknown, value: unknown): Pr
       )(value);
       break;
 
+    case "setPlaybackRate":
+      if (typeof value === "number" && Number.isFinite(value) && value >= 0.5 && value <= 2.0) {
+        (
+          await executePageScript(`
+            (function(rate) {
+              if (document.querySelector(".ad-showing")) return;
+              const video = document.querySelector("video");
+              if (!video) return;
+              if ("preservesPitch" in video) video.preservesPitch = true;
+              if (Math.abs(video.playbackRate - rate) > 0.0005) video.playbackRate = rate;
+            })
+          `)
+        )(value);
+      }
+      break;
+
     case "shuffle":
       (
         await executePageScript(`

@@ -221,6 +221,7 @@ export type RemoteCommand =
   | { command: "unmute" }
   | { command: "repeatMode"; value: YTMRepeatMode }
   | { command: "seekTo"; value: number }
+  | { command: "setPlaybackRate"; value: number }
   | { command: "shuffle" }
   | { command: "playQueueIndex"; value: number }
   | { command: "navigate"; value: { watchEndpoint: { videoId?: string; playlistId?: string } } };

@@ -14,7 +14,12 @@ export type Sample = {
 export type SyncPhase = "idle" | "loading" | "synced" | "suspended";
 
 export type Decision =
-  { kind: "navigate"; videoId: string } | { kind: "seek"; seconds: number } | { kind: "play" } | { kind: "pause" } | { kind: "suspend"; reason: string };
+  | { kind: "navigate"; videoId: string }
+  | { kind: "seek"; seconds: number }
+  | { kind: "setRate"; rate: number }
+  | { kind: "play" }
+  | { kind: "pause" }
+  | { kind: "suspend"; reason: string };
 
 export type Expectation = {
   kind: "navigate" | "seek" | "play" | "pause";
@@ -33,4 +38,5 @@ export type SyncContext = {
   lastRemoteUpdateMs: number | null;
   seekTimestamps: number[];
   expectations: Expectation[];
+  currentRate?: number;
 };
