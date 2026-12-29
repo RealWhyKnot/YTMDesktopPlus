@@ -52,6 +52,13 @@ const releaseUrl = computed(() => `https://github.com/RealWhyKnot/YTMDesktopPlus
     </span>
     <div class="links">
       <a href="https://github.com/RealWhyKnot/YTMDesktopPlus" target="_blank">GitHub</a>
+      <a
+        href="https://ytmdesktopplus.com/supporters"
+        target="_blank"
+        title="After you support me on Patreon, you can choose to show your display name and tier on my sites."
+      >
+        Support
+      </a>
     </div>
   </div>
 </template>
