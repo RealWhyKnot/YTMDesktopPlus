@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- chore: add github funding config
+
 ## [v2026.1229.0-beta](https://github.com/RealWhyKnot/YTMDesktopPlus/releases/tag/v2026.1229.0-beta) - 2026-12-29
 
 - feat: add smooth listen-along rate sync
