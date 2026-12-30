@@ -25,9 +25,11 @@ import { arrayOf } from "~shared/validation";
 
 declare const YTMD_GIT_COMMIT_HASH: string;
 declare const YTMD_GIT_BRANCH: string;
+declare const IS_YTMD_LOCAL_BUILD: boolean | undefined;
 
-const ytmdCommitHash = YTMD_GIT_COMMIT_HASH.substring(0, 7);
-const ytmdBranch = YTMD_GIT_BRANCH;
+const ytmdCommitHash = YTMD_GIT_COMMIT_HASH.trim().substring(0, 7);
+const ytmdBranch = YTMD_GIT_BRANCH.trim();
+const isLocalBuild = typeof IS_YTMD_LOCAL_BUILD === "boolean" && IS_YTMD_LOCAL_BUILD;
 
 const isDarwin = window.ytmd.isDarwin;
 const isLinux = window.ytmd.isLinux;
@@ -350,6 +352,7 @@ window.ytmd.handleUpdateDownloaded(() => {
 provide(settingsShellKey, {
   isDarwin,
   isLinux,
+  isLocalBuild,
   ytmdVersion,
   ytmdBranch,
   ytmdCommitHash,

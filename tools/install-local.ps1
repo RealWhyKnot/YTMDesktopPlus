@@ -65,16 +65,47 @@ $staging = Join-Path $root '.install-staging'
 $previous = Join-Path $root ($previousPrefix + $best.Name)
 if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force }
 
+$localVersion = $null
 if (-not $ThemesOnly) {
+    $today = [DateTime]::UtcNow
+    $highestBase = [version]('{0}.{1}.0' -f $today.Year, ($today.Month * 100 + $today.Day))
+    if ($bestVersion -gt $highestBase) { $highestBase = $bestVersion }
+    $latestTag = & {
+        $ErrorActionPreference = 'Continue'
+        $tags = @(& git -C $repo tag --list 'v20*' --sort=-creatordate 2>$null)
+        if ($LASTEXITCODE -eq 0 -and $tags.Count -gt 0) { $tags[0] } else { $null }
+    }
+    if (-not [string]::IsNullOrWhiteSpace($latestTag)) {
+        $tagBaseText = $latestTag.Trim().TrimStart('v').Split('-')[0]
+        $tagVersion = $null
+        if ([version]::TryParse($tagBaseText, [ref]$tagVersion) -and $tagVersion -gt $highestBase) {
+            $highestBase = $tagVersion
+        }
+    }
+    $localVersion = '{0}.{1}.{2}-local' -f $highestBase.Major, $highestBase.Minor, $highestBase.Build
+
     $yarnMatch = @(Select-String -LiteralPath (Join-Path $repo '.yarnrc.yml') -Pattern '^yarnPath:\s*(\S+)')
     if ($yarnMatch.Count -eq 0) { throw 'yarnPath missing from .yarnrc.yml' }
     $yarnPath = $yarnMatch[0].Matches[0].Groups[1].Value
+    $packageJsonPath = Join-Path $repo 'package.json'
+    $originalPackageJson = [System.IO.File]::ReadAllText($packageJsonPath)
+    $stampedPackageJson = [System.Text.RegularExpressions.Regex]::Replace(
+        $originalPackageJson,
+        '("version"\s*:\s*")[^"]+(")',
+        ('${1}' + $localVersion + '${2}'),
+        [System.Text.RegularExpressions.RegexOptions]::None,
+        [System.TimeSpan]::FromSeconds(5)
+    )
+    if ($stampedPackageJson -eq $originalPackageJson) { throw 'could not stamp local version into package.json' }
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
     Push-Location -LiteralPath $repo
     $env:YTMD_LOCAL_BUILD = '1'
     try {
+        [System.IO.File]::WriteAllText($packageJsonPath, $stampedPackageJson, $utf8NoBom)
         node.exe (Join-Path $repo $yarnPath) package
         if ($LASTEXITCODE -ne 0) { throw 'electron-forge package failed' }
     } finally {
+        [System.IO.File]::WriteAllText($packageJsonPath, $originalPackageJson, $utf8NoBom)
         Remove-Item -LiteralPath Env:\YTMD_LOCAL_BUILD -ErrorAction SilentlyContinue
         Pop-Location
     }

@@ -40,7 +40,13 @@ export function showSettingsWindow(context: MainContext): void {
     icon: context.getIconPath("ytmd.png"),
     parent: context.mainWindow,
     modal: !context.isDarwin,
-    openExternalUrls: ["https://github.com/RealWhyKnot/YTMDesktopPlus", "https://ytmdesktopplus.com/supporters"],
+    openExternalUrls: [
+      "https://ytmdesktopplus.com/",
+      "https://github.com/RealWhyKnot/YTMDesktopPlus",
+      "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/CHANGELOG.md",
+      "https://ytmdesktopplus.com/supporters",
+      /^https:\/\/github\.com\/RealWhyKnot\/YTMDesktopPlus\/releases\/tag\/v?\d+(?:\.\d+)*(?:-[0-9A-Za-z.-]+)?$/,
+    ],
     webPreferences: {
       preload: path.join(__dirname, `../renderer/windows/settings/preload.cjs`),
       devTools: context.store.get("developer").enableDevTools,

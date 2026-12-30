@@ -8,6 +8,7 @@ import type { SeasonChoice } from "~shared/themes/seasons";
 export type SettingsShell = {
   isDarwin: boolean;
   isLinux: boolean;
+  isLocalBuild: boolean;
 
   ytmdVersion: string;
   ytmdBranch: string;

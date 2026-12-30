@@ -7,7 +7,7 @@ import { useSettingsShell } from "../context";
 const staged = useStagedSettings();
 const shell = useSettingsShell();
 const stageChanged = staged.stageChanged;
-const { isDarwin, isLinux, autoUpdaterDisabled } = shell;
+const { isDarwin, isLinux, isLocalBuild, autoUpdaterDisabled } = shell;
 
 const hideToTrayOnClose = staged.modelBoolean("general.hideToTrayOnClose");
 const showNotificationOnSongChange = staged.modelBoolean("general.showNotificationOnSongChange");
@@ -32,7 +32,7 @@ const updateChannel = staged.modelSelection("updates.channel");
       type="checkbox"
       name="Install updates on launch"
       :disabled="autoUpdaterDisabled"
-      disabled-message="The auto updater is unavailable on this platform"
+      :disabled-message="isLocalBuild ? 'Automatic updates are off for local builds' : 'The auto updater is unavailable on this platform'"
       @change="stageChanged"
     />
     <YTMDSetting

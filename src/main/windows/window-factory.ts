@@ -33,8 +33,13 @@ export function isDevServerUrl(url: string): boolean {
   }
 }
 
+export function isAllowedExternalUrl(url: string, allowed: readonly (string | RegExp)[] | undefined): boolean {
+  if (!allowed || allowed.length === 0) return false;
+  return allowed.some((entry) => (typeof entry === "string" ? entry === url : entry.test(url)));
+}
+
 type AppWindowOptions = BrowserWindowConstructorOptions & {
-  openExternalUrls?: string[];
+  openExternalUrls?: readonly (string | RegExp)[];
 };
 
 export function createAppWindow(options: AppWindowOptions): BrowserWindow {
@@ -65,7 +70,7 @@ export function createAppWindow(options: AppWindowOptions): BrowserWindow {
   if (isOffscreen && rest.show !== false) window.show();
 
   window.webContents.setWindowOpenHandler((details) => {
-    if (openExternalUrls?.includes(details.url)) {
+    if (isAllowedExternalUrl(details.url, openExternalUrls)) {
       void shell.openExternal(details.url).catch((error: unknown) => log.warn("createAppWindow failed", error));
     }
     return { action: "deny" };

@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, onUnmounted, ref } from "vue";
 import { useSettingsShell } from "../context";
 import logo from "~assets/icons/ytmd.png";
 import UiIcon from "../../../components/UiIcon.vue";
 
 const shell = useSettingsShell();
 const {
+  isLinux,
+  isLocalBuild,
   ytmdVersion,
   ytmdBranch,
   ytmdCommitHash,
@@ -19,144 +21,219 @@ const {
   restartApplicationForUpdate,
 } = shell;
 
-const releaseUrl = computed(() => `https://github.com/RealWhyKnot/YTMDesktopPlus/releases/tag/${updateLatestVersion.value}`);
+const releaseUrl = computed(() => `https://github.com/RealWhyKnot/YTMDesktopPlus/releases/tag/${encodeURIComponent(updateLatestVersion.value ?? "")}`);
+const disabledUpdaterMessage = computed(() => {
+  if (isLocalBuild) return "Automatic updates are off for local builds";
+  if (isLinux) return "Updates install through your package manager";
+  return "Automatic updates are unavailable on this build";
+});
+
+const isCopied = ref(false);
+let copyResetTimer: ReturnType<typeof setTimeout> | null = null;
+let isUnmounted = false;
+
+function copyBuildInfo() {
+  const summary = `YTMDesktop+ ${ytmdVersion} (${ytmdBranch} @ ${ytmdCommitHash})`;
+  void navigator.clipboard
+    .writeText(summary)
+    .then(() => {
+      if (isUnmounted) return;
+      isCopied.value = true;
+      if (copyResetTimer !== null) clearTimeout(copyResetTimer);
+      copyResetTimer = setTimeout(() => {
+        isCopied.value = false;
+        copyResetTimer = null;
+      }, 2000);
+    })
+    .catch((error: unknown) => console.warn("Could not copy build info", error));
+}
+
+onUnmounted(() => {
+  isUnmounted = true;
+  if (copyResetTimer !== null) {
+    clearTimeout(copyResetTimer);
+    copyResetTimer = null;
+  }
+});
 </script>
 
 <template>
   <div class="about-tab">
-    <img class="icon" :src="logo" />
-    <h2 class="app-name">YTMDesktop+</h2>
-    <p class="made-by">Made by YTMDesktop Team</p>
-    <template v-if="!autoUpdaterDisabled">
-      <button
-        v-if="!updateDownloaded"
-        :disabled="!(!checkingForUpdate && !updateAvailable && !updateDownloaded)"
-        class="update-check-button"
-        @click="checkForUpdates"
-      >
-        <UiIcon name="update" />Check for updates
+    <div class="about-header">
+      <img class="icon" :src="logo" width="88" height="88" alt="YTMDesktop+ logo" />
+      <h2 class="app-name">YTMDesktop+</h2>
+      <p class="credit">By WhyKnot · Based on YTMDesktop</p>
+    </div>
+
+    <div class="update-area">
+      <template v-if="!autoUpdaterDisabled">
+        <button v-if="!updateDownloaded" type="button" :disabled="checkingForUpdate || updateAvailable" class="update-check-button" @click="checkForUpdates">
+          <UiIcon name="update" />
+          <span>Check for updates</span>
+        </button>
+        <button v-else type="button" class="update-button" @click="restartApplicationForUpdate">
+          <UiIcon name="upgrade" />
+          <span>Restart to update</span>
+        </button>
+        <p class="update-status" aria-live="polite">
+          <template v-if="checkingForUpdate && !updateAvailable && !updateDownloaded">
+            <UiIcon class="spin" name="progress_activity" />Checking for updates…
+          </template>
+          <template v-else-if="updateAvailable && !updateDownloaded"> <UiIcon class="spin" name="progress_activity" />Downloading update… </template>
+          <template v-else-if="updateNotAvailable">Up to date</template>
+        </p>
+      </template>
+      <template v-else>
+        <a v-if="updateLatestVersion" class="update-link" :href="releaseUrl" target="_blank" rel="noopener noreferrer">
+          <UiIcon name="upgrade" />
+          <span>{{ updateLatestVersion }} is available</span>
+        </a>
+        <p class="no-auto-updater">{{ disabledUpdaterMessage }}</p>
+      </template>
+    </div>
+
+    <div class="build-panel">
+      <dl class="version-info">
+        <div class="info-row">
+          <dt>Version</dt>
+          <dd class="version">{{ ytmdVersion }}</dd>
+        </div>
+        <div class="info-row">
+          <dt>Branch</dt>
+          <dd class="branch">{{ ytmdBranch }}</dd>
+        </div>
+        <div class="info-row">
+          <dt>Commit</dt>
+          <dd class="commit">{{ ytmdCommitHash }}</dd>
+        </div>
+      </dl>
+      <button type="button" class="copy-button" @click="copyBuildInfo">
+        <UiIcon :name="isCopied ? 'check' : 'content_copy'" />
+        <span>{{ isCopied ? "Copied" : "Copy build info" }}</span>
       </button>
-      <button v-if="updateDownloaded" class="update-button" @click="restartApplicationForUpdate"><UiIcon name="upgrade" />Restart to update</button>
-      <p v-if="checkingForUpdate && !updateAvailable && !updateDownloaded" class="updating"><UiIcon name="progress_activity" />Checking for updates…</p>
-      <p v-if="updateAvailable && !updateDownloaded" class="updating"><UiIcon name="progress_activity" />Downloading update…</p>
-      <p v-if="updateNotAvailable" class="no-update">Update not available</p>
-    </template>
-    <template v-if="autoUpdaterDisabled">
-      <a v-if="updateLatestVersion" class="update-link" :href="releaseUrl" target="_blank"> <UiIcon name="upgrade" />{{ updateLatestVersion }} is available </a>
-      <p class="no-auto-updater">Updates install through your package manager</p>
-    </template>
-    <span class="version-info">
-      <p class="version">Version: {{ ytmdVersion }}</p>
-      <p class="branch">Branch: {{ ytmdBranch }}</p>
-      <p class="commit">Commit: {{ ytmdCommitHash }}</p>
-    </span>
-    <div class="links">
-      <a href="https://github.com/RealWhyKnot/YTMDesktopPlus" target="_blank">GitHub</a>
+    </div>
+
+    <nav class="links" aria-label="Project links">
+      <a href="https://ytmdesktopplus.com/" target="_blank" rel="noopener noreferrer">Website</a>
+      <a href="https://github.com/RealWhyKnot/YTMDesktopPlus" target="_blank" rel="noopener noreferrer">GitHub</a>
+      <a href="https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">Changelog</a>
       <a
         href="https://ytmdesktopplus.com/supporters"
         target="_blank"
+        rel="noopener noreferrer"
         title="After you support me on Patreon, you can choose to show your display name and tier on my sites."
       >
         Support
       </a>
-    </div>
+    </nav>
   </div>
 </template>
 
 <style scoped>
 .about-tab {
   display: flex;
-  justify-content: safe center;
-  align-items: center;
   flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: 24px;
   min-height: 100%;
   box-sizing: border-box;
-  padding: 24px 0;
+  padding: 24px 16px;
+}
+
+.about-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
 }
 
 .icon {
-  width: 128px;
-  height: 128px;
-  margin-bottom: 16px;
+  display: block;
+  width: 88px;
+  height: 88px;
+  flex-shrink: 0;
 }
 
 .app-name {
   margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.2;
 }
 
-.version-info {
-  user-select: text;
-}
-
-.version-info .version,
-.version-info .branch,
-.version-info .commit {
-  margin: 4px 0;
+.credit {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
   color: var(--text-muted);
 }
 
-.made-by {
-  margin: 16px 0;
-}
-
-.links {
-  margin-top: 32px;
-  width: 100%;
+.update-area {
   display: flex;
-  justify-content: space-evenly;
-}
-
-.links a {
-  color: var(--text-muted);
-}
-
-.update-check-button {
-  display: flex;
+  flex-direction: column;
   align-items: center;
-  background-color: transparent;
-  border: 1px solid var(--text);
-  border-radius: 4px;
-  padding: 4px 8px;
-  margin-bottom: 8px;
+  gap: 8px;
+}
+
+.update-check-button,
+.update-button,
+.update-link,
+.copy-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 16px;
+  border-radius: var(--radius);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-decoration: none;
   cursor: pointer;
 }
 
-.update-check-button:disabled {
+.update-check-button {
+  background-color: var(--bg-control);
+  color: var(--text);
   border: 1px solid var(--border-strong);
+}
+
+.update-check-button:disabled {
+  color: var(--text-faint);
+  border-color: var(--border);
   cursor: not-allowed;
 }
 
-.updating,
-.no-update {
-  display: flex;
-  align-items: center;
-  color: var(--text-faint);
-  margin: 0 0 8px;
+.update-check-button:hover:not(:disabled) {
+  background-color: var(--bg-control-hover);
 }
 
+.update-button,
 .update-link {
-  display: flex;
-  align-items: center;
   background-color: var(--accent);
-  border-radius: 4px;
-  padding: 4px 8px;
-  margin-bottom: 8px;
-  text-decoration: none;
-  color: inherit;
+  color: var(--on-accent);
+  border: none;
 }
 
-.update-link .material-symbols-outlined {
-  margin-right: 4px;
-}
-
+.update-status,
 .no-auto-updater {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  color: var(--text-faint);
-  margin: 0 0 8px;
+  gap: 8px;
+  min-height: 1.4em;
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--text-muted);
+  text-align: center;
 }
 
-.updating .material-symbols-outlined {
+.spin {
   animation: rotation 1s infinite linear;
 }
 
@@ -170,20 +247,88 @@ const releaseUrl = computed(() => `https://github.com/RealWhyKnot/YTMDesktopPlus
   }
 }
 
-.update-button {
+.build-panel {
   display: flex;
-  align-items: center;
-  background-color: var(--accent);
-  border: none;
-  border-radius: 4px;
-  padding: 4px 8px;
-  margin-bottom: 8px;
-  cursor: pointer;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  width: 100%;
+  max-width: 320px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background-color: var(--bg-raised);
+  box-sizing: border-box;
 }
 
-.update-check-button .material-symbols-outlined,
-.updating .material-symbols-outlined,
-.update-button .material-symbols-outlined {
-  margin-right: 4px;
+.version-info {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  user-select: text;
+}
+
+.info-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.info-row dt {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.info-row dd {
+  margin: 0;
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.copy-button {
+  background-color: var(--bg-control);
+  color: var(--text);
+  border: none;
+}
+
+.copy-button:hover {
+  background-color: var(--bg-control-hover);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 24px;
+}
+
+.links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.links a:hover {
+  color: var(--text);
+}
+
+.links a:focus-visible,
+.update-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius);
 }
 </style>

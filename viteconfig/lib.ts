@@ -10,8 +10,8 @@ export const sharedAlias = {
 export function gitInfo(): { branch: string; commitHash: string } {
   try {
     return {
-      branch: execSync("git rev-parse --abbrev-ref HEAD").toString(),
-      commitHash: execSync("git rev-parse HEAD").toString(),
+      branch: execSync("git rev-parse --abbrev-ref HEAD", { windowsHide: true }).toString().trim(),
+      commitHash: execSync("git rev-parse HEAD", { windowsHide: true }).toString().trim(),
     };
   } catch (e) {
     if (!(e instanceof Error)) throw e;

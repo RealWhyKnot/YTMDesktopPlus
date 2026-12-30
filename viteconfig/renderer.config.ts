@@ -45,5 +45,6 @@ export default defineConfig({
   define: {
     YTMD_GIT_COMMIT_HASH: JSON.stringify(gitCommitHash),
     YTMD_GIT_BRANCH: JSON.stringify(gitBranch),
+    IS_YTMD_LOCAL_BUILD: process.env.YTMD_LOCAL_BUILD === "1",
   },
 });
