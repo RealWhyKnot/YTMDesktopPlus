@@ -20,16 +20,15 @@ export function installAdPrune(isEnabled: boolean, contract: AdPruneContract): v
   pruneWindow.__ytmdAdPrune = state;
 
   const adKeys = contract.keys;
+  const adKeySet = new Set<string>(adKeys);
   const markers = contract.markers;
   const unknownAdKey = new RegExp(contract.unknownKeyPattern);
+  const unknownSet = new Set<string>();
   const nativeParse = JSON.parse;
 
   const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
-  const asRecord = (value: unknown): Record<string, unknown> | null => (isRecord(value) ? value : null);
 
-  const pruneObject = (record: Record<string, unknown> | null, removed: string[] | null): string[] | null => {
-    if (!record) return removed;
-
+  const pruneObject = (record: Record<string, unknown>, removed: string[] | null): string[] | null => {
     for (const key of adKeys) {
       if (!(key in record)) continue;
       if (!Reflect.deleteProperty(record, key)) throw new TypeError(`Cannot delete property '${key}'`);
@@ -39,12 +38,15 @@ export function installAdPrune(isEnabled: boolean, contract: AdPruneContract): v
     return removed;
   };
 
-  const auditObject = (record: Record<string, unknown> | null): void => {
-    if (!record) return;
-    for (const marker of markers) if (!(marker in record)) return;
+  const auditObject = (record: Record<string, unknown>): void => {
+    for (const marker of markers) {
+      if (!(marker in record)) return;
+    }
 
-    for (const key of Object.keys(record)) {
-      if (!unknownAdKey.test(key) || adKeys.includes(key) || state.unknown.includes(key)) continue;
+    for (const key in record) {
+      if (!Object.prototype.hasOwnProperty.call(record, key)) continue;
+      if (!unknownAdKey.test(key) || adKeySet.has(key) || unknownSet.has(key)) continue;
+      unknownSet.add(key);
       state.unknown.push(key);
       pruneWindow.ytmd?.reportContractMiss?.(`player response ad key ${key}`);
     }
@@ -52,13 +54,13 @@ export function installAdPrune(isEnabled: boolean, contract: AdPruneContract): v
 
   JSON.parse = function (text: string, reviver?: (this: unknown, key: string, value: unknown) => unknown): unknown {
     const result: unknown = nativeParse(text, reviver);
-    if (!state.enabled || result === null || typeof result !== "object" || Array.isArray(result)) return result;
+    if (!state.enabled || !isRecord(result)) return result;
 
     try {
-      const root = asRecord(result);
-      const nested = asRecord(root?.playerResponse);
-      let removed = pruneObject(root, null);
-      removed = pruneObject(nested, removed);
+      const nestedRaw = result.playerResponse;
+      const nested = isRecord(nestedRaw) ? nestedRaw : null;
+      let removed = pruneObject(result, null);
+      if (nested !== null) removed = pruneObject(nested, removed);
 
       if (removed !== null) {
         state.count++;
@@ -68,8 +70,8 @@ export function installAdPrune(isEnabled: boolean, contract: AdPruneContract): v
         }
       }
 
-      auditObject(root);
-      auditObject(nested);
+      auditObject(result);
+      if (nested !== null) auditObject(nested);
     } catch (error) {
       console.warn("ad-prune: operation failed", error);
     }
