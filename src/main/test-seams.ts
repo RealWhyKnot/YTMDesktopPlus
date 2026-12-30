@@ -1,4 +1,5 @@
-import { app, ipcMain, screen, type BrowserWindow, type Session, type WebContents } from "electron";
+import inspector from "node:inspector";
+import { app, ipcMain, screen, webContents, type BrowserWindow, type Session, type WebContents } from "electron";
 import log from "electron-log";
 import path from "path";
 import { isRecord } from "~shared/unknown";
@@ -7,6 +8,115 @@ import { arrayOf, isString, objectOf } from "~shared/validation";
 export type BreakableHookStage = "store-hook" | "player-api";
 
 export const AUDIO_MUTED_MARKER = "test-seams: audio output muted";
+export const DISCORD_PRESENCE_BLOCKED_MARKER = "test-seams: discord presence blocked";
+
+const AGENT_OR_DEBUG_ENV_KEYS = [
+  "YTMD_TEST",
+  "YTMD_TEST_PROFILE",
+  "YTMD_TEST_CDP_PORT",
+  "YTMD_TEST_RUNNER_PID",
+  "YTMD_TEST_YTM_FLAGS",
+  "YTMD_TEST_BREAK_HOOKS",
+  "YTMD_DISABLE_DISCORD_PRESENCE",
+  "PLAYWRIGHT_TEST",
+  "PW_TEST",
+  "AGENT_CONTROLLED",
+] as const;
+
+const DEBUG_SWITCHES = [
+  "remote-debugging-port",
+  "remote-debugging-pipe",
+  "inspect",
+  "inspect-brk",
+  "inspect-port",
+  "inspect-wait",
+  "enable-automation",
+  "ytmd-test",
+  "disable-discord-presence",
+] as const;
+
+const DEBUG_ARG_PATTERN =
+  /^--(?:remote-debugging-port|remote-debugging-pipe|inspect(?:-brk|-port|-wait)?|enable-automation|ytmd-test|disable-discord-presence)(?:=|$)/;
+
+type CommandLineLike = {
+  hasSwitch?: (name: string) => boolean;
+};
+
+type DebugContext = {
+  env?: NodeJS.ProcessEnv;
+  argv?: readonly string[];
+  execArgv?: readonly string[];
+  inspectorUrl?: string | undefined;
+  commandLine?: CommandLineLike | null;
+  hasAttachedDebugger?: boolean;
+};
+
+function readElectronCommandLine(): CommandLineLike | undefined {
+  try {
+    const candidate: unknown = app;
+    if (!isRecord(candidate) || !isRecord(candidate.commandLine)) return undefined;
+    const raw = candidate.commandLine;
+    return {
+      hasSwitch: (name: string) => typeof raw.hasSwitch === "function" && Reflect.apply(raw.hasSwitch, raw, [name]) === true,
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+function hasLiveCdpDebugger(): boolean {
+  try {
+    const candidate: unknown = webContents;
+    if (!isRecord(candidate) || typeof candidate.getAllWebContents !== "function") return false;
+    const list: unknown = Reflect.apply(candidate.getAllWebContents, candidate, []);
+    if (!Array.isArray(list)) return false;
+    return list.some((entry) => {
+      if (!isRecord(entry) || typeof entry.isDestroyed !== "function" || !isRecord(entry.debugger)) return false;
+      const isDestroyed = Reflect.apply(entry.isDestroyed, entry, []) === true;
+      const isAttached = typeof entry.debugger.isAttached === "function" && Reflect.apply(entry.debugger.isAttached, entry.debugger, []) === true;
+      return !isDestroyed && isAttached;
+    });
+  } catch {
+    return false;
+  }
+}
+
+export function isAgentOrDebugControlled(context?: DebugContext): boolean {
+  const env = context?.env ?? process.env;
+  for (const key of AGENT_OR_DEBUG_ENV_KEYS) {
+    if (env[key]) return true;
+  }
+
+  const nodeOptions = env.NODE_OPTIONS;
+  if (typeof nodeOptions === "string" && nodeOptions.trim().length > 0) {
+    for (const token of nodeOptions.trim().split(/\s+/)) {
+      if (DEBUG_ARG_PATTERN.test(token)) return true;
+    }
+  }
+
+  const argv = context?.argv ?? process.argv;
+  const execArgv = context?.execArgv ?? process.execArgv;
+  for (const arg of [...argv, ...execArgv]) {
+    if (DEBUG_ARG_PATTERN.test(arg)) return true;
+  }
+
+  const commandLine = context && "commandLine" in context ? context.commandLine : readElectronCommandLine();
+  if (typeof commandLine?.hasSwitch === "function") {
+    for (const name of DEBUG_SWITCHES) {
+      if (commandLine.hasSwitch(name)) return true;
+    }
+  }
+
+  const inspectorUrl = context && "inspectorUrl" in context ? context.inspectorUrl : inspector.url();
+  if (typeof inspectorUrl === "string" && inspectorUrl.length > 0) return true;
+
+  if (context && "hasAttachedDebugger" in context) return context.hasAttachedDebugger === true;
+  return hasLiveCdpDebugger();
+}
+
+export function isDiscordPresenceBlocked(context?: DebugContext): boolean {
+  return isAgentOrDebugControlled(context);
+}
 
 let breakHooks: { stage: BreakableHookStage; once: boolean } | null = null;
 

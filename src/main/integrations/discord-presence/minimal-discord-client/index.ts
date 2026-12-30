@@ -4,7 +4,7 @@ import { type DiscordActivity } from "./types";
 import { randomUUID } from "crypto";
 import log from "electron-log";
 import { existsSync, statSync } from "node:fs";
-import { isTestClient } from "../../../test-seams";
+import { DISCORD_PRESENCE_BLOCKED_MARKER, isDiscordPresenceBlocked } from "../../../test-seams";
 import { isRecord } from "~shared/unknown";
 
 function directoryExists(dirPath: string): boolean {
@@ -23,7 +23,7 @@ function isExpectedProbeError(error: unknown): boolean {
 const IPC_ID_COUNT = 10;
 
 export function getIPCPaths(): string[] {
-  if (isTestClient()) return [];
+  if (isDiscordPresenceBlocked()) return [];
 
   const ids = Array.from({ length: IPC_ID_COUNT }, (_unused, id) => id);
 
@@ -52,6 +52,10 @@ export class DiscordClient extends EventEmitter {
   }
 
   public connect() {
+    if (isDiscordPresenceBlocked()) {
+      log.info(DISCORD_PRESENCE_BLOCKED_MARKER);
+      return Promise.reject(new Error(DISCORD_PRESENCE_BLOCKED_MARKER));
+    }
     if (this.connectionPromise) return this.connectionPromise;
     this.ipcClient.removeAllListeners();
 
@@ -61,6 +65,12 @@ export class DiscordClient extends EventEmitter {
         log.debug(`dipc: initiated connection loop over ${paths.length} candidate paths`);
         let index = 0;
         while (index < paths.length) {
+          if (isDiscordPresenceBlocked()) {
+            this.connectionPromise = null;
+            log.info(DISCORD_PRESENCE_BLOCKED_MARKER);
+            reject(new Error(DISCORD_PRESENCE_BLOCKED_MARKER));
+            return;
+          }
           try {
             await new Promise<void>((ipcResolve, ipcReject) => {
               const ipcPath = paths[index];
@@ -85,6 +95,14 @@ export class DiscordClient extends EventEmitter {
               });
               this.ipcClient.connect(ipcPath);
             });
+
+            if (isDiscordPresenceBlocked()) {
+              this.ipcClient.destroy();
+              this.connectionPromise = null;
+              log.info(DISCORD_PRESENCE_BLOCKED_MARKER);
+              reject(new Error(DISCORD_PRESENCE_BLOCKED_MARKER));
+              return;
+            }
 
             this.isConnected = true;
             this.ipcClient.send(
@@ -161,6 +179,10 @@ export class DiscordClient extends EventEmitter {
   }
 
   public setActivity(activity: DiscordActivity) {
+    if (isDiscordPresenceBlocked()) {
+      log.info(DISCORD_PRESENCE_BLOCKED_MARKER);
+      return;
+    }
     this.ipcClient.send({
       cmd: "SET_ACTIVITY",
       args: {
@@ -172,6 +194,10 @@ export class DiscordClient extends EventEmitter {
   }
 
   public clearActivity() {
+    if (isDiscordPresenceBlocked()) {
+      log.info(DISCORD_PRESENCE_BLOCKED_MARKER);
+      return;
+    }
     this.ipcClient.send({
       cmd: "SET_ACTIVITY",
       args: {

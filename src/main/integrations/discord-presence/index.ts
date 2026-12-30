@@ -7,6 +7,7 @@ import { type MemoryStoreSchema, type StoreSchema } from "~shared/store/schema";
 import { DiscordClient } from "./minimal-discord-client";
 import log from "electron-log";
 import { DiscordActivityType } from "./minimal-discord-client/types";
+import { DISCORD_PRESENCE_BLOCKED_MARKER, isDiscordPresenceBlocked } from "../../test-seams";
 
 const DISCORD_CLIENT_ID = "1533867163079671849";
 
@@ -113,6 +114,10 @@ export class DiscordPresence implements Integration {
   private remoteActivityProviders: RemoteActivityProvider[] = [];
 
   private clearOrRemote() {
+    if (isDiscordPresenceBlocked()) {
+      this.disable();
+      return;
+    }
     if (this.discordClient === null) throw new Error("Discord client is not connected");
     const remote = this.getRemoteActivity();
     if (!remote) {
@@ -150,6 +155,10 @@ export class DiscordPresence implements Integration {
   }
 
   private updateActivity() {
+    if (isDiscordPresenceBlocked()) {
+      this.disable();
+      return;
+    }
     if (this.activityDebounceTimeout) return;
     this.activityDebounceTimeout = setTimeout(() => {
       this.activityDebounceTimeout = null;
@@ -162,6 +171,10 @@ export class DiscordPresence implements Integration {
   }
 
   private applyActivity() {
+    if (isDiscordPresenceBlocked()) {
+      this.disable();
+      return;
+    }
     if (!this.videoDetails) {
       this.clearOrRemote();
       return;
@@ -202,6 +215,10 @@ export class DiscordPresence implements Integration {
   }
 
   private playerStateChanged(state: PlayerState) {
+    if (isDiscordPresenceBlocked()) {
+      this.disable();
+      return;
+    }
     if (!this.isReady) return;
 
     const { videoDetails, videoProgress, trackState, hasFullMetadata } = state;
@@ -248,6 +265,10 @@ export class DiscordPresence implements Integration {
   }
 
   public refreshActivity(): void {
+    if (isDiscordPresenceBlocked()) {
+      this.disable();
+      return;
+    }
     if (!this.isReady) return;
     this.updateActivity();
   }
@@ -281,6 +302,10 @@ export class DiscordPresence implements Integration {
 
   private retryDiscordConnection() {
     if (!this.isEnabled) return;
+    if (isDiscordPresenceBlocked()) {
+      this.disable();
+      return;
+    }
 
     this.connectionRetries++;
     if (this.connectionRetries === CONNECTION_FAILED_AFTER_ATTEMPTS) {
@@ -306,6 +331,11 @@ export class DiscordPresence implements Integration {
   }
 
   public enable(): void {
+    if (isDiscordPresenceBlocked()) {
+      this.disable();
+      log.info(DISCORD_PRESENCE_BLOCKED_MARKER);
+      return;
+    }
     this.isEnabled = true;
     if (this.discordClient) return;
     this.discordClient = new DiscordClient(DISCORD_CLIENT_ID);
@@ -335,7 +365,7 @@ export class DiscordPresence implements Integration {
   public disable(): void {
     this.isEnabled = false;
     this.connectionRetries = 0;
-    this.memoryStore.set("discordPresenceConnectionFailed", false);
+    this.memoryStoreValue?.set("discordPresenceConnectionFailed", false);
 
     if (this.activityDebounceTimeout !== null) clearTimeout(this.activityDebounceTimeout);
     if (this.pauseTimeout !== null) clearTimeout(this.pauseTimeout);
