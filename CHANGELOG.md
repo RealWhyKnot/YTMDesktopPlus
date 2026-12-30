@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [v2026.1230.0-beta](https://github.com/RealWhyKnot/YTMDesktopPlus/releases/tag/v2026.1230.0-beta) - 2026-12-30
+
 - feat: add support link on about tab
 - chore: add github funding config
 
