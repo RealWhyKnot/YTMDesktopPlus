@@ -49,13 +49,22 @@ export function counterpartIds(queue: PlayerQueue | null, video: VideoDetails): 
     .map((item) => item.videoId);
 }
 
-type PagePayload = { videoId: string; pending?: boolean; lines: Lyrics["lines"] | null; timed?: boolean; source?: string | null };
+type PagePayload = {
+  videoId: string;
+  pending?: boolean;
+  lines: Lyrics["lines"] | null;
+  timed?: boolean;
+  source?: string | null;
+  autoScroll?: boolean;
+};
+
+type AutoScrollPayload = { autoScroll: boolean };
 
 const lyricsAddon = {
   manifest: lyricsManifest,
 
   activate(ctx) {
-    ctx.settings.registerDefaults({ textSize: DEFAULT_TEXT_SIZE, lrclib: true });
+    ctx.settings.registerDefaults({ textSize: DEFAULT_TEXT_SIZE, lrclib: true, autoScroll: true });
     ctx.settings.registerSettingsUI([
       {
         fields: [
@@ -64,6 +73,12 @@ const lyricsAddon = {
             type: "select",
             label: "Text size",
             options: TEXT_SIZES,
+          },
+          {
+            key: "autoScroll",
+            type: "toggle",
+            label: "Auto-scroll lyrics",
+            description: "Keep the current line centered as the song plays.",
           },
           {
             key: "lrclib",
@@ -93,7 +108,7 @@ const lyricsAddon = {
       }
     };
 
-    const push = async (payload: PagePayload | { disable: true }) => {
+    const push = async (payload: PagePayload | AutoScrollPayload | { disable: true }) => {
       try {
         await ctx.ytmview.invokeScript("render", payload);
       } catch (error) {
@@ -104,6 +119,8 @@ const lyricsAddon = {
         }
       }
     };
+
+    const isAutoScrollEnabled = () => ctx.settings.get("autoScroll") !== false;
 
     const fromYtm = async (videoId: string): Promise<Lyrics | null> => {
       const result = await ctx.ytmview.invokeScript("fetch", { videoId });
@@ -175,10 +192,15 @@ const lyricsAddon = {
     const show = async (video: VideoDetails | null) => {
       const mine = ++generation;
       if (!video) return;
-      if (!cache.has(video.id)) await push({ videoId: video.id, pending: true, lines: null });
+      if (!cache.has(video.id)) await push({ videoId: video.id, pending: true, lines: null, autoScroll: isAutoScrollEnabled() });
       const lyrics = await resolve(video);
       if (isDisposed || mine !== generation) return;
-      await push(lyrics ? { videoId: video.id, lines: lyrics.lines, timed: lyrics.timed, source: lyrics.source || null } : { videoId: video.id, lines: null });
+      const isAutoScroll = isAutoScrollEnabled();
+      await push(
+        lyrics
+          ? { videoId: video.id, lines: lyrics.lines, timed: lyrics.timed, source: lyrics.source || null, autoScroll: isAutoScroll }
+          : { videoId: video.id, lines: null, autoScroll: isAutoScroll }
+      );
     };
 
     const css = ctx.ytmview.insertCSS(lyricsCss(ctx.settings.get("textSize")));
@@ -193,9 +215,16 @@ const lyricsAddon = {
       "textSize",
       (next) => void css.update(lyricsCss(Number(next))).catch((error: unknown) => console.warn("activate failed", error))
     );
+    const unsubscribeAutoScroll = ctx.settings.onDidChange(
+      "autoScroll",
+      (next) => void push({ autoScroll: next !== false }).catch((error: unknown) => console.warn("activate failed", error))
+    );
     const unsubscribeLrclib = ctx.settings.onDidChange("lrclib", () => {
       cache.clear();
       void show(ctx.player.getState().videoDetails).catch((error: unknown) => console.warn("activate failed", error));
+    });
+    const unsubscribeAutoScrollMessage = ctx.ytmview.onMessage("setAutoScroll", (value) => {
+      if (typeof value === "boolean") ctx.settings.set("autoScroll", value);
     });
 
     return {
@@ -204,7 +233,9 @@ const lyricsAddon = {
         unsubscribeTrack();
         unsubscribeLoaded();
         unsubscribeSize();
+        unsubscribeAutoScroll();
         unsubscribeLrclib();
+        unsubscribeAutoScrollMessage();
         void css.remove().catch((error: unknown) => console.warn("destroy failed", error));
         void push({ disable: true }).catch((error: unknown) => console.warn("destroy failed", error));
       },

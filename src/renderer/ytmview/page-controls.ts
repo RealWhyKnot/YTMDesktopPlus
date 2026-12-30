@@ -1,6 +1,6 @@
 import pageControlsCss from "./page-controls.css?raw";
 import hostControlsCss from "./page-controls.user.css?raw";
-import { ipcRenderer } from "electron";
+import { ipcRenderer, webFrame } from "electron";
 import { executePageScript } from "./execute-page-script";
 import { followThemePlayhead, type ThemePlayheadHandle } from "./theme-playhead";
 import { isPageThemeCss } from "~shared/themes/validate-descriptor";
@@ -39,18 +39,29 @@ export function createThemeStyleSheet() {
       playhead = undefined;
     }
   }
+  function notifyMainWorldVisibility(isShown: boolean) {
+    if (typeof webFrame.executeJavaScript !== "function") return;
+    const literal = isShown ? "true" : "false";
+    void webFrame
+      .executeJavaScript(`window.__ytmdViewVisible=${literal};window.dispatchEvent(new CustomEvent("ytmd-visibility-change",{detail:${literal}}));`)
+      .catch((error: unknown) => console.debug("page-controls: visibility dispatch skipped", error));
+  }
   applyThemeStyle(cssText);
+  notifyMainWorldVisibility(isVisible);
   syncMotion();
   ipcRenderer.on("ytmView:visibilityChanged", (_event, visible: unknown) => {
     if (typeof visible !== "boolean" || visible === isVisible) return;
     isVisible = visible;
+    notifyMainWorldVisibility(isVisible);
     syncMotion();
   });
   ipcRenderer.on("themes:changed", (_event, next: unknown) => {
     if (!isPageThemeCss(next)) return;
+    const hasVisibilityChanged = next.isVisible !== isVisible;
     isVisible = next.isVisible;
     cssText = next.ytm;
     applyThemeStyle(cssText);
+    if (hasVisibilityChanged) notifyMainWorldVisibility(isVisible);
     syncMotion();
   });
 }
