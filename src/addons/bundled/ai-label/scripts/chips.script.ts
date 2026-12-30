@@ -1,5 +1,17 @@
 import { type AiSource } from "../rules";
-import { classifyChipMutations, clearDirtyTargets, type DirtyTargets } from "./chips-dirty";
+import {
+  CHIP_CLASS,
+  classifyChipMutations,
+  clearDirtyTargets,
+  findDirectChildById,
+  findDirectChip,
+  firstNonChipChild,
+  hasMeasuredBox,
+  isQuickHidden,
+  isVisible,
+  nextNonChipSibling,
+  type DirtyTargets,
+} from "./chips-dirty";
 import {
   candidateKey,
   collectItemArtists,
@@ -56,7 +68,6 @@ type RenderPlan = {
 };
 
 const GLOBAL = "__ytmdAiChips";
-const CHIP = "ytmd-ai-chip";
 const EMPTY_PAGE_CONTEXT: PageContext = { artists: [], isArtistHeader: false };
 const TOOLTIPS = {
   youtube: "Labeled as AI by YouTube Music",
@@ -73,48 +84,8 @@ function isViewHidden(): boolean {
   return document.hidden || Reflect.get(window, "__ytmdViewVisible") === false;
 }
 
-function isQuickHidden(element: Element): boolean {
-  return element.hasAttribute("hidden") || (element instanceof HTMLElement && (Boolean(element.hidden) || element.style.display === "none"));
-}
-
-function isElementHidden(element: Element, cache: WeakMap<Element, boolean>): boolean {
-  const wasHidden = cache.get(element);
-  if (wasHidden !== undefined) return wasHidden;
-  if (isQuickHidden(element)) {
-    cache.set(element, true);
-    return true;
-  }
-  if (element.parentElement && isElementHidden(element.parentElement, cache)) {
-    cache.set(element, true);
-    return true;
-  }
-  const isHidden = typeof window.getComputedStyle === "function" && window.getComputedStyle(element).display === "none";
-  cache.set(element, isHidden);
-  return isHidden;
-}
-
-function isVisible(element: Element, cache: WeakMap<Element, boolean>): boolean {
-  return !isElementHidden(element, cache);
-}
-
-function isChipNode(node: Node): boolean {
-  return node instanceof HTMLElement && node.classList.contains(CHIP);
-}
-
-function nextNonChipSibling(node: Node | null): ChildNode | null {
-  let next = node?.nextSibling ?? null;
-  while (next && isChipNode(next)) next = next.nextSibling;
-  return next;
-}
-
-function firstNonChipChild(parent: Element): ChildNode | null {
-  let child = parent.firstChild;
-  while (child && isChipNode(child)) child = child.nextSibling;
-  return child;
-}
-
 function setChipContent(chip: HTMLElement, source: AiSource, videoId: string | null, aiKey: string | null) {
-  if (chip.className !== CHIP) chip.className = CHIP;
+  if (chip.className !== CHIP_CLASS) chip.className = CHIP_CLASS;
   if (aiKey !== null) {
     if (chip.dataset.aiKey !== aiKey) chip.dataset.aiKey = aiKey;
   } else if (chip.dataset.aiKey !== undefined) {
@@ -142,7 +113,7 @@ function planChip(
   shouldRequireVisible = true
 ) {
   if (!host) return;
-  const existing = host.querySelector(`:scope > .${CHIP}`);
+  const existing = findDirectChip(host);
   if (!source) {
     if (existing) plan.removals.add(existing);
     return;
@@ -151,7 +122,7 @@ function planChip(
     if (existing) plan.removals.add(existing);
     return;
   }
-  const isExistingUsable = existing instanceof HTMLElement && (!shouldRequireVisible || isVisible(existing, plan.visibilityCache));
+  const isExistingUsable = existing !== null && (!shouldRequireVisible || isVisible(existing, plan.visibilityCache));
   if (
     isExistingUsable &&
     (aiKey === null ? existing.dataset.aiKey === undefined : existing.dataset.aiKey === aiKey) &&
@@ -166,7 +137,7 @@ function planChip(
 
 function planPlayerChip(plan: RenderPlan, state: State, host: Element | null, videoId: string | null) {
   const source = videoId ? (state.labels.get(videoId) ?? null) : null;
-  const anchor = host ? (host.querySelector(":scope > #badges") ?? firstNonChipChild(host)) : null;
+  const anchor = host ? (findDirectChildById(host, "badges") ?? firstNonChipChild(host)) : null;
   planChip(plan, host, anchor, source, videoId, null, false);
 }
 
@@ -184,12 +155,6 @@ function planMultiChip(
   return source;
 }
 
-function hasMeasuredBox(element: Element): boolean {
-  if (typeof element.getBoundingClientRect !== "function") return false;
-  const rect = element.getBoundingClientRect();
-  return rect.width > 0 || rect.height > 0;
-}
-
 function selectActiveHeader(headers: Element[], visibilityCache: WeakMap<Element, boolean>): Element | null {
   const visibleHeaders = headers.filter((header) => isVisible(header, visibilityCache));
   if (visibleHeaders.length === 0) return null;
@@ -203,7 +168,7 @@ function isPlayerOwnedChip(chip: Element): boolean {
 }
 
 function queueClearChips(plan: RenderPlan, root: Element) {
-  for (const chip of root.querySelectorAll(`.${CHIP}`)) {
+  for (const chip of root.querySelectorAll(`.${CHIP_CLASS}`)) {
     if (!isPlayerOwnedChip(chip)) plan.removals.add(chip);
   }
 }
@@ -433,7 +398,7 @@ function render(state: State) {
       }
       planTwoRowCard(plan, state, card, pageContext);
     }
-    for (const chip of container.querySelectorAll(`.${CHIP}`)) {
+    for (const chip of container.querySelectorAll(`.${CHIP_CLASS}`)) {
       if (!plan.removals.has(chip) && !isPlayerOwnedChip(chip) && !isVisible(chip, plan.visibilityCache)) plan.removals.add(chip);
     }
   }
@@ -463,7 +428,7 @@ export function runScript(payload: unknown) {
 
   if (isRecord(payload) && payload.disable === true) {
     if (current) stopState(current);
-    for (const chip of document.querySelectorAll(`.${CHIP}`)) chip.remove();
+    for (const chip of document.querySelectorAll(`.${CHIP_CLASS}`)) chip.remove();
     Reflect.deleteProperty(window, GLOBAL);
     return true;
   }
@@ -484,7 +449,7 @@ export function runScript(payload: unknown) {
 
   if (labels.size === 0 && isDirectoryEmpty(directory)) {
     if (current) stopState(current);
-    for (const chip of document.querySelectorAll(`.${CHIP}`)) chip.remove();
+    for (const chip of document.querySelectorAll(`.${CHIP_CLASS}`)) chip.remove();
     Reflect.deleteProperty(window, GLOBAL);
     return true;
   }
@@ -497,7 +462,44 @@ export function runScript(payload: unknown) {
     current.isQueued = false;
     current.labels = labels;
     current.directory = directory;
-    current.isFullDirty = true;
+    const isWatched = (element: Element | null) => element === null || current.watches.some((item) => item.element === element);
+    let hasAllWatches = current.watches.length > 0 && current.watches.every((item) => item.element.isConnected);
+    if (hasAllWatches && incomingDirectory === null) {
+      const barInfo = document.querySelector("ytmusic-app-layout>ytmusic-player-bar .content-info-wrapper");
+      const contentContainer = document.querySelector("ytmusic-app-layout#layout #content") ?? document.querySelector("ytmusic-app-layout #content");
+      if (!isWatched(barInfo) || !isWatched(contentContainer)) {
+        hasAllWatches = false;
+      } else {
+        if (!contentContainer) {
+          for (const page of document.querySelectorAll("ytmusic-browse-response, ytmusic-search-page")) {
+            if (!isWatched(page)) {
+              hasAllWatches = false;
+              break;
+            }
+          }
+        }
+        if (hasAllWatches) {
+          for (const queue of document.querySelectorAll("ytmusic-player-queue")) {
+            if (!isWatched(queue)) {
+              hasAllWatches = false;
+              break;
+            }
+          }
+        }
+      }
+    }
+    if (incomingDirectory !== null || !hasAllWatches) {
+      current.isFullDirty = true;
+    } else {
+      current.isPlayerBarDirty = true;
+      for (const item of document.querySelectorAll("ytmusic-player-queue ytmusic-player-queue-item")) {
+        current.dirtyQueueItems.add(item);
+      }
+    }
+    if (isViewHidden()) {
+      current.isPendingWhileHidden = true;
+      return true;
+    }
     render(current);
     return true;
   }

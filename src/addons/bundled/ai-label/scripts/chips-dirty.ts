@@ -6,7 +6,7 @@ export type DirtyTargets = {
   dirtyCards: Set<Element>;
 };
 
-const CHIP_CLASS = "ytmd-ai-chip";
+export const CHIP_CLASS = "ytmd-ai-chip";
 const CONTAINER_OR_HEADER_SELECTOR =
   "ytmusic-browse-response, ytmusic-search-page, ytmusic-immersive-header-renderer, ytmusic-responsive-header-renderer, ytmusic-card-shelf-renderer";
 const ROW_OR_CARD_SELECTOR = "ytmusic-responsive-list-item-renderer, ytmusic-two-row-item-renderer";
@@ -23,6 +23,62 @@ function isElementNode(node: unknown): node is Element {
 
 function isChipNode(node: Node): boolean {
   return node instanceof HTMLElement && node.classList.contains(CHIP_CLASS);
+}
+
+export function isQuickHidden(element: Element): boolean {
+  return element.hasAttribute("hidden") || (element instanceof HTMLElement && (Boolean(element.hidden) || element.style.display === "none"));
+}
+
+export function isElementHidden(element: Element, cache: WeakMap<Element, boolean>): boolean {
+  const wasHidden = cache.get(element);
+  if (wasHidden !== undefined) return wasHidden;
+  if (isQuickHidden(element)) {
+    cache.set(element, true);
+    return true;
+  }
+  if (element.parentElement && isElementHidden(element.parentElement, cache)) {
+    cache.set(element, true);
+    return true;
+  }
+  const isHidden = typeof window.getComputedStyle === "function" && window.getComputedStyle(element).display === "none";
+  cache.set(element, isHidden);
+  return isHidden;
+}
+
+export function isVisible(element: Element, cache: WeakMap<Element, boolean>): boolean {
+  return !isElementHidden(element, cache);
+}
+
+export function nextNonChipSibling(node: Node | null): ChildNode | null {
+  let next = node?.nextSibling ?? null;
+  while (next && isChipNode(next)) next = next.nextSibling;
+  return next;
+}
+
+export function firstNonChipChild(parent: Element): ChildNode | null {
+  let child = parent.firstChild;
+  while (child && isChipNode(child)) child = child.nextSibling;
+  return child;
+}
+
+export function findDirectChip(host: Element): HTMLElement | null {
+  for (let child = host.firstElementChild; child !== null; child = child.nextElementSibling) {
+    if (child instanceof HTMLElement && child.classList.contains(CHIP_CLASS)) return child;
+  }
+  return null;
+}
+
+export function findDirectChildById(host: Element, id: string): Element | null {
+  for (let child = host.firstElementChild; child !== null; child = child.nextElementSibling) {
+    if (child.id === id) return child;
+  }
+  return null;
+}
+
+export function hasMeasuredBox(element: Element): boolean {
+  if (typeof element.getBoundingClientRect !== "function") return false;
+  const rect = element.getBoundingClientRect();
+  return rect.width > 0 || rect.height > 0;
 }
 
 export function isOnlyChipChildListMutation(record: MutationRecord): boolean {

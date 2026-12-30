@@ -136,28 +136,18 @@ export function readDirectory(value: unknown): DirectorySets | null {
   });
 }
 
-function matchesArtistSet(set: Set<string>, keys: string[], combinedKeys: string[]): boolean {
-  for (const key of keys) {
-    if (key !== "" && set.has(key)) return true;
-  }
-  for (const key of combinedKeys) {
-    if (key !== "" && set.has(key)) return true;
-  }
-  return false;
-}
-
 export function resolveCandidate(dir: DirectorySets, videoId: string | null, artists: ArtistCandidate[]): AiSource | null {
   if (videoId && dir.allowedSongs.has(videoId)) return null;
   if (videoId && dir.markedSongs.has(videoId)) return "you";
 
-  const activeArtists: ArtistCandidate[] = [];
+  const activeArtists: { artist: ArtistCandidate; key: string }[] = [];
   const names: string[] = [];
   for (const artist of artists) {
     const rawName = artist.name?.trim() ?? "";
     if (rawName !== "") names.push(rawName);
     const key = rawName !== "" ? artistKey(rawName) : "";
     if (key !== "" && dir.allowedArtists.has(key)) continue;
-    activeArtists.push(artist);
+    activeArtists.push({ artist, key });
   }
 
   const combinedKeys = names.length > 1 ? [artistKey(names.join(", ")), artistKey(names.join(" & "))] : [];
@@ -166,19 +156,29 @@ export function resolveCandidate(dir: DirectorySets, videoId: string | null, art
   }
   if (artists.length > 0 && activeArtists.length === 0) return null;
 
-  const activeKeys = activeArtists.map((artist) => (artist.name ? artistKey(artist.name) : ""));
-  if (matchesArtistSet(dir.markedArtists, activeKeys, combinedKeys)) return "you";
+  for (const entry of activeArtists) {
+    if (entry.key !== "" && dir.markedArtists.has(entry.key)) return "you";
+  }
+  for (const key of combinedKeys) {
+    if (key !== "" && dir.markedArtists.has(key)) return "you";
+  }
   if (videoId && dir.cachedSongs.has(videoId)) return "youtube";
-  if (matchesArtistSet(dir.cachedArtists, activeKeys, combinedKeys)) return "artist";
+  for (const entry of activeArtists) {
+    if (entry.key !== "" && dir.cachedArtists.has(entry.key)) return "artist";
+  }
+  for (const key of combinedKeys) {
+    if (key !== "" && dir.cachedArtists.has(key)) return "artist";
+  }
 
-  for (const artist of activeArtists) {
-    const channelId = artist.channelId?.trim() ?? "";
+  for (const entry of activeArtists) {
+    const channelId = entry.artist.channelId?.trim() ?? "";
     if (CHANNEL_ID_PATTERN.test(channelId) && dir.communityChannelIds.has(channelId)) return "community";
-    if (!artist.name) continue;
-    const key = artistKey(artist.name);
-    if (key.length >= MIN_COMMUNITY_ARTIST_KEY_LENGTH && dir.communityNames.has(key)) return "community";
-    const stripped = artistKey(artist.name.replace(TOPIC_SUFFIX, ""));
-    if (stripped.length >= MIN_COMMUNITY_ARTIST_KEY_LENGTH && dir.communityNames.has(stripped)) return "community";
+    if (entry.key === "") continue;
+    if (entry.key.length >= MIN_COMMUNITY_ARTIST_KEY_LENGTH && dir.communityNames.has(entry.key)) return "community";
+    if (TOPIC_SUFFIX.test(entry.key)) {
+      const stripped = entry.key.replace(TOPIC_SUFFIX, "");
+      if (stripped.length >= MIN_COMMUNITY_ARTIST_KEY_LENGTH && dir.communityNames.has(stripped)) return "community";
+    }
   }
   for (const key of combinedKeys) {
     if (key.length >= MIN_COMMUNITY_ARTIST_KEY_LENGTH && dir.communityNames.has(key)) return "community";
@@ -313,6 +313,11 @@ export function extractPlainArtistsFromRuns(runs: unknown, fallbackText: string)
 }
 
 function dedupeArtists(artists: ArtistCandidate[]): ArtistCandidate[] {
+  if (artists.length === 0) return artists;
+  if (artists.length === 1) {
+    const single = artists[0];
+    return single && (single.channelId || (single.name && artistKey(single.name) !== "")) ? artists : [];
+  }
   const result: ArtistCandidate[] = [];
   const seen = new Set<string>();
   for (const artist of artists) {
@@ -394,9 +399,11 @@ export function extractCardShelf(card: Element, subtitleEl: Element | null): { v
     (!hasBrowseEndpoint ? videoIdFromHref(queryMainCard(card, '.title a[href*="watch?v="]')?.getAttribute("href") ?? null) : null);
 
   const subtitleRuns = getProp(data, "subtitle", "runs");
-  const firstSubtitleLabel = (firstTextSegment(subtitleRuns) || (subtitleEl?.textContent.split(BULLET_SPLIT_PATTERN)[0] ?? "")).trim().toLowerCase();
-  if (isSkippedBrowseItem(videoId, pageType, browseId, firstSubtitleLabel, true)) {
-    return { videoId: null, artists: [] };
+  if (!videoId) {
+    const firstSubtitleLabel = (firstTextSegment(subtitleRuns) || (subtitleEl?.textContent.split(BULLET_SPLIT_PATTERN)[0] ?? "")).trim().toLowerCase();
+    if (isSkippedBrowseItem(videoId, pageType, browseId, firstSubtitleLabel, true)) {
+      return { videoId: null, artists: [] };
+    }
   }
 
   let artists: ArtistCandidate[] = [];
@@ -434,23 +441,36 @@ export function extractListItem(
     ) ??
     videoIdFromHref(row.querySelector('a[href*="watch?v="]')?.getAttribute("href") ?? null);
 
-  const navBrowse = getProp(data, "navigationEndpoint", "browseEndpoint") ?? getProp(firstItem(col0Runs), "navigationEndpoint", "browseEndpoint");
-  const browseId =
-    nonEmptyString(getProp(navBrowse, "browseId")) ?? channelIdFromHref(row.querySelector('.title-column a[href*="channel/UC"]')?.getAttribute("href") ?? null);
-  const pageType = nonEmptyString(pageTypeOfBrowse(navBrowse));
+  if (!videoId) {
+    const navBrowse = getProp(data, "navigationEndpoint", "browseEndpoint") ?? getProp(firstItem(col0Runs), "navigationEndpoint", "browseEndpoint");
+    const browseId =
+      nonEmptyString(getProp(navBrowse, "browseId")) ??
+      channelIdFromHref(row.querySelector('.title-column a[href*="channel/UC"]')?.getAttribute("href") ?? null);
+    const pageType = nonEmptyString(pageTypeOfBrowse(navBrowse));
 
-  const firstSecondaryLabel = (firstTextSegment(col1Runs) || (row.querySelector(".secondary-flex-columns")?.textContent.split(BULLET_SPLIT_PATTERN)[0] ?? ""))
-    .trim()
-    .toLowerCase();
-  if (isSkippedBrowseItem(videoId, pageType, browseId, firstSecondaryLabel, false)) return { videoId: null, artists: [] };
+    const firstSecondaryLabel = (firstTextSegment(col1Runs) || (row.querySelector(".secondary-flex-columns")?.textContent.split(BULLET_SPLIT_PATTERN)[0] ?? ""))
+      .trim()
+      .toLowerCase();
+    if (isSkippedBrowseItem(videoId, pageType, browseId, firstSecondaryLabel, false)) return { videoId: null, artists: [] };
 
-  if (!videoId && (pageType === "MUSIC_PAGE_TYPE_ARTIST" || browseId?.startsWith("UC"))) {
-    const artistName = runsText(col0Runs) || (titleEl?.textContent.trim() ?? "");
-    const artists = artistName !== "" || browseId ? [{ ...(artistName ? { name: artistName } : {}), ...(browseId ? { channelId: browseId } : {}) }] : [];
-    return { videoId: null, artists };
+    if (pageType === "MUSIC_PAGE_TYPE_ARTIST" || browseId?.startsWith("UC")) {
+      const artistName = runsText(col0Runs) || (titleEl?.textContent.trim() ?? "");
+      const artists = artistName !== "" || browseId ? [{ ...(artistName ? { name: artistName } : {}), ...(browseId ? { channelId: browseId } : {}) }] : [];
+      return { videoId: null, artists };
+    }
   }
 
-  const runsList = flexColumns.slice(1).map((col) => getProp(col, "musicResponsiveListItemFlexColumnRenderer", "text", "runs"));
+  let runsList: unknown[];
+  if (flexColumns.length <= 1) {
+    runsList = [];
+  } else if (flexColumns.length === 2) {
+    runsList = [col1Runs];
+  } else {
+    runsList = [col1Runs];
+    for (let index = 2; index < flexColumns.length; index++) {
+      runsList.push(getProp(flexColumns[index], "musicResponsiveListItemFlexColumnRenderer", "text", "runs"));
+    }
+  }
   const resolved = collectItemArtists(
     runsList,
     () => {
@@ -487,8 +507,10 @@ export function extractTwoRowCard(card: Element, subtitleEl: Element | null, pag
   const pageType = nonEmptyString(pageTypeOfBrowse(browse));
 
   const subtitleRuns = getProp(data, "subtitle", "runs");
-  const firstSubtitleLabel = (firstTextSegment(subtitleRuns) || (subtitleEl?.textContent.split(BULLET_SPLIT_PATTERN)[0] ?? "")).trim().toLowerCase();
-  if (isSkippedBrowseItem(videoId, pageType, browseId, firstSubtitleLabel, true)) return { videoId: null, artists: [] };
+  if (!videoId) {
+    const firstSubtitleLabel = (firstTextSegment(subtitleRuns) || (subtitleEl?.textContent.split(BULLET_SPLIT_PATTERN)[0] ?? "")).trim().toLowerCase();
+    if (isSkippedBrowseItem(videoId, pageType, browseId, firstSubtitleLabel, true)) return { videoId: null, artists: [] };
+  }
 
   if (!videoId && (pageType === "MUSIC_PAGE_TYPE_ARTIST" || browseId?.startsWith("UC"))) {
     const titleText = runsText(getProp(data, "title", "runs")) || (card.querySelector("yt-formatted-string.title")?.textContent.trim() ?? "");

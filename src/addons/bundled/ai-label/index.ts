@@ -6,7 +6,20 @@ import { aiLabelManifest } from "./manifest";
 import { createLabelCache } from "./cache";
 import { createChecker } from "./checker";
 import { createCommunityList, type CommunityChangeEvent } from "./community";
-import { artistKey, decide, isDecidedByRules, readRules, removeRule, toggleArtist, toggleSong, type AiSource, type Rules, type Track } from "./rules";
+import {
+  artistKey,
+  decide,
+  indexRules,
+  isDecidedByRules,
+  readRules,
+  removeRule,
+  toggleArtist,
+  toggleSong,
+  type AiSource,
+  type Rules,
+  type RulesLookup,
+  type Track,
+} from "./rules";
 import { ACTIONS, LIST_PAGE, buildSections, readMode, readRemoveKey, statusText } from "./settings-ui";
 import { RESOLVE_WINDOW_MS, createSkipper } from "./skipper";
 import { createLabelStore } from "./store";
@@ -118,14 +131,22 @@ const aiLabelAddon = {
     const mode = () => readMode(ctx.settings.get("mode"));
     const isArtistRuleEnabled = () => ctx.settings.get("artistRule") === true;
     const isCommunityListOn = () => ctx.settings.get("useCommunityList") === true;
-    const rules = () => readRules((key) => ctx.settings.get(key));
+    let cachedRules: { rules: Rules; lookup: RulesLookup } | null = null;
+    const readRuleState = (): { rules: Rules; lookup: RulesLookup } => {
+      if (!cachedRules) {
+        const parsed = readRules((key) => ctx.settings.get(key));
+        cachedRules = { rules: parsed, lookup: indexRules(parsed) };
+      }
+      return cachedRules;
+    };
     const currentTrack = () => trackOf(ctx.player.getState().videoDetails);
     const syncCommunityMatch = (track: Track | null) => {
       matchedTrack = track ? { videoId: track.videoId, isMatched: community.hasMatch(track) } : null;
     };
-    const verdictFor = (track: Pick<Track, "videoId" | "artist" | "channelId">, current: Rules = rules()) =>
+    const verdictFor = (track: Pick<Track, "videoId" | "artist" | "channelId">, state: { rules: Rules; lookup: RulesLookup } = readRuleState()) =>
       decide(track, {
-        rules: current,
+        rules: state.rules,
+        lookup: state.lookup,
         label: cache.get(track.videoId)?.label ?? "unknown",
         isArtistRuleOn: isArtistRuleEnabled(),
         hasAiArtist: (name) => cache.hasAiArtist(name),
@@ -191,20 +212,21 @@ const aiLabelAddon = {
 
     const refresh = () => {
       if (!isActive) return;
-      const current = rules();
+      const ruleState = readRuleState();
+      const current = ruleState.rules;
       const now = currentTrack();
       const isOn = mode() !== "off";
       const entries = new Map<string, AiSource>();
       if (isOn) {
         for (const track of now ? [now, ...queueItems(ctx.player.getQueue())] : queueItems(ctx.player.getQueue())) {
           if (entries.has(track.videoId)) continue;
-          const verdict = verdictFor(track, current);
+          const verdict = verdictFor(track, ruleState);
           if (verdict.kind === "ai") entries.set(track.videoId, verdict.source);
         }
       }
       pushChips([...entries], isOn, current);
 
-      const nowVerdict = now ? verdictFor(now, current) : null;
+      const nowVerdict = now ? verdictFor(now, ruleState) : null;
       const badge = isOn && nowVerdict?.kind === "ai" ? { icon: "info", text: "AI", tooltip: statusText(nowVerdict) } : null;
       const badgeKey = JSON.stringify(badge);
       if (badgeKey !== shownBadge) {
@@ -245,10 +267,10 @@ const aiLabelAddon = {
         checker.want([]);
         return;
       }
-      const current = rules();
+      const ruleState = readRuleState();
       const now = currentTrack();
       const targets = [...(now ? [now] : []), ...upcomingTracks(ctx.player.getQueue(), PREFETCH_AHEAD)];
-      checker.want(targets.filter((track) => !isDecidedByRules(current, track)));
+      checker.want(targets.filter((track) => !isDecidedByRules(ruleState.rules, track, ruleState.lookup)));
     };
 
     const playAnyway = (track: Track) => {
@@ -334,13 +356,14 @@ const aiLabelAddon = {
 
     const applyRules = (changes: Partial<Rules>) => {
       for (const [key, value] of Object.entries(changes)) ctx.settings.set(key, value);
+      cachedRules = null;
       refresh();
       prefetch();
     };
 
     const handleAction = (key: string) => {
       const now = currentTrack();
-      const current = rules();
+      const current = readRuleState().rules;
       switch (key) {
         case ACTIONS.markSong:
         case ACTIONS.markArtist:
@@ -392,6 +415,7 @@ const aiLabelAddon = {
     };
 
     const onSettingChanged = () => {
+      cachedRules = null;
       if (mode() === "off") skipper.reset();
       refresh();
       prefetch();
