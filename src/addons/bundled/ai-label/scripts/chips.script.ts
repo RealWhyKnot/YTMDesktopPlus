@@ -1,16 +1,22 @@
 import { type AiSource } from "../rules";
 import {
   CHIP_CLASS,
+  applyPlan,
   classifyChipMutations,
   clearDirtyTargets,
   findDirectChildById,
   findDirectChip,
   firstNonChipChild,
   hasMeasuredBox,
+  isPlayerOwnedChip,
   isQuickHidden,
+  isViewHidden,
   isVisible,
   nextNonChipSibling,
+  queueClearChips,
+  selectActiveHeader,
   type DirtyTargets,
+  type RenderPlan,
 } from "./chips-dirty";
 import {
   candidateKey,
@@ -41,6 +47,9 @@ type State = DirtyTargets & {
   labels: Map<string, AiSource>;
   directory: DirectorySets;
   watches: Watch[];
+  rowObserver: IntersectionObserver | null;
+  deferredRows: Set<Element>;
+  readyRows: Set<Element>;
   rafId: number | null;
   isQueued: boolean;
   isPendingWhileHidden: boolean;
@@ -52,55 +61,45 @@ type State = DirtyTargets & {
   onNavigate: () => void;
 };
 
-type PlannedPlacement = {
-  host: Element;
-  anchor: ChildNode | null;
-  existing: HTMLElement | null;
-  source: AiSource;
-  videoId: string | null;
-  aiKey: string | null;
-};
-
-type RenderPlan = {
-  visibilityCache: WeakMap<Element, boolean>;
-  removals: Set<Element>;
-  placements: PlannedPlacement[];
-};
-
 const GLOBAL = "__ytmdAiChips";
+const LAZY_ROW_THRESHOLD = 40;
+const LAZY_ROW_ROOT_MARGIN = "800px 0px";
 const EMPTY_PAGE_CONTEXT: PageContext = { artists: [], isArtistHeader: false };
-const TOOLTIPS = {
-  youtube: "Labeled as AI by YouTube Music",
-  you: "Marked as AI by you",
-  artist: "Another song by this artist is labeled as AI",
-  community: "On a community AI artist list",
-} as const satisfies Record<AiSource, string>;
 
 function isState(value: unknown): value is State {
   return isRecord(value) && value.labels instanceof Map && isRecord(value.directory) && Array.isArray(value.watches) && typeof value.schedule === "function";
 }
 
-function isViewHidden(): boolean {
-  return document.hidden || Reflect.get(window, "__ytmdViewVisible") === false;
+function resetRowObserver(state: State) {
+  state.rowObserver?.disconnect();
+  state.rowObserver = null;
+  state.deferredRows.clear();
+  state.readyRows.clear();
 }
 
-function setChipContent(chip: HTMLElement, source: AiSource, videoId: string | null, aiKey: string | null) {
-  if (chip.className !== CHIP_CLASS) chip.className = CHIP_CLASS;
-  if (aiKey !== null) {
-    if (chip.dataset.aiKey !== aiKey) chip.dataset.aiKey = aiKey;
-  } else if (chip.dataset.aiKey !== undefined) {
-    delete chip.dataset.aiKey;
-  }
-  if (videoId) {
-    if (chip.dataset.videoId !== videoId) chip.dataset.videoId = videoId;
-  } else if (chip.dataset.videoId !== undefined) {
-    delete chip.dataset.videoId;
-  }
-  if (chip.dataset.source !== source) chip.dataset.source = source;
-  const tooltip = TOOLTIPS[source];
-  if (chip.title !== tooltip) chip.title = tooltip;
-  if (chip.getAttribute("aria-label") !== tooltip) chip.setAttribute("aria-label", tooltip);
-  if (chip.textContent !== "AI") chip.textContent = "AI";
+function ensureRowObserver(state: State): IntersectionObserver | null {
+  if (state.rowObserver) return state.rowObserver;
+  if (typeof IntersectionObserver !== "function") return null;
+  state.rowObserver = new IntersectionObserver(
+    (entries) => {
+      if (state.isDisposed) return;
+      let hasIntersecting = false;
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const row = entry.target;
+        state.rowObserver?.unobserve(row);
+        state.deferredRows.delete(row);
+        if (row.isConnected) {
+          state.readyRows.add(row);
+          state.dirtyRows.add(row);
+          hasIntersecting = true;
+        }
+      }
+      if (hasIntersecting) state.schedule();
+    },
+    { rootMargin: LAZY_ROW_ROOT_MARGIN }
+  );
+  return state.rowObserver;
 }
 
 function planChip(
@@ -153,24 +152,6 @@ function planMultiChip(
   const aiKey = source ? candidateKey(videoId, artists) : null;
   planChip(plan, host, anchor, source, videoId, aiKey);
   return source;
-}
-
-function selectActiveHeader(headers: Element[], visibilityCache: WeakMap<Element, boolean>): Element | null {
-  const visibleHeaders = headers.filter((header) => isVisible(header, visibilityCache));
-  if (visibleHeaders.length === 0) return null;
-  if (visibleHeaders.length === 1) return visibleHeaders[0] ?? null;
-  const measured = visibleHeaders.filter(hasMeasuredBox);
-  return measured[0] ?? visibleHeaders[0] ?? null;
-}
-
-function isPlayerOwnedChip(chip: Element): boolean {
-  return chip.closest("ytmusic-player-bar, ytmusic-player-queue") !== null;
-}
-
-function queueClearChips(plan: RenderPlan, root: Element) {
-  for (const chip of root.querySelectorAll(`.${CHIP_CLASS}`)) {
-    if (!isPlayerOwnedChip(chip)) plan.removals.add(chip);
-  }
 }
 
 function planImmersiveHeader(plan: RenderPlan, state: State, header: Element): PageContext {
@@ -248,18 +229,6 @@ function planTwoRowCard(plan: RenderPlan, state: State, card: Element, pageConte
   planMultiChip(plan, state, host, subtitleEl, videoId, artists);
 }
 
-function applyPlan(plan: RenderPlan) {
-  for (const chip of plan.removals) chip.remove();
-  for (const item of plan.placements) {
-    const chip = item.existing ?? document.createElement("span");
-    setChipContent(chip, item.source, item.videoId, item.aiKey);
-    if (!chip.isConnected) {
-      const before = item.anchor?.parentNode === item.host ? item.anchor : null;
-      item.host.insertBefore(chip, before);
-    }
-  }
-}
-
 function renderPlayerBar(plan: RenderPlan, state: State, watchElement?: (element: Element | null, options: MutationObserverInit) => void) {
   const bar = document.querySelector("ytmusic-app-layout>ytmusic-player-bar");
   if (!bar) return;
@@ -280,16 +249,35 @@ function renderIncremental(state: State) {
     const videoId = isRecord(data) ? nonEmptyString(data.videoId) : null;
     planPlayerChip(plan, state, item.querySelector(".byline-wrapper"), videoId);
   }
+  let unreadyCount = 0;
   for (const row of state.dirtyRows) {
-    if (!row.isConnected) continue;
+    if (!state.readyRows.has(row)) unreadyCount++;
+  }
+  const shouldDeferBatch = unreadyCount > LAZY_ROW_THRESHOLD;
+  for (const row of state.dirtyRows) {
+    const isReady = state.readyRows.delete(row);
+    if (!row.isConnected) {
+      state.deferredRows.delete(row);
+      continue;
+    }
+    if (!isReady && state.deferredRows.has(row)) continue;
     const container = row.closest("ytmusic-browse-response, ytmusic-search-page");
     if (!container) continue;
+    if (!isReady && shouldDeferBatch && hasMeasuredBox(container)) {
+      const observer = ensureRowObserver(state);
+      if (observer) {
+        state.deferredRows.add(row);
+        observer.observe(row);
+        continue;
+      }
+    }
     if (!isVisible(container, plan.visibilityCache) || isQuickHidden(row)) {
       queueClearChips(plan, row);
       continue;
     }
     planListItem(plan, state, row, state.containerContexts.get(container) ?? EMPTY_PAGE_CONTEXT, state.cardArtistsMap);
   }
+  state.readyRows.clear();
   for (const card of state.dirtyCards) {
     if (!card.isConnected) continue;
     const container = card.closest("ytmusic-browse-response, ytmusic-search-page");
@@ -311,6 +299,7 @@ function render(state: State) {
     return;
   }
   clearDirtyTargets(state);
+  resetRowObserver(state);
 
   state.watches = state.watches.filter((item) => {
     if (item.element.isConnected) return true;
@@ -384,9 +373,16 @@ function render(state: State) {
       }
       cardArtistsMap.set(card, planCardShelf(plan, state, card));
     }
-    for (const row of container.querySelectorAll("ytmusic-responsive-list-item-renderer")) {
+    const rows = container.querySelectorAll("ytmusic-responsive-list-item-renderer");
+    const rowObserver = rows.length > LAZY_ROW_THRESHOLD && hasMeasuredBox(container) ? ensureRowObserver(state) : null;
+    for (const row of rows) {
       if (isQuickHidden(row)) {
         queueClearChips(plan, row);
+        continue;
+      }
+      if (rowObserver) {
+        state.deferredRows.add(row);
+        rowObserver.observe(row);
         continue;
       }
       planListItem(plan, state, row, pageContext, cardArtistsMap);
@@ -399,7 +395,12 @@ function render(state: State) {
       planTwoRowCard(plan, state, card, pageContext);
     }
     for (const chip of container.querySelectorAll(`.${CHIP_CLASS}`)) {
-      if (!plan.removals.has(chip) && !isPlayerOwnedChip(chip) && !isVisible(chip, plan.visibilityCache)) plan.removals.add(chip);
+      if (plan.removals.has(chip) || isPlayerOwnedChip(chip)) continue;
+      if (state.deferredRows.size > 0) {
+        const chipRow = chip.closest("ytmusic-responsive-list-item-renderer");
+        if (chipRow && state.deferredRows.has(chipRow)) continue;
+      }
+      if (!isVisible(chip, plan.visibilityCache)) plan.removals.add(chip);
     }
   }
 
@@ -408,6 +409,7 @@ function render(state: State) {
 
 function stopState(state: State) {
   state.isDisposed = true;
+  resetRowObserver(state);
   for (const watch of state.watches) watch.observer.disconnect();
   state.watches = [];
   window.removeEventListener("yt-navigate-finish", state.onNavigate);
@@ -508,6 +510,9 @@ export function runScript(payload: unknown) {
     labels,
     directory,
     watches: [],
+    rowObserver: null,
+    deferredRows: new Set(),
+    readyRows: new Set(),
     rafId: null,
     isQueued: false,
     isPendingWhileHidden: false,

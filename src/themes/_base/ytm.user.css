@@ -176,8 +176,7 @@ ytmusic-player-bar .image {
   border-radius: var(--radius);
 }
 
-ytmusic-player-queue-item,
-ytmusic-responsive-list-item-renderer {
+ytmusic-player-queue-item {
   transition: background-color var(--motion-fast) var(--ease);
 }
 
@@ -194,7 +193,7 @@ ytmusic-player-queue-item[selected] {
 }
 
 @container style(--ytmd-scene) {
-  .background-gradient.ytmusic-browse-response,
+  body .background-gradient.ytmusic-browse-response,
   ytmusic-player-page:not([is-fullscreen]) {
     background: linear-gradient(color-mix(in srgb, var(--bg) 30%, transparent) 0 100%), var(--ytmd-scene) !important;
   }
@@ -301,7 +300,7 @@ ytmusic-player-queue-item[selected] {
   }
 
   ytmusic-player-bar,
-  #player-bar-background {
+  body #player-bar-background {
     background: var(--ytmd-deck, var(--bg-raised)) !important;
   }
 
@@ -356,7 +355,7 @@ ytmusic-player-queue-item[selected] {
 
 @container style(--ytmd-light) {
   body,
-  .background-gradient.ytmusic-browse-response {
+  body .background-gradient.ytmusic-browse-response {
     background: transparent !important;
   }
 
@@ -410,6 +409,11 @@ ytmusic-player-queue-item[selected] {
   }
 
   @container style(--ytmd-cycle) {
+    ytmusic-app-layout > #content::before,
+    ytmusic-player-page:not([is-fullscreen])::before {
+      will-change: transform;
+    }
+
     ytmusic-app-layout[player-page-open]::before,
     ytmusic-app-layout[player-page-open] > #content::before,
     ytmusic-app-layout[player-page-open] > #content::after,

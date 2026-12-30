@@ -1,3 +1,5 @@
+import type { AiSource } from "../rules";
+
 export type DirtyTargets = {
   isFullDirty: boolean;
   isPlayerBarDirty: boolean;
@@ -7,12 +9,22 @@ export type DirtyTargets = {
 };
 
 export const CHIP_CLASS = "ytmd-ai-chip";
+const TOOLTIPS = {
+  youtube: "Labeled as AI by YouTube Music",
+  you: "Marked as AI by you",
+  artist: "Another song by this artist is labeled as AI",
+  community: "On a community AI artist list",
+} as const satisfies Record<AiSource, string>;
 const CONTAINER_OR_HEADER_SELECTOR =
   "ytmusic-browse-response, ytmusic-search-page, ytmusic-immersive-header-renderer, ytmusic-responsive-header-renderer, ytmusic-card-shelf-renderer";
 const ROW_OR_CARD_SELECTOR = "ytmusic-responsive-list-item-renderer, ytmusic-two-row-item-renderer";
 const HOST_SELECTOR = "div.title-column, span.substring-group, div.subtitle-container, div.strapline, .byline-wrapper, h1";
 const HOST_OR_CHIP_SELECTOR = `${HOST_SELECTOR}, .${CHIP_CLASS}`;
 const RELEVANT_DESCENDANT_SELECTOR = `${CONTAINER_OR_HEADER_SELECTOR}, ${ROW_OR_CARD_SELECTOR}, ${HOST_OR_CHIP_SELECTOR}`;
+const IGNORED_ROW_UI_SELECTOR =
+  "tp-yt-paper-ripple, yt-touch-feedback-shape, ytmusic-menu-renderer, ytmusic-like-button-renderer, ytmusic-play-button-renderer, ytmusic-item-thumbnail-overlay-renderer, ytmusic-thumbnail-renderer, tp-yt-paper-tooltip, yt-interaction, yt-icon, svg";
+const IGNORED_TRANSIENT_NODE_SELECTOR =
+  "ytmusic-continuation-item-renderer, tp-yt-paper-spinner, tp-yt-paper-spinner-lite, tp-yt-paper-tooltip, yt-interaction, tp-yt-paper-ripple";
 
 function isElementNode(node: unknown): node is Element {
   return (
@@ -79,6 +91,90 @@ export function hasMeasuredBox(element: Element): boolean {
   if (typeof element.getBoundingClientRect !== "function") return false;
   const rect = element.getBoundingClientRect();
   return rect.width > 0 || rect.height > 0;
+}
+
+export function isViewHidden(): boolean {
+  return document.hidden || Reflect.get(window, "__ytmdViewVisible") === false;
+}
+
+export function isPlayerOwnedChip(chip: Element): boolean {
+  return chip.closest("ytmusic-player-bar, ytmusic-player-queue") !== null;
+}
+
+export function setChipContent(chip: HTMLElement, source: AiSource, videoId: string | null, aiKey: string | null) {
+  if (chip.className !== CHIP_CLASS) chip.className = CHIP_CLASS;
+  if (aiKey !== null) {
+    if (chip.dataset.aiKey !== aiKey) chip.dataset.aiKey = aiKey;
+  } else if (chip.dataset.aiKey !== undefined) {
+    delete chip.dataset.aiKey;
+  }
+  if (videoId) {
+    if (chip.dataset.videoId !== videoId) chip.dataset.videoId = videoId;
+  } else if (chip.dataset.videoId !== undefined) {
+    delete chip.dataset.videoId;
+  }
+  if (chip.dataset.source !== source) chip.dataset.source = source;
+  const tooltip = TOOLTIPS[source];
+  if (chip.title !== tooltip) chip.title = tooltip;
+  if (chip.getAttribute("aria-label") !== tooltip) chip.setAttribute("aria-label", tooltip);
+  if (chip.textContent !== "AI") chip.textContent = "AI";
+}
+
+export type PlannedPlacement = {
+  host: Element;
+  anchor: ChildNode | null;
+  existing: HTMLElement | null;
+  source: AiSource;
+  videoId: string | null;
+  aiKey: string | null;
+};
+
+export type RenderPlan = {
+  visibilityCache: WeakMap<Element, boolean>;
+  removals: Set<Element>;
+  placements: PlannedPlacement[];
+};
+
+export function selectActiveHeader(headers: Element[], visibilityCache: WeakMap<Element, boolean>): Element | null {
+  const visibleHeaders = headers.filter((header) => isVisible(header, visibilityCache));
+  if (visibleHeaders.length === 0) return null;
+  if (visibleHeaders.length === 1) return visibleHeaders[0] ?? null;
+  const measured = visibleHeaders.filter(hasMeasuredBox);
+  return measured[0] ?? visibleHeaders[0] ?? null;
+}
+
+export function queueClearChips(plan: RenderPlan, root: Element) {
+  for (const chip of root.querySelectorAll(`.${CHIP_CLASS}`)) {
+    if (!isPlayerOwnedChip(chip)) plan.removals.add(chip);
+  }
+}
+
+export function applyPlan(plan: RenderPlan) {
+  for (const chip of plan.removals) chip.remove();
+  for (const item of plan.placements) {
+    const chip = item.existing ?? document.createElement("span");
+    setChipContent(chip, item.source, item.videoId, item.aiKey);
+    if (!chip.isConnected) {
+      const before = item.anchor?.parentNode === item.host ? item.anchor : null;
+      item.host.insertBefore(chip, before);
+    }
+  }
+}
+
+function isIgnoredTransientNode(node: Node): boolean {
+  if (!isElementNode(node)) return node.nodeType === 3 && (node.textContent ?? "").trim().length === 0;
+  return node.matches(IGNORED_TRANSIENT_NODE_SELECTOR) && node.querySelector(RELEVANT_DESCENDANT_SELECTOR) === null;
+}
+
+function isIgnoredRowUiMutation(target: Element, record: MutationRecord): boolean {
+  if (target.closest(IGNORED_ROW_UI_SELECTOR) === null) return false;
+  for (const node of record.addedNodes) {
+    if (isElementNode(node) && (node.matches(HOST_OR_CHIP_SELECTOR) || node.querySelector(HOST_OR_CHIP_SELECTOR) !== null)) return false;
+  }
+  for (const node of record.removedNodes) {
+    if (isElementNode(node) && (node.matches(HOST_OR_CHIP_SELECTOR) || node.querySelector(HOST_OR_CHIP_SELECTOR) !== null)) return false;
+  }
+  return true;
 }
 
 export function isOnlyChipChildListMutation(record: MutationRecord): boolean {
@@ -156,7 +252,14 @@ function classifyQueueChildList(targets: DirtyTargets, record: MutationRecord): 
 
 function classifyBrowseChildList(targets: DirtyTargets, record: MutationRecord): boolean {
   let hasWork = false;
-  let isOnlyItemAdditions = record.removedNodes.length === 0 && record.addedNodes.length > 0;
+  let hasOnlyIgnoredRemovals = true;
+  for (const node of record.removedNodes) {
+    if (!isIgnoredTransientNode(node)) {
+      hasOnlyIgnoredRemovals = false;
+      break;
+    }
+  }
+  let isOnlyItemAdditions = hasOnlyIgnoredRemovals && (record.addedNodes.length > 0 || record.removedNodes.length > 0);
   if (isOnlyItemAdditions) {
     for (const node of record.addedNodes) {
       if (!isElementNode(node)) {
@@ -164,6 +267,7 @@ function classifyBrowseChildList(targets: DirtyTargets, record: MutationRecord):
         isOnlyItemAdditions = false;
         break;
       }
+      if (isIgnoredTransientNode(node)) continue;
       if (node.matches(CONTAINER_OR_HEADER_SELECTOR) || node.querySelector(CONTAINER_OR_HEADER_SELECTOR) !== null) {
         isOnlyItemAdditions = false;
         break;
@@ -247,12 +351,14 @@ export function classifyChipMutations(targets: DirtyTargets, records: readonly M
 
     const row = target.closest("ytmusic-responsive-list-item-renderer");
     if (row) {
+      if (isIgnoredRowUiMutation(target, record)) continue;
       targets.dirtyRows.add(row);
       hasWork = true;
       continue;
     }
     const card = target.closest("ytmusic-two-row-item-renderer");
     if (card) {
+      if (isIgnoredRowUiMutation(target, record)) continue;
       targets.dirtyCards.add(card);
       hasWork = true;
       continue;

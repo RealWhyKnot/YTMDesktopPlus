@@ -4,6 +4,7 @@ import type { ActiveTheme, ThemeCss, ThemeDescriptor, ThemeManifest, ThemeTokens
 import { CONTRAST_PAIRS, contrast, resolveToken } from "~shared/themes/contrast";
 import { isSeasonChoice, seasonOn, untilMidnight, type SeasonChoice } from "~shared/themes/seasons";
 import { bundleThemeFile, inlineAsset } from "./css-bundle";
+import { analyzeRootCss, resolveStyleContainers } from "./resolve-style-containers";
 import { BASE_LAYER_FOLDER, scanThemeFolder, scanThemes, type ThemeScan } from "./loader";
 import { themeApiSupported, themeSatisfiesApp } from "./validate-manifest";
 import { createTheme, duplicateTheme } from "./scaffold";
@@ -357,6 +358,7 @@ export class ThemeManager {
     const app = this.collect(active, ["appStyles"]);
     const ytm = this.collect(active, ["ytmStyles"]);
 
+    let ytmUserCss = "";
     if (active) {
       const appAndSharedTokens: ThemeTokens = {
         ...parseTokens(shared.css),
@@ -370,9 +372,12 @@ export class ThemeManager {
       this.applyPalette(active, base, appAndSharedTokens);
       active.descriptor.watching = active.descriptor.origin === "user" || this.services.watchBundled === true;
       active.isDescribed = true;
+
+      const rawYtmUserCss = (base.ytmUserCss ??= this.baseFile("ytm.user.css"));
+      const ytmCascade = analyzeRootCss([base.appCss, base.ytmTokensCss, rawYtmUserCss, shared.css, ytm.css].filter(Boolean).join("\n"));
+      ytmUserCss = resolveStyleContainers(rawYtmUserCss, ytmCascade.tokens, ytmCascade.dynamicTokens);
     }
 
-    const ytmUserCss = active ? (base.ytmUserCss ??= this.baseFile("ytm.user.css")) : "";
     const addonUiCss = (base.addonUiCss ??= this.baseFile("addon-ui.css"));
     this.css = {
       app: [base.appCss, shared.css, app.css].filter(Boolean).join("\n"),
