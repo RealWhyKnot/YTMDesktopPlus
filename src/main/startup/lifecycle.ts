@@ -31,6 +31,8 @@ export function installLifecycle(context: MainContext): void {
     tuneSession(ytmSession, {
       preconnectUrls: [
         { url: "https://music.youtube.com", numSockets: 4 },
+        { url: "https://lh3.googleusercontent.com", numSockets: 4 },
+        { url: "https://i.ytimg.com", numSockets: 2 },
         { url: "https://s.ytimg.com", numSockets: 2 },
         { url: "https://www.gstatic.com", numSockets: 2 },
       ],

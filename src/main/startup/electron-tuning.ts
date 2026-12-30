@@ -23,9 +23,10 @@ export const DISABLED_CHROMIUM_FEATURES = [
   "InterestGroupStorage",
   "HeavyAdIntervention",
   "LiveCaption",
+  "UseEcoQoSForBackgroundProcess",
 ] as const;
 
-const V8_STARTUP_FLAGS = ["--optimize-for-size"] as const;
+const V8_STARTUP_FLAGS: readonly string[] = [];
 
 type SwitchEntry = readonly [name: string, value?: string];
 
@@ -37,6 +38,8 @@ const STARTUP_SWITCHES: readonly SwitchEntry[] = [
   ["disable-client-side-phishing-detection"],
   ["disable-default-apps"],
   ["disable-speech-api"],
+  ["disable-renderer-backgrounding"],
+  ["disable-backgrounding-occluded-windows"],
   ["no-pings"],
   ["disk-cache-size", "104857600"],
   ["media-cache-size", "52428800"],
@@ -100,7 +103,9 @@ export function applyElectronStartupSwitches(commandLine: StartupCommandLine): v
     .map((flag) => flag.trim())
     .filter((flag) => flag.length > 0);
   const mergedJsFlags = [...new Set([...existingJsFlags, ...V8_STARTUP_FLAGS])];
-  commandLine.appendSwitch("js-flags", mergedJsFlags.join(" "));
+  if (mergedJsFlags.length > 0) {
+    commandLine.appendSwitch("js-flags", mergedJsFlags.join(" "));
+  }
 }
 
 export function tuneSession(targetSession: TunableSession, options?: TuneSessionOptions): void {

@@ -50,6 +50,7 @@ export function createAppWindow(options: AppWindowOptions): BrowserWindow {
         webPreferences: {
           sandbox: true,
           contextIsolation: true,
+          v8CacheOptions: "bypassHeatCheck",
           spellcheck: false,
           enableWebSQL: false,
           webgl: false,

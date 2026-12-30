@@ -143,6 +143,10 @@ export class AdBlocker implements Integration {
     if (blocker.isBlockingEnabled(this.session)) return;
 
     blocker.enableBlockingInSession(this.session);
+    const webRequest: unknown = Reflect.get(this.session, "webRequest");
+    if (isRecord(webRequest) && typeof webRequest.onHeadersReceived === "function") {
+      this.session.webRequest.onHeadersReceived({ urls: ["<all_urls>"], types: ["mainFrame", "subFrame"] }, blocker.onHeadersReceived);
+    }
     log.info("Ad blocker started");
   }
 
