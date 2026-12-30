@@ -115,12 +115,6 @@ function position(seconds: number, duration: number, canPlayLive = false): Playh
   return { ratio, seconds: elapsed, duration };
 }
 
-function sliderPosition(): Playhead | null {
-  const slider = document.querySelector("ytmusic-player-bar #progress-bar");
-  const value = slider?.getAttribute("aria-valuenow")?.trim();
-  return value ? position(Number(value), Number(slider?.getAttribute("aria-valuemax"))) : null;
-}
-
 function setRuleProperty(style: CSSStyleDeclaration, name: string, value: string) {
   if (value === "") {
     if (style.getPropertyValue(name) !== "") style.removeProperty(name);
@@ -156,6 +150,7 @@ export function followThemePlayhead(signal: AbortSignal, initialCss?: string): T
   let player: HTMLElement | null = null;
   let visibleLayer: LayerKind | null = null;
   let cachedVideo: HTMLVideoElement | null = null;
+  let cachedSlider: Element | null = null;
   let flowParams = hasCycle ? null : readFlowParams(initialCss);
   let lastFlowCycle: number | null = null;
   let lastTickAt: number | null = null;
@@ -179,6 +174,12 @@ export function followThemePlayhead(signal: AbortSignal, initialCss?: string): T
     return cachedVideo;
   }
 
+  function currentSliderPosition(): Playhead | null {
+    if (!cachedSlider?.isConnected) cachedSlider = document.querySelector("ytmusic-player-bar #progress-bar");
+    const value = cachedSlider?.getAttribute("aria-valuenow")?.trim();
+    return value ? position(Number(value), Number(cachedSlider?.getAttribute("aria-valuemax"))) : null;
+  }
+
   function update(video: HTMLVideoElement | null, isTick = false) {
     if (document.hidden || reducedMotion.matches) {
       stopMotion();
@@ -199,7 +200,7 @@ export function followThemePlayhead(signal: AbortSignal, initialCss?: string): T
       if (player) layoutObserver.observe(player, { attributes: true, attributeFilter: ["is-fullscreen"] });
     }
 
-    const playhead = video && !Number.isNaN(video.duration) ? position(video.currentTime, video.duration, hasCycle) : sliderPosition();
+    const playhead = video && !Number.isNaN(video.duration) ? position(video.currentTime, video.duration, hasCycle) : currentSliderPosition();
     const isPlayerOpen = player !== null && browse?.parentElement?.hasAttribute("player-page-open") === true;
     const target = isPlayerOpen ? player : browse;
     if (hasCycle) {

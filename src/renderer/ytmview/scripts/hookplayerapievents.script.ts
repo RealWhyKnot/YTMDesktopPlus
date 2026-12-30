@@ -13,8 +13,11 @@ export function runScript() {
     optionalPageCall(bridge, "reportContractMiss", what, error ? detail : undefined);
   }
 
+  let cachedLikeButton: Element | null = null;
+
   function likeStatusFor(state: unknown, videoId: unknown) {
-    const renderer = playerBar?.querySelector("ytmusic-like-button-renderer");
+    if (!cachedLikeButton?.isConnected) cachedLikeButton = playerBar?.querySelector("ytmusic-like-button-renderer") ?? null;
+    const renderer = cachedLikeButton;
     if (!renderer) miss("ytmusic-like-button-renderer");
     const fallback = pageMember(renderer, "data", "likeStatus") ?? "UNKNOWN";
     const stored = typeof videoId === "string" ? pageMember(state, "likeStatus", "videos", videoId) : undefined;
@@ -24,6 +27,9 @@ export function runScript() {
 
   let sentQueue: unknown;
   let sentPlayer: unknown[] | null = null;
+  let lastRawPlayer: unknown;
+  let lastRawLikeStatus: unknown;
+  let lastProgress: unknown;
   let isFlushPending = false;
 
   function sendStoreState() {
@@ -31,15 +37,19 @@ export function runScript() {
     try {
       const state = pageRecord(pageCall(ytmStore, "getState"));
       if (!state) throw new Error("Player state is unavailable");
-      if (state.queue !== sentQueue) {
+      const hasQueueChanged = state.queue !== sentQueue;
+      if (hasQueueChanged) {
         sentQueue = state.queue;
         pageCall(bridge, "sendQueueUpdate", pageCall(window, "__ytmdProjectQueue", state.queue));
       }
+      if (!hasQueueChanged && sentPlayer !== null && state.player === lastRawPlayer && state.likeStatus === lastRawLikeStatus) return;
       const response = pageRecord(pageCall(playerApi, "getPlayerResponse"));
       const videoId = pageMember(response?.videoDetails, "videoId");
       const playerState = pageRecord(state.player);
       if (!playerState) throw new Error("Player state fields are unavailable");
       const player = [likeStatusFor(state, videoId), playerState.volume, playerState.muted, playerState.adPlaying];
+      lastRawPlayer = state.player;
+      lastRawLikeStatus = state.likeStatus;
       const previous = sentPlayer;
       if (previous === null || player.some((value, index) => value !== previous[index])) {
         sentPlayer = player;
@@ -57,6 +67,8 @@ export function runScript() {
   }
 
   pageCall(playerApi, "addEventListener", "onVideoProgress", (progress: unknown) => {
+    if (Object.is(progress, lastProgress)) return;
+    lastProgress = progress;
     pageCall(bridge, "sendVideoProgress", progress);
   });
   pageCall(playerApi, "addEventListener", "onStateChange", (state: unknown) => {
@@ -65,6 +77,8 @@ export function runScript() {
   pageCall(playerApi, "addEventListener", "onVideoDataChange", (event: unknown) => {
     const dataEvent = pageRecord(event);
     if (dataEvent?.playertype !== 1 || (dataEvent.type !== "dataloaded" && dataEvent.type !== "dataupdated")) return;
+    lastRawPlayer = undefined;
+    lastRawLikeStatus = undefined;
 
     try {
       const response = pageRecord(pageCall(playerApi, "getPlayerResponse"));

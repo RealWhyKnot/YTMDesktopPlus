@@ -10,3 +10,12 @@
 #history-link .history-button.ytmd-history-button {
   display: inline-block !important;
 }
+
+ytmusic-browse-response ytmusic-section-list-renderer > #contents > ytmusic-shelf-renderer:nth-child(n + 3) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 36rem;
+}
+
+ytmusic-browse-response ytmusic-shelf-renderer ytmusic-responsive-list-item-renderer {
+  contain: layout style;
+}

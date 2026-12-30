@@ -94,7 +94,20 @@ export function runScript() {
     };
   }
 
+  let observedTarget: Element | null = null;
+
+  function tightenObserver() {
+    if (!state.appObserver) return;
+    const player = document.querySelector("ytmusic-player");
+    if (player && player !== observedTarget) {
+      state.appObserver.disconnect();
+      observedTarget = player;
+      state.appObserver.observe(player, { childList: true, subtree: true });
+    }
+  }
+
   function overrideVideoPause() {
+    tightenObserver();
     if (state.video?.isConnected) return;
 
     const video = document.querySelector("video");
@@ -125,6 +138,7 @@ export function runScript() {
     const target = document.querySelector("ytmusic-player") ?? document.querySelector("ytmusic-app");
     if (!target) return false;
 
+    observedTarget = target;
     overrideVideoPause();
     state.appObserver = new MutationObserver(overrideVideoPause);
     state.appObserver.observe(target, { childList: true, subtree: true });
