@@ -118,30 +118,45 @@ if (props.isMainWindow) {
           class="app-button badge-button"
           :data-active="badge.active"
           tabindex="1"
-          :title="badge.tooltip || badge.text"
+          :aria-label="badge.tooltip?.trim() || badge.text?.trim() || badge.addonId"
+          :title="badge.tooltip?.trim() || badge.text?.trim() || badge.addonId"
           @click="badgeClicked(badge.addonId)"
         >
           <TitleBarIcon :name="badge.icon" />
           <span v-if="badge.text" class="badge-text">{{ badge.text }}</span>
         </button>
-        <button v-if="hasHomeButton" class="app-button" tabindex="2" @click="navigateToDefault">
+        <button v-if="hasHomeButton" class="app-button" tabindex="2" aria-label="Home" title="Home" @click="navigateToDefault">
           <TitleBarIcon name="home" />
         </button>
-        <button v-if="hasSettingsButton" class="app-button" tabindex="3" @click="openSettingsWindow">
+        <button v-if="hasSettingsButton" class="app-button" tabindex="3" aria-label="Settings" title="Settings" @click="openSettingsWindow">
           <TitleBarIcon name="settings" />
         </button>
       </div>
       <div v-if="!wcoVisible" class="windows-action-buttons">
-        <button v-if="hasMinimizeButton" class="action-button window-minimize" tabindex="4" @click="minimizeWindow">
+        <button v-if="hasMinimizeButton" class="action-button window-minimize" tabindex="4" aria-label="Minimize" title="Minimize" @click="minimizeWindow">
           <TitleBarIcon name="remove" :stroke-width="1.2" />
         </button>
-        <button v-if="hasMaximizeButton && !windowMaximized" class="action-button window-maximize" tabindex="5" @click="maximizeWindow">
+        <button
+          v-if="hasMaximizeButton && !windowMaximized"
+          class="action-button window-maximize"
+          tabindex="5"
+          aria-label="Maximize"
+          title="Maximize"
+          @click="maximizeWindow"
+        >
           <TitleBarIcon name="square" :stroke-width="1.2" />
         </button>
-        <button v-if="hasMinimizeButton && windowMaximized" class="action-button window-restore" tabindex="6" @click="restoreWindow">
+        <button
+          v-if="hasMinimizeButton && windowMaximized"
+          class="action-button window-restore"
+          tabindex="6"
+          aria-label="Restore"
+          title="Restore"
+          @click="restoreWindow"
+        >
           <TitleBarIcon name="filter_none" :stroke-width="1.2" />
         </button>
-        <button class="action-button window-close" tabindex="7" @click="closeWindow">
+        <button class="action-button window-close" tabindex="7" aria-label="Close" title="Close" @click="closeWindow">
           <TitleBarIcon name="close" :stroke-width="1.2" />
         </button>
       </div>

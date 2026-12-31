@@ -149,9 +149,9 @@ function selectChanged(event: Event) {
     <div v-if="type == 'file'" class="file-picker">
       <input ref="fileInput" :disabled="disabled" type="file" accept=".css" :data-setting="bindSetting" @change="$emit('file-change', $event)" />
       <div class="file-input-button">
-        <button class="choose" @click="fileInput?.click()"><UiIcon name="file_open" /></button>
+        <button class="choose" aria-label="Choose file" title="Choose file" @click="fileInput?.click()"><UiIcon name="file_open" /></button>
         <input :disabled="disabled" type="text" readonly class="path" placeholder="No file chosen" :value="value" />
-        <button v-if="value" class="remove" @click="$emit('clear')"><UiIcon name="delete" /></button>
+        <button v-if="value" class="remove" aria-label="Clear file" title="Clear file" @click="$emit('clear')"><UiIcon name="delete" /></button>
       </div>
     </div>
     <select

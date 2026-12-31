@@ -101,7 +101,9 @@ function formatLastUsed(lastUsed?: number) {
             <td class="version">{{ authToken.appVersion }}</td>
             <td class="last-used">{{ formatLastUsed(authToken.lastUsed) }}</td>
             <td class="controls">
-              <button @click="deleteCompanionAuthToken(authToken.appId)"><UiIcon name="delete" /></button>
+              <button :aria-label="`Remove ${authToken.appName.trim() || authToken.appId}`" title="Remove" @click="deleteCompanionAuthToken(authToken.appId)">
+                <UiIcon name="delete" />
+              </button>
             </td>
           </tr>
         </tbody>

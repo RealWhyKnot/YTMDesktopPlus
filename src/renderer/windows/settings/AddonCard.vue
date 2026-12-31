@@ -255,6 +255,7 @@ async function copyRecentLog() {
   color: var(--text);
   border: none;
   border-radius: var(--radius);
+  min-height: 36px;
   padding: 8px 14px;
   cursor: pointer;
 }
@@ -269,6 +270,7 @@ async function copyRecentLog() {
   display: flex;
   align-items: center;
   gap: 2px;
+  min-height: 24px;
   margin: var(--space-sm) 0 0 0;
   background: none;
   border: none;
@@ -323,6 +325,7 @@ async function copyRecentLog() {
   display: inline-flex;
   align-items: center;
   gap: 2px;
+  min-height: 24px;
   margin-left: 8px;
   background: none;
   border: none;
