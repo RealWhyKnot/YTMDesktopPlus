@@ -99,29 +99,45 @@ function clip(text: string): string {
 }
 
 function listFields(rules: Rules, songs: SongList, artists: ArtistList, limit: number, moreKey: string): AddonSettingsField[] {
-  const entries = [
-    ...rules[songs].map((rule) => ({
-      at: rule.at,
-      field: {
+  const songRules = rules[songs];
+  const artistRules = rules[artists];
+  const entries: ({ at: number; kind: "song"; index: number } | { at: number; kind: "artist"; index: number })[] = [];
+  for (let index = 0; index < songRules.length; index++) {
+    const rule = songRules[index];
+    if (rule) entries.push({ at: rule.at, kind: "song", index });
+  }
+  for (let index = 0; index < artistRules.length; index++) {
+    const rule = artistRules[index];
+    if (rule) entries.push({ at: rule.at, kind: "artist", index });
+  }
+  entries.sort((left, right) => right.at - left.at);
+  const fields: AddonSettingsField[] = [];
+  const visibleCount = Math.min(limit, entries.length);
+  for (let i = 0; i < visibleCount; i++) {
+    const entry = entries[i];
+    if (!entry) continue;
+    if (entry.kind === "song") {
+      const rule = songRules[entry.index];
+      if (!rule) continue;
+      fields.push({
         key: removeKey(songs, rule.videoId),
         type: "button",
         label: clip(rule.title || rule.videoId),
         description: clip(rule.artist ? `Song by ${rule.artist}` : "Song"),
         buttonText: "Remove",
-      } satisfies AddonSettingsField,
-    })),
-    ...rules[artists].map((rule) => ({
-      at: rule.at,
-      field: {
+      });
+    } else {
+      const rule = artistRules[entry.index];
+      if (!rule) continue;
+      fields.push({
         key: removeKey(artists, rule.name),
         type: "button",
         label: clip(rule.name),
         description: "Artist",
         buttonText: "Remove",
-      } satisfies AddonSettingsField,
-    })),
-  ].sort((left, right) => right.at - left.at);
-  const fields: AddonSettingsField[] = entries.slice(0, limit).map((entry) => entry.field);
+      });
+    }
+  }
   const hidden = entries.length - fields.length;
   if (hidden > 0) fields.push({ key: moreKey, type: "button", label: `${hidden} more`, buttonText: "Show more" });
   return fields;

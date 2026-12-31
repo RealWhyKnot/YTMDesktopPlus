@@ -21,10 +21,10 @@ export async function runScript(request: unknown) {
   if (!isRecord(cfg) || !cfg.INNERTUBE_CONTEXT) throw new Error("innertube config unavailable");
 
   const post = async (endpoint: string, body: Record<string, unknown>, client?: Record<string, unknown>): Promise<unknown> => {
-    const context: unknown = JSON.parse(JSON.stringify(cfg.INNERTUBE_CONTEXT));
+    let context: unknown = cfg.INNERTUBE_CONTEXT;
     if (client) {
       if (!isRecord(context) || !isRecord(context.client)) throw new Error("innertube client config unavailable");
-      Object.assign(context.client, client);
+      context = { ...context, client: { ...context.client, ...client } };
     }
     const response = await fetch("/youtubei/v1/" + endpoint + "?prettyPrint=false", {
       signal: AbortSignal.timeout(30_000),

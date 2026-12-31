@@ -3,7 +3,14 @@ import fs from "fs";
 import path from "path";
 import type { AddonDescriptor, AddonManifest, AddonOrigin, AddonSettingsSection, AddonTitlebarBadge, AddonTrayMenuItem } from "~shared/addons/sdk";
 import { manifestSatisfiesApp, SUPPORTED_ADDON_API_VERSION } from "./validate-manifest";
-import { type AddonHostServices, type AddonHostWindow, createAddonContext, HOST_SCRIPT_NAMESPACE } from "./context";
+import {
+  type AddonHostServices,
+  type AddonHostWindow,
+  type AddonSettingsDispatcher,
+  createAddonContext,
+  createAddonsSettingsDispatcher,
+  HOST_SCRIPT_NAMESPACE,
+} from "./context";
 import type { BundledAddonDefinition, ManagedAddon } from "./managed-addon";
 import innertubeRequestScript from "./scripts/innertube-request.script?raw";
 import { buildExternalDefinition, bustAddonRequireCache, scanAddonFolder, type ExternalAddonScan } from "./external-loader";
@@ -26,8 +33,29 @@ export class AddonManager {
   private isYtmViewLoaded = false;
 
   private services: AddonHostServices;
+  private readonly settingsDispatcher: AddonSettingsDispatcher;
   constructor(services: AddonHostServices) {
     this.services = services;
+    this.settingsDispatcher = createAddonsSettingsDispatcher(services.store);
+  }
+
+  private makeManaged(definition: BundledAddonDefinition, origin: AddonOrigin, descriptor: AddonDescriptor, extra?: Partial<ManagedAddon>): ManagedAddon {
+    return {
+      definition,
+      origin,
+      descriptor,
+      instance: null,
+      context: null,
+      loadedCallbacks: [],
+      cssHandles: [],
+      cleanups: [],
+      badgeClickCallbacks: [],
+      actionCallbacks: new Map(),
+      messageCallbacks: new Map(),
+      windows: [],
+      generation: 0,
+      ...extra,
+    };
   }
 
   public registerBundled(definitions: BundledAddonDefinition[]) {
@@ -36,70 +64,31 @@ export class AddonManager {
       if (this.addons.some((addon) => addon.definition.manifest.id === definition.manifest.id)) {
         throw new Error(`Duplicate addon id: ${definition.manifest.id}`);
       }
-      this.addons.push({
-        definition,
-        origin: "bundled",
-        descriptor: this.baseDescriptor(definition.manifest, "bundled"),
-        instance: null,
-        context: null,
-        loadedCallbacks: [],
-        cssHandles: [],
-        cleanups: [],
-        badgeClickCallbacks: [],
-        actionCallbacks: new Map(),
-        messageCallbacks: new Map(),
-        windows: [],
-        generation: 0,
-      });
+      this.addons.push(this.makeManaged(definition, "bundled", this.baseDescriptor(definition.manifest, "bundled")));
     }
   }
 
   public registerExternal(scans: ExternalAddonScan[]) {
     if (this.isBootStarted) throw new Error("Addons must be registered before boot");
     for (const scan of scans) {
-      for (const warning of scan.warnings ?? []) {
-        log.warn(`Addon manifest warning (${scan.folderName}): ${warning}`);
-      }
+      for (const warning of scan.warnings ?? []) log.warn(`Addon manifest warning (${scan.folderName}): ${warning}`);
       const id = scan.manifest?.id ?? scan.folderName;
       const isConflict = this.addons.some((addon) => addon.definition.manifest.id === id);
       const isFilesChanged = !isConflict && !scan.error && this.adoptFingerprint(id, scan.fingerprint);
-      const manifest: AddonManifest = scan.manifest ?? {
-        id: scan.folderName,
-        name: scan.folderName,
-        version: "0.0.0",
-        author: "unknown",
-        description: "",
-      };
-      this.addons.push({
-        definition:
-          isConflict || scan.error
-            ? {
-                manifest,
-                activate: () => {
-                  return undefined;
-                },
-              }
-            : buildExternalDefinition(scan.dir, manifest),
-        origin: "external",
-        descriptor: {
-          ...this.baseDescriptor(manifest, "external"),
-          ...(isFilesChanged ? { enabled: false } : {}),
-          warnings: [...(isFilesChanged ? [ADDON_FILES_CHANGED_WARNING] : []), ...(scan.warnings ?? [])],
-        },
-        instance: null,
-        context: null,
-        loadedCallbacks: [],
-        cssHandles: [],
-        cleanups: [],
-        badgeClickCallbacks: [],
-        actionCallbacks: new Map(),
-        messageCallbacks: new Map(),
-        windows: [],
-        dir: scan.dir,
-        scanError: isConflict ? "id conflicts with an installed addon" : scan.error,
-        fingerprint: scan.fingerprint,
-        generation: 0,
-      });
+      const manifest: AddonManifest = scan.manifest ?? { id: scan.folderName, name: scan.folderName, version: "0.0.0", author: "unknown", description: "" };
+      const noopActivate = () => undefined;
+      this.addons.push(
+        this.makeManaged(
+          isConflict || scan.error ? { manifest, activate: noopActivate } : buildExternalDefinition(scan.dir, manifest, scan.scriptSources),
+          "external",
+          {
+            ...this.baseDescriptor(manifest, "external"),
+            ...(isFilesChanged ? { enabled: false } : {}),
+            warnings: [...(isFilesChanged ? [ADDON_FILES_CHANGED_WARNING] : []), ...(scan.warnings ?? [])],
+          },
+          { dir: scan.dir, scanError: isConflict ? "id conflicts with an installed addon" : scan.error, fingerprint: scan.fingerprint }
+        )
+      );
     }
   }
 
@@ -143,8 +132,11 @@ export class AddonManager {
 
     this.services.registerYtmScript(HOST_SCRIPT_NAMESPACE, "innertubeRequest", innertubeRequestScript);
     this.pruneUninstalled();
-    for (const addon of this.addons) {
-      await this.activateOne(addon);
+    this.settingsDispatcher.beginDefaultsBatch();
+    try {
+      await Promise.all(this.addons.map((addon) => this.activateOne(addon)));
+    } finally {
+      this.settingsDispatcher.flushDefaultsBatch();
     }
     this.isBooted = true;
     this.publishRuntime();
@@ -253,7 +245,8 @@ export class AddonManager {
             if (live()) this.reportRuntimeError(manifest.id, source, error);
           },
         },
-        addon.dir
+        addon.dir,
+        this.settingsDispatcher
       );
       const context = addon.context;
       const activation = (async () => await addon.definition.activate(context))();
@@ -370,7 +363,7 @@ export class AddonManager {
               return undefined;
             },
           }
-        : buildExternalDefinition(scan.dir, scan.manifest);
+        : buildExternalDefinition(scan.dir, scan.manifest, scan.scriptSources);
       addon.descriptor.manifest = scan.manifest;
     } else {
       addon.definition = {

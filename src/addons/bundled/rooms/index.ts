@@ -81,11 +81,16 @@ const roomsAddon = {
       ctx.titlebar.setBadge(badge);
     };
 
+    let isRoomActive = false;
     const roomSession = new RoomSession({
       createClient: (handlers, roomId) => new RelayClient(handlers, relayUrlFor(roomId)),
       cueTrack: (request) => ctx.playback.cueTrack(request),
       sendCommand: (command, value) => ctx.playback.sendPlaybackCommand(command, value),
       publish: (snapshot) => {
+        const isNextActive = snapshot.phase !== "idle" && snapshot.phase !== "failed";
+        const isBecomingActive = !isRoomActive && isNextActive;
+        isRoomActive = isNextActive;
+        if (isBecomingActive) roomSession.updateLocalState(ctx.player.getState());
         ctx.memory.set("room", snapshot);
 
         ctx.discord.refreshActivity();
@@ -155,7 +160,7 @@ const roomsAddon = {
     });
 
     ctx.player.onStateChanged((state) => {
-      roomSession.updateLocalState(state);
+      if (isRoomActive) roomSession.updateLocalState(state);
       audioUplink.updateLocalState(state);
     });
 

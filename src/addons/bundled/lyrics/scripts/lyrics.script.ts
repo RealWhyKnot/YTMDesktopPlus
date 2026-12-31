@@ -1,5 +1,4 @@
 import {
-  ANY_PLAYER_TAB_SELECTOR,
   LYRICS_ANCHOR,
   LYRICS_SCROLL_KEYS,
   LYRICS_TAB_SELECTOR,
@@ -8,17 +7,20 @@ import {
   createLyricsState,
   createSyncButton,
   isAdPlayingInStore,
-  isLineOutOfView,
   isLyricsPayload,
   isLyricsTabElement,
   isPlayerPageVisible,
   isRecord,
   locateLyricLine,
+  measureLineLayout,
+  nextLyricWakeDelayMs,
   readCurrentVideoId,
   readSongTimeSeconds,
   resolveLyricsPlayerApi,
-  shouldResumeAutoScroll,
+  shouldResumeFromMeasurement,
+  syncLyricsObservers,
   targetScrollTopForLine,
+  type LineLayoutMeasurement,
   type LyricsState,
 } from "./lyrics-helpers";
 
@@ -75,22 +77,25 @@ export function runScript(payload: unknown) {
     clearScrollEndTimer();
   };
 
-  const updateSyncDirection = () => {
+  const updateSyncDirection = (measured?: LineLayoutMeasurement | null) => {
     const syncButton = state.syncButton;
     const tab = state.tab;
     const line = state.lines[state.active];
     if (!syncButton || !tab || !line || !isTabShown(tab) || !isRootRenderable(tab)) return;
-    const targetTop = targetScrollTopForLine(tab, line);
+    const targetTop = measured ? measured.targetTop : targetScrollTopForLine(tab, line);
     if (targetTop === null) return;
     syncButton.dataset.direction = targetTop < tab.scrollTop ? "up" : "down";
   };
 
-  const updateControlsUI = () => {
-    if (state.toggleButton) state.toggleButton.setAttribute("aria-checked", state.autoScroll ? "true" : "false");
+  const updateControlsUI = (measured?: LineLayoutMeasurement | null) => {
+    if (state.toggleButton) {
+      const checked = state.autoScroll ? "true" : "false";
+      if (state.toggleButton.getAttribute("aria-checked") !== checked) state.toggleButton.setAttribute("aria-checked", checked);
+    }
     const syncButton = state.syncButton;
     if (!syncButton) return;
     const shouldShow = Boolean(state.autoScroll && state.scrolledAway && state.data?.timed && state.active >= 0);
-    if (shouldShow) updateSyncDirection();
+    if (shouldShow) updateSyncDirection(measured);
     if (shouldShow === (syncButton.dataset.visible === "true")) return;
     if (shouldShow) {
       syncButton.hidden = false;
@@ -106,16 +111,16 @@ export function runScript(payload: unknown) {
     }
   };
 
-  const recordAwayPosition = () => {
+  const recordAwayPosition = (): LineLayoutMeasurement | null => {
     const tab = state.tab;
     const line = state.lines[state.active];
-    if (!tab || !line || !isTabShown(tab) || !isRootRenderable(tab)) return;
-    const targetTop = targetScrollTopForLine(tab, line);
-    if (targetTop !== null) {
-      state.peakAwayDistance = Math.max(state.peakAwayDistance, Math.abs(tab.scrollTop - targetTop));
-      if (state.syncButton) state.syncButton.dataset.direction = targetTop < tab.scrollTop ? "up" : "down";
-    }
-    if (isLineOutOfView(tab, line)) state.sawActiveOutOfView = true;
+    if (!tab || !line || !isTabShown(tab) || !isRootRenderable(tab)) return null;
+    const measured = measureLineLayout(tab, line);
+    if (!measured) return null;
+    state.peakAwayDistance = Math.max(state.peakAwayDistance, Math.abs(tab.scrollTop - measured.targetTop));
+    if (state.syncButton) state.syncButton.dataset.direction = measured.targetTop < tab.scrollTop ? "up" : "down";
+    if (measured.isOutOfView) state.sawActiveOutOfView = true;
+    return measured;
   };
 
   const markUserScrolledAway = () => {
@@ -126,20 +131,16 @@ export function runScript(payload: unknown) {
       state.sawActiveOutOfView = false;
       state.peakAwayDistance = 0;
     }
-    recordAwayPosition();
-    updateControlsUI();
+    updateControlsUI(recordAwayPosition());
   };
 
   const onUserScrollSettled = () => {
     clearScrollEndTimer();
     const tab = state.tab;
     if (!state.autoScroll || !state.scrolledAway || !tab || !isTabShown(tab) || !isRootRenderable(tab)) return;
-    const line = state.lines[state.active];
-    if (!line) return;
-    recordAwayPosition();
-    const targetTop = targetScrollTopForLine(tab, line);
-    if (targetTop === null) return;
-    if (shouldResumeAutoScroll(tab, line, targetTop, state.sawActiveOutOfView, state.peakAwayDistance)) {
+    const measured = recordAwayPosition();
+    if (!measured) return;
+    if (shouldResumeFromMeasurement(tab.scrollTop, tab.clientHeight, measured, state.sawActiveOutOfView, state.peakAwayDistance)) {
       resetScrollAway();
       updateControlsUI();
       kick();
@@ -154,16 +155,20 @@ export function runScript(payload: unknown) {
     }
     const tab = state.tab;
     if (!state.autoScroll || !state.data?.timed || !isTabShown(tab)) return;
+    const line = state.lines[state.active];
+    const measured = line && isRootRenderable(tab) ? measureLineLayout(tab, line) : null;
     if (!state.scrolledAway) {
-      const line = state.lines[state.active];
-      const targetTop = line ? targetScrollTopForLine(tab, line) : null;
-      if (targetTop !== null && Math.abs(tab.scrollTop - targetTop) <= 36) return;
+      if (measured && Math.abs(tab.scrollTop - measured.targetTop) <= 36) return;
       state.scrolledAway = true;
       state.sawActiveOutOfView = false;
       state.peakAwayDistance = 0;
-      updateControlsUI();
     }
-    recordAwayPosition();
+    if (measured) {
+      state.peakAwayDistance = Math.max(state.peakAwayDistance, Math.abs(tab.scrollTop - measured.targetTop));
+      if (state.syncButton) state.syncButton.dataset.direction = measured.targetTop < tab.scrollTop ? "up" : "down";
+      if (measured.isOutOfView) state.sawActiveOutOfView = true;
+    }
+    updateControlsUI(measured);
     clearScrollEndTimer();
     state.scrollEndTimer = setTimeout(onUserScrollSettled, scrollEndFallbackMs);
   };
@@ -184,7 +189,23 @@ export function runScript(payload: unknown) {
     if (event.target === event.currentTarget) markUserScrolledAway();
   };
 
+  const clearCueTimer = () => {
+    if (state.cueTimer !== 0) {
+      clearTimeout(state.cueTimer);
+      state.cueTimer = 0;
+    }
+  };
+
+  const cancelFrame = () => {
+    clearCueTimer();
+    if (state.frame) {
+      cancelAnimationFrame(state.frame);
+      state.frame = 0;
+    }
+  };
+
   const kick = () => {
+    clearCueTimer();
     if (!state.frame && state.root?.isConnected && state.data?.timed && isTabShown(state.tab)) {
       state.frame = requestAnimationFrame(tick);
     }
@@ -193,7 +214,10 @@ export function runScript(payload: unknown) {
   const detachVideo = () => {
     if (!state.video) return;
     state.video.removeEventListener("play", kick);
+    state.video.removeEventListener("playing", kick);
     state.video.removeEventListener("seeked", kick);
+    state.video.removeEventListener("ratechange", kick);
+    state.video.removeEventListener("pause", cancelFrame);
     state.video = null;
   };
 
@@ -203,14 +227,10 @@ export function runScript(payload: unknown) {
     state.video = video;
     if (video) {
       video.addEventListener("play", kick);
+      video.addEventListener("playing", kick);
       video.addEventListener("seeked", kick);
-    }
-  };
-
-  const cancelFrame = () => {
-    if (state.frame) {
-      cancelAnimationFrame(state.frame);
-      state.frame = 0;
+      video.addEventListener("ratechange", kick);
+      video.addEventListener("pause", cancelFrame);
     }
   };
 
@@ -363,8 +383,8 @@ export function runScript(payload: unknown) {
       state.passed = spot.passed;
       state.word = -1;
       if (isMoved && !state.snapNext && state.autoScroll && !state.scrolledAway) scrollToActive(true);
-      else if (state.scrolledAway) recordAwayPosition();
-      updateControlsUI();
+      const measuredAway = state.scrolledAway ? recordAwayPosition() : null;
+      updateControlsUI(measuredAway);
     }
 
     if (state.snapNext) {
@@ -383,7 +403,16 @@ export function runScript(payload: unknown) {
       }
     }
 
-    if (video !== null && !video.paused) state.frame = requestAnimationFrame(tick);
+    if (video !== null && !video.paused) {
+      const delayMs = time < 0 ? 500 : nextLyricWakeDelayMs(state.lines, state.active, state.passed, time, video.playbackRate);
+      if (delayMs !== null) {
+        clearCueTimer();
+        state.cueTimer = setTimeout(() => {
+          state.cueTimer = 0;
+          kick();
+        }, delayMs);
+      }
+    }
   };
 
   const stopTimer = () => {
@@ -401,49 +430,7 @@ export function runScript(payload: unknown) {
     }
   };
 
-  const ensureObservers = (candidateTab: Element | null) => {
-    if (typeof MutationObserver !== "function") return;
-    const allTabs = [...document.querySelectorAll(ANY_PLAYER_TAB_SELECTOR)];
-    if (candidateTab && !allTabs.includes(candidateTab)) allTabs.push(candidateTab);
-    const parents: Element[] = [];
-    for (const entry of allTabs) {
-      if (entry.parentElement && !parents.includes(entry.parentElement)) parents.push(entry.parentElement);
-    }
-    const playerPage =
-      candidateTab?.closest("ytmusic-player-page") ?? allTabs[0]?.closest("ytmusic-player-page") ?? document.querySelector("ytmusic-player-page");
-    if (playerPage && !parents.includes(playerPage)) parents.push(playerPage);
-
-    const hasSameTabs =
-      allTabs.length === state.observedTabs.length &&
-      allTabs.every((el, idx) => el === state.observedTabs[idx]) &&
-      parents.length === state.observedTabParents.length &&
-      parents.every((el, idx) => el === state.observedTabParents[idx]);
-    if (!hasSameTabs) {
-      state.tabObserver?.disconnect();
-      state.tabObserver = null;
-      state.observedTabs = allTabs;
-      state.observedTabParents = parents;
-      if (allTabs.length > 0 || parents.length > 0) {
-        const observer = new MutationObserver(() => sync());
-        for (const entry of allTabs) observer.observe(entry, { attributes: true, attributeFilter: ["hidden", "page-type"] });
-        for (const parent of parents) observer.observe(parent, { childList: true });
-        state.tabObserver = observer;
-      }
-    }
-    const layout = playerPage?.closest("ytmusic-app-layout") ?? null;
-    if (playerPage !== state.observedPlayerPage || layout !== state.observedLayout) {
-      state.layoutObserver?.disconnect();
-      state.layoutObserver = null;
-      state.observedPlayerPage = playerPage;
-      state.observedLayout = layout;
-      if (playerPage || layout) {
-        const observer = new MutationObserver(() => sync());
-        if (layout) observer.observe(layout, { attributes: true, attributeFilter: ["player-page-open"] });
-        if (playerPage) observer.observe(playerPage, { attributes: true, attributeFilter: ["player-page-open", "player-page-open_", "hidden"] });
-        state.layoutObserver = observer;
-      }
-    }
-  };
+  const ensureObservers = (candidateTab: Element | null) => syncLyricsObservers(state, candidateTab, () => sync());
 
   const sync = () => {
     if (isPageHidden()) {
@@ -471,9 +458,11 @@ export function runScript(payload: unknown) {
         if (typeof ResizeObserver === "function") {
           const ro = new ResizeObserver(() => {
             state.layout = "";
+            state.cachedFontSize = "";
             sync();
           });
           ro.observe(tab);
+          if (state.root) ro.observe(state.root);
           state.resizeObserver = ro;
         }
       }
@@ -508,9 +497,14 @@ export function runScript(payload: unknown) {
       state.snapNext = true;
     }
     tab.classList.add("ytmd-lyrics-on");
-    ensureTimer(true);
+    const hasFullObservers = Boolean(
+      state.tabObserver && state.layoutObserver && state.observedTabs.length > 0 && (state.resizeObserver !== null || typeof ResizeObserver !== "function")
+    );
+    ensureTimer(!hasFullObservers || typeof ResizeObserver !== "function");
     const height = tab.clientHeight;
-    const layout = `${height}x${state.root.clientWidth}x${getComputedStyle(state.root).fontSize}`;
+    const fontSize = state.layout === "" || typeof ResizeObserver !== "function" ? getComputedStyle(state.root).fontSize : state.cachedFontSize;
+    state.cachedFontSize = fontSize;
+    const layout = `${height}x${state.root.clientWidth}x${fontSize}`;
     if (layout !== state.layout) {
       state.layout = layout;
       state.snapNext = true;
@@ -556,7 +550,9 @@ export function runScript(payload: unknown) {
       if (next.videoId !== state.data?.videoId) resetScrollAway();
       state.data = next;
       state.layout = "";
+      state.cachedFontSize = "";
       render();
+      if (state.resizeObserver && state.root) state.resizeObserver.observe(state.root);
       sync();
     } else if (isRecord(next) && typeof next.autoScroll === "boolean") {
       setAutoScroll(next.autoScroll, false);

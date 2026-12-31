@@ -1,7 +1,7 @@
 export type LyricWord = { text: string; start: number };
 export type LyricLine = { text: string; start: number | null; end: number | null; words?: LyricWord[] };
 export type LyricsPayload = { videoId: string; lines?: LyricLine[] | null; timed?: boolean; source?: string | null; autoScroll?: boolean };
-export type MountedLyricLine = Omit<LyricLine, "text"> & { element: HTMLDivElement; spans: NodeListOf<Element> };
+export type MountedLyricLine = Omit<LyricLine, "text"> & { element: HTMLDivElement; spans: readonly Element[] };
 export type LyricsPlayerApi = {
   getVideoData?: () => unknown;
   getCurrentTime?: () => unknown;
@@ -16,6 +16,7 @@ export type LyricsState = {
   passed: number;
   word: number;
   frame: number;
+  cueTimer: ReturnType<typeof setTimeout> | 0;
   timer: ReturnType<typeof setInterval> | 0;
   autoScroll: boolean;
   scrolledAway: boolean;
@@ -32,6 +33,7 @@ export type LyricsState = {
   observedPlayerPage: Element | null;
   video: HTMLVideoElement | null;
   layout: string;
+  cachedFontSize: string;
   snapNext: boolean;
   toggleButton: HTMLButtonElement | null;
   syncButton: HTMLButtonElement | null;
@@ -52,6 +54,7 @@ export function createLyricsState(): LyricsState {
     passed: -1,
     word: -1,
     frame: 0,
+    cueTimer: 0,
     timer: 0,
     autoScroll: true,
     scrolledAway: false,
@@ -68,6 +71,7 @@ export function createLyricsState(): LyricsState {
     observedPlayerPage: null,
     video: null,
     layout: "",
+    cachedFontSize: "",
     snapNext: true,
     toggleButton: null,
     syncButton: null,
@@ -228,6 +232,78 @@ export function locateLyricLine(lines: readonly Pick<LyricLine, "start" | "end">
   return { passed: found, active: isEnded ? -1 : found };
 }
 
+export type LineLayoutMeasurement = {
+  targetTop: number;
+  isInZone: boolean;
+  isOutOfView: boolean;
+  hasRealLayout: boolean;
+};
+
+export function measureLineLayout(tab: ScrollContainerLike, line: MountedLineLike): LineLayoutMeasurement | null {
+  if (!line.element.isConnected || line.element.getClientRects().length === 0) return null;
+  const tabRect = tab.getBoundingClientRect();
+  const lineRect = line.element.getBoundingClientRect();
+  if (tabRect.height > 0 && lineRect.height <= 0) return null;
+  const hasRealLayout = tabRect.height > 0 && lineRect.height > 0;
+  const offset = lineRect.top - tabRect.top + tab.scrollTop;
+  const targetTop = Math.max(0, offset - tab.clientHeight * LYRICS_ANCHOR + line.element.offsetHeight / 2);
+  const margin = hasRealLayout ? Math.min(24, tabRect.height * 0.08) : 0;
+  const isInZone = hasRealLayout && lineRect.bottom > tabRect.top + margin && lineRect.top < tabRect.bottom - margin;
+  const isOutOfView = hasRealLayout && (lineRect.bottom <= tabRect.top || lineRect.top >= tabRect.bottom);
+  return { targetTop, isInZone, isOutOfView, hasRealLayout };
+}
+
+export function shouldResumeFromMeasurement(
+  scrollTop: number,
+  clientHeight: number,
+  measurement: LineLayoutMeasurement,
+  hasSeenActiveOutOfView: boolean,
+  peakAwayDistance: number
+): boolean {
+  const dist = Math.abs(scrollTop - measurement.targetTop);
+  const reenterDist = Math.max(48, Math.min(96, clientHeight * 0.15));
+  const hasReturnedToAnchor = peakAwayDistance > reenterDist && dist <= reenterDist;
+  const hasReturnedFromShortScroll = peakAwayDistance > 36 && dist <= Math.min(24, peakAwayDistance * 0.5);
+  if (!measurement.hasRealLayout) return hasReturnedToAnchor || hasReturnedFromShortScroll;
+  return measurement.isInZone && (hasSeenActiveOutOfView || hasReturnedToAnchor || hasReturnedFromShortScroll);
+}
+
+export function nextLyricWakeDelayMs(
+  lines: readonly MountedLyricLine[],
+  activeIndex: number,
+  passedIndex: number,
+  timeMs: number,
+  playbackRate: number
+): number | null {
+  let nextCueMs = Infinity;
+  const activeLine = activeIndex >= 0 ? lines[activeIndex] : undefined;
+  if (activeLine) {
+    if (typeof activeLine.end === "number" && activeLine.end > timeMs && activeLine.end < nextCueMs) {
+      nextCueMs = activeLine.end;
+    }
+    const lineWords = activeLine.words ?? [];
+    if (lineWords.length === activeLine.spans.length && lineWords.length > 0) {
+      for (const word of lineWords) {
+        if (word.start > timeMs) {
+          if (word.start < nextCueMs) nextCueMs = word.start;
+          break;
+        }
+      }
+    }
+  }
+  const nextIndex = Math.max(0, passedIndex + 1);
+  for (let i = nextIndex; i < lines.length; i++) {
+    const start = lines[i]?.start;
+    if (typeof start === "number" && start > timeMs) {
+      if (start < nextCueMs) nextCueMs = start;
+      break;
+    }
+  }
+  if (!Number.isFinite(nextCueMs)) return null;
+  const rate = Number.isFinite(playbackRate) && playbackRate > 0 ? playbackRate : 1;
+  return Math.max(16, Math.min(15_000, Math.ceil((nextCueMs - timeMs) / rate)));
+}
+
 export function targetScrollTopForLine(tab: ScrollContainerLike, line: MountedLineLike): number | null {
   if (!line.element.isConnected || line.element.getClientRects().length === 0) return null;
   const tabRect = tab.getBoundingClientRect();
@@ -328,6 +404,49 @@ export function createSyncButton(onClick: () => void): { container: HTMLDivEleme
   return { container, button };
 }
 
+export function sameElements(left: readonly Element[], right: readonly Element[]): boolean {
+  return left.length === right.length && left.every((el, index) => el === right[index]);
+}
+
+export function syncLyricsObservers(state: LyricsState, candidateTab: Element | null, onChange: () => void): void {
+  if (typeof MutationObserver !== "function") return;
+  const allTabs = [...document.querySelectorAll(ANY_PLAYER_TAB_SELECTOR)];
+  if (candidateTab && !allTabs.includes(candidateTab)) allTabs.push(candidateTab);
+  const parents: Element[] = [];
+  for (const entry of allTabs) {
+    if (entry.parentElement && !parents.includes(entry.parentElement)) parents.push(entry.parentElement);
+  }
+  const playerPage =
+    candidateTab?.closest("ytmusic-player-page") ?? allTabs[0]?.closest("ytmusic-player-page") ?? document.querySelector("ytmusic-player-page");
+  if (playerPage && !parents.includes(playerPage)) parents.push(playerPage);
+
+  if (!sameElements(allTabs, state.observedTabs) || !sameElements(parents, state.observedTabParents)) {
+    state.tabObserver?.disconnect();
+    state.tabObserver = null;
+    state.observedTabs = allTabs;
+    state.observedTabParents = parents;
+    if (allTabs.length > 0 || parents.length > 0) {
+      const observer = new MutationObserver(onChange);
+      for (const entry of allTabs) observer.observe(entry, { attributes: true, attributeFilter: ["hidden", "page-type"] });
+      for (const parent of parents) observer.observe(parent, { childList: true });
+      state.tabObserver = observer;
+    }
+  }
+  const layout = playerPage?.closest("ytmusic-app-layout") ?? null;
+  if (playerPage !== state.observedPlayerPage || layout !== state.observedLayout) {
+    state.layoutObserver?.disconnect();
+    state.layoutObserver = null;
+    state.observedPlayerPage = playerPage;
+    state.observedLayout = layout;
+    if (playerPage || layout) {
+      const observer = new MutationObserver(onChange);
+      if (layout) observer.observe(layout, { attributes: true, attributeFilter: ["player-page-open"] });
+      if (playerPage) observer.observe(playerPage, { attributes: true, attributeFilter: ["player-page-open", "player-page-open_", "hidden"] });
+      state.layoutObserver = observer;
+    }
+  }
+}
+
 export function buildLyricLinesList(data: LyricsPayload): { list: HTMLDivElement; lines: MountedLyricLine[] } {
   const list = document.createElement("div");
   list.className = "ytmd-lyrics-lines";
@@ -337,6 +456,7 @@ export function buildLyricLinesList(data: LyricsPayload): { list: HTMLDivElement
     element.className = "ytmd-lyrics-line";
     element.dir = "auto";
     const text = typeof line.text === "string" ? line.text : "";
+    const spans: Element[] = [];
     if (data.timed && typeof line.start === "number") {
       element.dataset.start = String(line.start);
       if (!text) {
@@ -349,6 +469,7 @@ export function buildLyricLinesList(data: LyricsPayload): { list: HTMLDivElement
           span.className = "ytmd-lyrics-word";
           span.textContent = word.text;
           element.appendChild(span);
+          spans.push(span);
         });
       } else {
         element.textContent = text;
@@ -359,7 +480,7 @@ export function buildLyricLinesList(data: LyricsPayload): { list: HTMLDivElement
       element.textContent = text;
     }
     list.appendChild(element);
-    mounted.push({ element, start: line.start, end: line.end, words: line.words, spans: element.querySelectorAll(".ytmd-lyrics-word") });
+    mounted.push({ element, start: line.start, end: line.end, words: line.words, spans });
   }
   return { list, lines: mounted };
 }

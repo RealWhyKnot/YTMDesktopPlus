@@ -24,10 +24,19 @@ export function runScript(options: unknown) {
   const rampTickMs = 50;
   const minFadeInS = 0.4;
   const triggerSlackS = 0.12;
+  const armLeadS = 20;
+  const maxAudioUrls = 24;
   const resourceBufferSize = 1000;
   const durationMatchS = 1.5;
 
-  let sharedState = pageWindow.__ytmdBlend;
+  type LocalBlendState = BlendState & {
+    audioUrls?: string[];
+    resourceObserver?: PerformanceObserver | null;
+    audioUrlsVersion?: number;
+    lastCheckedAudioVersion?: number;
+  };
+
+  let sharedState: LocalBlendState | undefined = pageWindow.__ytmdBlend;
   if (!sharedState) {
     sharedState = {
       config: null,
@@ -45,6 +54,9 @@ export function runScript(options: unknown) {
       ramp: null,
       watchdog: null,
       blends: 0,
+      audioUrls: [],
+      audioUrlsVersion: 0,
+      resourceObserver: null,
     };
     pageWindow.__ytmdBlend = sharedState;
   }
@@ -54,12 +66,38 @@ export function runScript(options: unknown) {
     return state.config;
   };
 
+  const recordAudioUrl = (name: string) => {
+    if (!name.includes("videoplayback") || !name.includes("mime=audio")) return;
+    const urls = (state.audioUrls ??= []);
+    const existingIndex = urls.indexOf(name);
+    if (existingIndex >= 0) urls.splice(existingIndex, 1);
+    urls.push(name);
+    if (urls.length > maxAudioUrls) urls.shift();
+    state.audioUrlsVersion = (state.audioUrlsVersion ?? 0) + 1;
+  };
+
   const pagePerformance: Partial<Pick<Performance, "setResourceTimingBufferSize" | "addEventListener">> & Pick<Performance, "clearResourceTimings"> =
     performance;
   if (!state.resourceBufferHooked) {
     state.resourceBufferHooked = true;
-    if (pagePerformance.setResourceTimingBufferSize) pagePerformance.setResourceTimingBufferSize(resourceBufferSize);
-    if (pagePerformance.addEventListener) pagePerformance.addEventListener("resourcetimingbufferfull", () => pagePerformance.clearResourceTimings());
+    if (
+      typeof PerformanceObserver === "function" &&
+      (!Array.isArray(PerformanceObserver.supportedEntryTypes) || PerformanceObserver.supportedEntryTypes.includes("resource"))
+    ) {
+      try {
+        const observer = new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) recordAudioUrl(entry.name);
+        });
+        observer.observe({ type: "resource", buffered: true });
+        state.resourceObserver = observer;
+      } catch {
+        state.resourceObserver = null;
+      }
+    }
+    if (!state.resourceObserver) {
+      if (pagePerformance.setResourceTimingBufferSize) pagePerformance.setResourceTimingBufferSize(resourceBufferSize);
+      if (pagePerformance.addEventListener) pagePerformance.addEventListener("resourcetimingbufferfull", () => pagePerformance.clearResourceTimings());
+    }
   }
 
   state.config = {
@@ -142,17 +180,26 @@ export function runScript(options: unknown) {
   const equalPower = (t: number, direction: "in" | "out") => (direction === "out" ? Math.cos((t * Math.PI) / 2) : Math.sin((t * Math.PI) / 2));
 
   const segmentUrl = (durationS: number) => {
-    const entries = performance.getEntriesByType("resource");
-    const tail = entries.length > 0 ? (entries[entries.length - 1]?.name ?? "") : "";
-    if (entries.length === state.lastResourceCount && tail === state.lastResourceTail) return undefined;
-    state.lastResourceCount = entries.length;
-    state.lastResourceTail = tail;
+    let candidates: readonly string[];
+    if (state.resourceObserver) {
+      const version = state.audioUrlsVersion ?? 0;
+      if (version === state.lastCheckedAudioVersion) return undefined;
+      state.lastCheckedAudioVersion = version;
+      candidates = state.audioUrls ?? [];
+    } else {
+      const entries = performance.getEntriesByType("resource");
+      const tail = entries.length > 0 ? (entries[entries.length - 1]?.name ?? "") : "";
+      if (entries.length === state.lastResourceCount && tail === state.lastResourceTail) return undefined;
+      state.lastResourceCount = entries.length;
+      state.lastResourceTail = tail;
+      candidates = entries.map((entry) => entry.name);
+    }
 
     let fallbackUrl: URL | null = null;
     let hasDated = false;
     let matchedUrl: URL | null = null;
-    for (let i = entries.length - 1; i >= 0; i--) {
-      const name = entries[i]?.name;
+    for (let i = candidates.length - 1; i >= 0; i--) {
+      const name = candidates[i];
       if (!name || !name.includes("videoplayback") || !name.includes("mime=audio")) continue;
       const candidate = new URL(name);
       fallbackUrl ??= candidate;
@@ -401,6 +448,7 @@ export function runScript(options: unknown) {
       state.reported = {};
       state.lastResourceCount = undefined;
       state.lastResourceTail = undefined;
+      state.lastCheckedAudioVersion = undefined;
       onTrackChange(previous);
       return;
     }
@@ -417,7 +465,8 @@ export function runScript(options: unknown) {
     if (state.phase !== "idle" || !clock) return;
 
     if (state.shadowVideoId !== videoId) {
-      if (!video.paused) armShadow(videoId, clock);
+      const shouldArmNow = configuration().blendSkips || clock.positionS >= clock.durationS - configuration().seconds - armLeadS;
+      if (!video.paused && shouldArmNow) armShadow(videoId, clock);
     } else syncShadow(clock.positionS);
 
     if (clock.positionS < clock.durationS - configuration().seconds - triggerSlackS) return;
@@ -484,6 +533,8 @@ export function runScript(options: unknown) {
   state.detachAll = () => {
     abort(null);
     detach();
+    state.resourceObserver?.disconnect();
+    state.resourceObserver = null;
     delete pageWindow.__ytmdBlend;
   };
 

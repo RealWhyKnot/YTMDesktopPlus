@@ -119,7 +119,81 @@ export type AddonHostBridge = {
   reportError(source: string, error: unknown): void;
 };
 
-export function createAddonContext(manifest: AddonManifest, services: AddonHostServices, bridge: AddonHostBridge, addonDir?: string): AddonContext {
+type AddonSectionListener = (newValue: StoreSchema["addons"] | undefined, oldValue: StoreSchema["addons"] | undefined) => void;
+
+export type AddonSettingsDispatcher = {
+  subscribe(id: string, onSectionChanged: AddonSectionListener): Unsubscribe;
+  beginDefaultsBatch(): void;
+  readForWrite(): StoreSchema["addons"];
+  write(addonsSection: StoreSchema["addons"], shouldDeferIfBatching: boolean): void;
+  flushDefaultsBatch(): void;
+};
+
+export function createAddonsSettingsDispatcher(store: AddonStore): AddonSettingsDispatcher {
+  const listeners = new Map<string, Set<AddonSectionListener>>();
+  let storeUnsubscribe: Unsubscribe | null = null;
+  let pendingSection: StoreSchema["addons"] | null = null;
+  let isBatchingDefaults = false;
+  let isBatchDirty = false;
+  return {
+    subscribe(id, onSectionChanged) {
+      let callbacks = listeners.get(id);
+      if (!callbacks) listeners.set(id, (callbacks = new Set()));
+      callbacks.add(onSectionChanged);
+      storeUnsubscribe ??= store.onDidChange("addons", (next, prev) => {
+        for (const group of [...listeners.values()]) for (const cb of [...group]) cb(next, prev);
+      });
+      return () => {
+        const current = listeners.get(id);
+        if (!current) return;
+        current.delete(onSectionChanged);
+        if (current.size === 0) listeners.delete(id);
+        if (listeners.size === 0 && storeUnsubscribe) {
+          storeUnsubscribe();
+          storeUnsubscribe = null;
+        }
+      };
+    },
+    beginDefaultsBatch() {
+      isBatchingDefaults = true;
+    },
+    readForWrite: () => (isBatchingDefaults && pendingSection ? pendingSection : store.get("addons")),
+    write(addonsSection, shouldDeferIfBatching) {
+      if (isBatchingDefaults && shouldDeferIfBatching) {
+        pendingSection = addonsSection;
+        isBatchDirty = true;
+        return;
+      }
+      pendingSection = null;
+      isBatchDirty = false;
+      store.set("addons", addonsSection);
+    },
+    flushDefaultsBatch() {
+      const section = isBatchDirty ? pendingSection : null;
+      isBatchingDefaults = false;
+      isBatchDirty = false;
+      pendingSection = null;
+      if (section) store.set("addons", section);
+    },
+  };
+}
+
+const settingsSetManyHooks = new WeakMap<AddonContext["settings"], (values: Record<string, unknown>) => void>();
+
+export function setAddonSettingsMany(settings: AddonContext["settings"], values: Record<string, unknown>): void {
+  const hook = settingsSetManyHooks.get(settings);
+  if (hook) hook(values);
+  else for (const [key, value] of Object.entries(values)) settings.set(key, value);
+}
+
+export function createAddonContext(
+  manifest: AddonManifest,
+  services: AddonHostServices,
+  bridge: AddonHostBridge,
+  addonDir?: string,
+  settingsDispatcher?: AddonSettingsDispatcher
+): AddonContext {
+  const dispatcher = settingsDispatcher ?? createAddonsSettingsDispatcher(services.store);
   const id = manifest.id;
   const scopedLog = log.scope(`addon:${id}`);
   const scriptNamespace = `addon:${id}`;
@@ -151,19 +225,26 @@ export function createAddonContext(manifest: AddonManifest, services: AddonHostS
   let numberBounds = new Map<string, NumberBounds>();
   let isNumberGuardInstalled = false;
   let cachedSettings: Record<string, unknown> | null = null;
-  let isSettingsCacheSubscribed = false;
+  let isHubSubscribed = false;
+  const keyListeners = new Map<string, Set<(newValue?: StoreSchema["addons"]) => void>>();
+
+  const ensureHubSubscription = () => {
+    if (isHubSubscribed) return;
+    isHubSubscribed = true;
+    bridge.addCleanup(
+      dispatcher.subscribe(id, (newValue, oldValue) => {
+        cachedSettings = newValue?.settings[id] ?? {};
+        for (const listeners of [...keyListeners.values()]) {
+          for (const listener of [...listeners]) listener(newValue);
+        }
+        if (isNumberGuardInstalled) correctStoredNumbers(oldValue?.settings[id]);
+      })
+    );
+  };
 
   const ensureSettingsCache = (): Record<string, unknown> => {
-    if (cachedSettings !== null) return cachedSettings;
-    cachedSettings = services.store.get("addons").settings[id] ?? {};
-    if (!isSettingsCacheSubscribed) {
-      isSettingsCacheSubscribed = true;
-      bridge.addCleanup(
-        services.store.onDidChange("addons", (newValue) => {
-          cachedSettings = newValue?.settings[id] ?? {};
-        })
-      );
-    }
+    ensureHubSubscription();
+    cachedSettings ??= dispatcher.readForWrite().settings[id] ?? {};
     return cachedSettings;
   };
 
@@ -173,7 +254,7 @@ export function createAddonContext(manifest: AddonManifest, services: AddonHostS
   };
 
   const correctStoredNumbers = (previous?: Record<string, unknown>) => {
-    const addonsSection = services.store.get("addons");
+    const addonsSection = dispatcher.readForWrite();
     const target = addonsSection.settings[id];
     if (!target) return;
     let isChanged = false;
@@ -185,78 +266,107 @@ export function createAddonContext(manifest: AddonManifest, services: AddonHostS
     }
     if (isChanged) {
       cachedSettings = target;
-      services.store.set("addons", addonsSection);
+      ensureHubSubscription();
+      dispatcher.write(addonsSection, false);
     }
   };
 
+  const writeValues = (entries: Record<string, unknown>) => {
+    const addonsSection = dispatcher.readForWrite();
+    const target = addonsSection.settings[id] ?? {};
+    for (const [key, rawValue] of Object.entries(entries)) {
+      let value = rawValue;
+      const bounds = numberBounds.get(key);
+      if (bounds && typeof value === "number") {
+        if (!Number.isFinite(value)) throw new TypeError(`${key} must be a finite number`);
+        value = clampNumberSetting(value, bounds);
+      }
+      target[key] = value;
+    }
+    addonsSection.settings[id] = target;
+    cachedSettings = target;
+    ensureHubSubscription();
+    dispatcher.write(addonsSection, false);
+  };
+
+  const settingsApi: AddonContext["settings"] = {
+    registerDefaults(newDefaults) {
+      const addonsSection = dispatcher.readForWrite();
+      const target = addonsSection.settings[id] ?? {};
+      let isChanged = false;
+      for (const [key, value] of Object.entries(newDefaults)) {
+        defaults.set(key, value);
+        if (target[key] === undefined) {
+          target[key] = value;
+          isChanged = true;
+        }
+      }
+      if (isChanged) {
+        addonsSection.settings[id] = target;
+        cachedSettings = target;
+        ensureHubSubscription();
+        dispatcher.write(addonsSection, true);
+      }
+    },
+    get(key) {
+      const value = ensureSettingsCache()[key];
+      return value !== null && typeof value === "object" ? structuredClone(value) : value;
+    },
+    set(key, value) {
+      writeValues({ [key]: value });
+    },
+    onDidChange(key, callback) {
+      const guarded = guard(`settings.onDidChange(${key})`, callback);
+      let delivered = ensureSettingsCache()[key];
+      let listeners = keyListeners.get(key);
+      if (listeners === undefined) {
+        listeners = new Set();
+        keyListeners.set(key, listeners);
+      }
+      const listener = (newValue?: StoreSchema["addons"]) => {
+        const next = newValue?.settings[id]?.[key];
+        if (Object.is(next, delivered) || correctNumber(key, next, delivered).changed) return;
+        const prev = delivered;
+        delivered = next;
+        guarded(next, prev);
+      };
+      listeners.add(listener);
+      const unsubscribe = () => {
+        const current = keyListeners.get(key);
+        if (!current) return;
+        current.delete(listener);
+        if (current.size === 0) keyListeners.delete(key);
+      };
+      bridge.addCleanup(unsubscribe);
+      return unsubscribe;
+    },
+    registerSettingsUI(sections) {
+      numberBounds = numberFieldBounds(sections);
+      bridge.setSettingsSections(sections);
+      if (!isNumberGuardInstalled) {
+        isNumberGuardInstalled = true;
+        ensureHubSubscription();
+      }
+      correctStoredNumbers();
+    },
+    onAction(key, callback) {
+      return bridge.addActionCallback(key, guard(`settings.onAction(${key})`, callback));
+    },
+  };
+  settingsSetManyHooks.set(settingsApi, writeValues);
+
+  const addCleanup = (fn: Unsubscribe): Unsubscribe => {
+    bridge.addCleanup(fn);
+    return fn;
+  };
+  const cmd0 = (command: RemoteCommandName) => services.playback.sendPlaybackCommand(command);
+  const cmd1 = (command: RemoteCommandName, value: unknown) => services.playback.sendPlaybackCommand(command, value);
   return {
     manifest,
     log: scopedLog,
     paths: { data: dataPath },
     app: { version: services.appVersion },
-
-    settings: {
-      registerDefaults(newDefaults) {
-        const addonsSection = services.store.get("addons");
-        const target = addonsSection.settings[id] ?? {};
-        let isChanged = false;
-        for (const [key, value] of Object.entries(newDefaults)) {
-          defaults.set(key, value);
-          if (target[key] === undefined) {
-            target[key] = value;
-            isChanged = true;
-          }
-        }
-        if (isChanged) {
-          addonsSection.settings[id] = target;
-          cachedSettings = target;
-          services.store.set("addons", addonsSection);
-        }
-      },
-      get(key) {
-        const value = ensureSettingsCache()[key];
-        return value !== null && typeof value === "object" ? structuredClone(value) : value;
-      },
-      set(key, value) {
-        const bounds = numberBounds.get(key);
-        if (bounds && typeof value === "number") {
-          if (!Number.isFinite(value)) throw new TypeError(`${key} must be a finite number`);
-          value = clampNumberSetting(value, bounds);
-        }
-        const addonsSection = services.store.get("addons");
-        const target = addonsSection.settings[id] ?? {};
-        target[key] = value;
-        addonsSection.settings[id] = target;
-        cachedSettings = target;
-        services.store.set("addons", addonsSection);
-      },
-      onDidChange(key, callback) {
-        const guarded = guard(`settings.onDidChange(${key})`, callback);
-        let delivered = ensureSettingsCache()[key];
-        const unsubscribe = services.store.onDidChange("addons", (newValue) => {
-          const next = newValue?.settings[id]?.[key];
-          if (Object.is(next, delivered) || correctNumber(key, next, delivered).changed) return;
-          const prev = delivered;
-          delivered = next;
-          guarded(next, prev);
-        });
-        bridge.addCleanup(unsubscribe);
-        return unsubscribe;
-      },
-      registerSettingsUI(sections) {
-        numberBounds = numberFieldBounds(sections);
-        bridge.setSettingsSections(sections);
-        if (!isNumberGuardInstalled) {
-          isNumberGuardInstalled = true;
-          bridge.addCleanup(services.store.onDidChange("addons", (_newValue, oldValue) => correctStoredNumbers(oldValue?.settings[id])));
-        }
-        correctStoredNumbers();
-      },
-      onAction(key, callback) {
-        return bridge.addActionCallback(key, guard(`settings.onAction(${key})`, callback));
-      },
-    },
-
+    settings: settingsApi,
     memory: {
       get(key) {
         const all = services.memoryStore.get("addonMemory");
@@ -271,23 +381,12 @@ export function createAddonContext(manifest: AddonManifest, services: AddonHostS
         services.memoryStore.set("addonMemory", all);
       },
     },
-
     ytmview: {
-      registerScript(name, script) {
-        services.registerYtmScript(scriptNamespace, name, script);
-      },
-      runScript(name) {
-        services.getYtmView()?.webContents.send("ytmView:executeScript", scriptNamespace, name);
-      },
-      invokeScript(name, arg) {
-        return needsView("ytmview.invokeScript") ?? services.invokeYtmScript(scriptNamespace, name, arg);
-      },
-      onLoaded(callback) {
-        return bridge.addLoadedCallback(guard("ytmview.onLoaded", callback));
-      },
-      onMessage(name, callback) {
-        return bridge.addMessageCallback(name, guard(`ytmview.onMessage(${name})`, callback));
-      },
+      registerScript: (name, script) => services.registerYtmScript(scriptNamespace, name, script),
+      runScript: (name) => services.getYtmView()?.webContents.send("ytmView:executeScript", scriptNamespace, name),
+      invokeScript: (name, arg) => needsView("ytmview.invokeScript") ?? services.invokeYtmScript(scriptNamespace, name, arg),
+      onLoaded: (callback) => bridge.addLoadedCallback(guard("ytmview.onLoaded", callback)),
+      onMessage: (name, callback) => bridge.addMessageCallback(name, guard(`ytmview.onMessage(${name})`, callback)),
       insertCSS(css) {
         const handle = new AddonCssHandle(services.getYtmView, scopedLog, css);
         bridge.addCssHandle(handle);
@@ -301,140 +400,103 @@ export function createAddonContext(manifest: AddonManifest, services: AddonHostS
         return handle;
       },
     },
-
     player: {
-      getState() {
-        return services.player.getState();
-      },
-      getQueue() {
-        return services.player.getQueue();
-      },
-      getPlaylistId() {
-        return services.player.getPlaylistId();
-      },
+      getState: () => services.player.getState(),
+      getQueue: () => services.player.getQueue(),
+      getPlaylistId: () => services.player.getPlaylistId(),
       onStateChanged(callback) {
         const guarded = guard("player.onStateChanged", callback);
         services.player.addEventListener(guarded);
-        const unsubscribe = () => services.player.removeEventListener(guarded);
-        bridge.addCleanup(unsubscribe);
-        return unsubscribe;
+        return addCleanup(() => services.player.removeEventListener(guarded));
       },
       on(event, callback) {
         const guarded = guard(`player.on(${event})`, callback);
         services.player.events.on(event, guarded);
-        const unsubscribe = () => services.player.events.off(event, guarded);
-        bridge.addCleanup(unsubscribe);
-        return unsubscribe;
+        return addCleanup(() => services.player.events.off(event, guarded));
       },
     },
-
     playback: {
-      play: () => services.playback.sendPlaybackCommand("play"),
-      pause: () => services.playback.sendPlaybackCommand("pause"),
-      playPause: () => services.playback.sendPlaybackCommand("playPause"),
-      next: () => services.playback.sendPlaybackCommand("next"),
-      previous: () => services.playback.sendPlaybackCommand("previous"),
-      toggleLike: () => services.playback.sendPlaybackCommand("toggleLike"),
-      toggleDislike: () => services.playback.sendPlaybackCommand("toggleDislike"),
-      setVolume: (volume: number) => services.playback.sendPlaybackCommand("setVolume", volume),
-      volumeUp: () => services.playback.sendPlaybackCommand("volumeUp"),
-      volumeDown: () => services.playback.sendPlaybackCommand("volumeDown"),
-      mute: () => services.playback.sendPlaybackCommand("mute"),
-      unmute: () => services.playback.sendPlaybackCommand("unmute"),
-      seekTo: (seconds: number) => services.playback.sendPlaybackCommand("seekTo", seconds),
-      setRepeatMode: (mode: YTMRepeatMode) => services.playback.sendPlaybackCommand("repeatMode", mode),
-      shuffle: () => services.playback.sendPlaybackCommand("shuffle"),
-      playQueueIndex: (index: number) => services.playback.sendPlaybackCommand("playQueueIndex", index),
+      play: () => cmd0("play"),
+      pause: () => cmd0("pause"),
+      playPause: () => cmd0("playPause"),
+      next: () => cmd0("next"),
+      previous: () => cmd0("previous"),
+      toggleLike: () => cmd0("toggleLike"),
+      toggleDislike: () => cmd0("toggleDislike"),
+      setVolume: (volume: number) => cmd1("setVolume", volume),
+      volumeUp: () => cmd0("volumeUp"),
+      volumeDown: () => cmd0("volumeDown"),
+      mute: () => cmd0("mute"),
+      unmute: () => cmd0("unmute"),
+      seekTo: (seconds: number) => cmd1("seekTo", seconds),
+      setRepeatMode: (mode: YTMRepeatMode) => cmd1("repeatMode", mode),
+      shuffle: () => cmd0("shuffle"),
+      playQueueIndex: (index: number) => cmd1("playQueueIndex", index),
       cueTrack: (request) => services.playback.cueTrack(request),
-      sendPlaybackCommand: (command, value) => services.playback.sendPlaybackCommand(command, value),
+      sendPlaybackCommand: (command, value) =>
+        value === undefined ? services.playback.sendPlaybackCommand(command) : services.playback.sendPlaybackCommand(command, value),
       getPlaylists: () => services.playback.getPlaylists(),
     },
-
     ipc: {
       handle(channel, listener) {
         const fullChannel = `addon:${id}:${channel}`;
-
         services.ipc.handle(fullChannel, (event, ...args) => {
           if (!services.isAppSender(event.sender)) return;
           try {
             const result = listener(event, ...args);
-            if (result instanceof Promise) {
-              return result.catch((error: unknown) => {
-                reportError(`ipc.handle(${channel})`, error);
-                throw error;
-              });
-            }
-            return result;
+            return result instanceof Promise
+              ? result.catch((error: unknown) => {
+                  reportError(`ipc.handle(${channel})`, error);
+                  throw error;
+                })
+              : result;
           } catch (error) {
             reportError(`ipc.handle(${channel})`, error);
             throw error;
           }
         });
-        const unsubscribe = () => services.ipc.removeHandler(fullChannel);
-        bridge.addCleanup(unsubscribe);
-        return unsubscribe;
+        return addCleanup(() => services.ipc.removeHandler(fullChannel));
       },
       on(channel, listener) {
         const fullChannel = `addon:${id}:${channel}`;
         const safeListener = guard(`ipc.on(${channel})`, listener);
         const guarded = (event: AddonIpcEvent, ...args: unknown[]) => {
-          if (!services.isAppSender(event.sender)) return;
-          safeListener(event, ...args);
+          if (services.isAppSender(event.sender)) safeListener(event, ...args);
         };
         services.ipc.on(fullChannel, guarded);
-        const unsubscribe = () => services.ipc.removeListener(fullChannel, guarded);
-        bridge.addCleanup(unsubscribe);
-        return unsubscribe;
+        return addCleanup(() => services.ipc.removeListener(fullChannel, guarded));
       },
     },
-
     innertube: {
-      request(endpoint, body) {
-        return needsView("innertube.request") ?? services.invokeYtmScript(HOST_SCRIPT_NAMESPACE, "innertubeRequest", { endpoint, body });
-      },
+      request: (endpoint, body) => needsView("innertube.request") ?? services.invokeYtmScript(HOST_SCRIPT_NAMESPACE, "innertubeRequest", { endpoint, body }),
     },
-
-    notifications: {
-      show(options) {
-        services.notify(options);
-      },
-    },
-
+    notifications: { show: (options) => services.notify(options) },
     windows: {
       create(options) {
-        if ((options.entry ? 1 : 0) + (options.file ? 1 : 0) !== 1) {
-          throw new Error("windows.create needs exactly one of entry or file");
-        }
+        if ((options.entry ? 1 : 0) + (options.file ? 1 : 0) !== 1) throw new Error("windows.create needs exactly one of entry or file");
         if (options.entry && addonDir) throw new Error("only bundled addons can open entry windows; use file instead");
         let filePath: string | undefined;
         if (options.file) {
           if (!addonDir) throw new Error("file windows need an addon folder; bundled addons use entry");
           const resolved = path.resolve(addonDir, options.file);
           const relative = path.relative(addonDir, resolved);
-          if (relative.startsWith("..") || path.isAbsolute(relative)) {
-            throw new Error("file must stay inside the addon folder");
-          }
+          if (relative.startsWith("..") || path.isAbsolute(relative)) throw new Error("file must stay inside the addon folder");
           filePath = resolved;
         }
-
         const window = services.createWindow({ ...options, addonId: id, filePath });
         bridge.addWindow(window);
         let isOpen = true;
         window.once("closed", () => {
           isOpen = false;
         });
-
         if (filePath) {
           const closeChannel = `addon:${id}:window:close`;
           const onCloseRequest = (event: AddonIpcEvent) => {
-            if (!isOpen || window.isDestroyed()) return;
-            if (event.sender !== window.webContents) return;
-            window.close();
+            if (isOpen && !window.isDestroyed() && event.sender === window.webContents) window.close();
           };
           services.ipc.on(closeChannel, onCloseRequest);
           window.once("closed", () => services.ipc.removeListener(closeChannel, onCloseRequest));
         }
-
         return {
           show() {
             if (!isOpen) return;
@@ -452,77 +514,44 @@ export function createAddonContext(manifest: AddonManifest, services: AddonHostS
         };
       },
     },
-
-    deepLinks: {
-      register(command, handler) {
-        const unsubscribe = services.deepLinks.register(command, guard(`deepLinks(${command})`, handler));
-        bridge.addCleanup(unsubscribe);
-        return unsubscribe;
-      },
-    },
-
+    deepLinks: { register: (command, handler) => addCleanup(services.deepLinks.register(command, guard(`deepLinks(${command})`, handler))) },
     theme: {
-      get() {
-        return services.theme.get();
-      },
-      onChanged(callback) {
-        const unsubscribe = services.theme.subscribe(guard("theme.onChanged", callback));
-        bridge.addCleanup(unsubscribe);
-        return unsubscribe;
-      },
+      get: () => services.theme.get(),
+      onChanged: (callback) => addCleanup(services.theme.subscribe(guard("theme.onChanged", callback))),
     },
-
     discord: {
-      isEnabled() {
-        return services.discord.isEnabled();
-      },
-      onEnabledChanged(callback) {
-        const unsubscribe = services.discord.onEnabledChanged(guard("discord.onEnabledChanged", callback));
-        bridge.addCleanup(unsubscribe);
-        return unsubscribe;
-      },
-      registerButtonsProvider(provider) {
-        const unsubscribe = services.discord.registerButtonsProvider(() => {
-          try {
-            return provider();
-          } catch (error) {
-            reportError("discord.buttonsProvider", error);
-            return undefined;
-          }
-        });
-        bridge.addCleanup(unsubscribe);
-        return unsubscribe;
-      },
-      registerRemoteActivityProvider(provider) {
-        const unsubscribe = services.discord.registerRemoteActivityProvider(() => {
-          try {
-            return provider();
-          } catch (error) {
-            reportError("discord.remoteActivityProvider", error);
-            return undefined;
-          }
-        });
-        bridge.addCleanup(unsubscribe);
-        return unsubscribe;
-      },
-      refreshActivity() {
-        services.discord.refreshActivity();
-      },
+      isEnabled: () => services.discord.isEnabled(),
+      onEnabledChanged: (callback) => addCleanup(services.discord.onEnabledChanged(guard("discord.onEnabledChanged", callback))),
+      registerButtonsProvider: (provider) =>
+        addCleanup(
+          services.discord.registerButtonsProvider(() => {
+            try {
+              return provider();
+            } catch (error) {
+              reportError("discord.buttonsProvider", error);
+              return undefined;
+            }
+          })
+        ),
+      registerRemoteActivityProvider: (provider) =>
+        addCleanup(
+          services.discord.registerRemoteActivityProvider(() => {
+            try {
+              return provider();
+            } catch (error) {
+              reportError("discord.remoteActivityProvider", error);
+              return undefined;
+            }
+          })
+        ),
+      refreshActivity: () => services.discord.refreshActivity(),
     },
-
     titlebar: {
-      setBadge(badge) {
-        bridge.setTitlebarBadge(clampBadge(badge));
-      },
-      onBadgeClick(callback) {
-        return bridge.addBadgeClickCallback(guard("titlebar.onBadgeClick", callback));
-      },
+      setBadge: (badge) => bridge.setTitlebarBadge(clampBadge(badge)),
+      onBadgeClick: (callback) => bridge.addBadgeClickCallback(guard("titlebar.onBadgeClick", callback)),
     },
-
     tray: {
-      setMenuItems(items) {
-        bridge.setTrayMenuItems(items.map((item) => ({ ...item, click: guard("tray.item", () => item.click()) })));
-      },
+      setMenuItems: (items) => bridge.setTrayMenuItems(items.map((item) => ({ ...item, click: guard("tray.item", () => item.click()) }))),
     },
   };
 }

@@ -1,4 +1,5 @@
 import path from "node:path";
+import { setAddonSettingsMany } from "../../../main/addons/context";
 import type { BundledAddonDefinition } from "../../../main/addons/managed-addon";
 import { RepeatMode, type AddonSettingsSection, type PlayerQueue, type Unsubscribe, type VideoDetails } from "../../../shared/addons/sdk";
 import { YtmViewUnavailableError } from "~shared/addons/errors";
@@ -69,15 +70,29 @@ function trackOf(details: VideoDetails | null | undefined): Track | null {
 }
 
 function queueItems(queue: PlayerQueue | null): Track[] {
-  return [...(queue?.items ?? []), ...(queue?.automixItems ?? [])].flatMap((item) =>
-    item ? [{ videoId: item.videoId, title: item.title, artist: item.author }] : []
-  );
+  if (!queue) return [];
+  const result: Track[] = [];
+  for (const item of queue.items) {
+    if (item) result.push({ videoId: item.videoId, title: item.title, artist: item.author });
+  }
+  for (const item of queue.automixItems) {
+    if (item) result.push({ videoId: item.videoId, title: item.title, artist: item.author });
+  }
+  return result;
 }
 
 export function upcomingTracks(queue: PlayerQueue | null, count: number): Track[] {
-  if (!queue) return [];
-  const items = queue.items.slice(Math.max(queue.selectedItemIndex + 1, 0));
-  return queueItems({ ...queue, items }).slice(0, count);
+  if (!queue || count <= 0) return [];
+  const result: Track[] = [];
+  for (let i = Math.max(queue.selectedItemIndex + 1, 0); i < queue.items.length && result.length < count; i++) {
+    const item = queue.items[i];
+    if (item) result.push({ videoId: item.videoId, title: item.title, artist: item.author });
+  }
+  for (let i = 0; i < queue.automixItems.length && result.length < count; i++) {
+    const item = queue.automixItems[i];
+    if (item) result.push({ videoId: item.videoId, title: item.title, artist: item.author });
+  }
+  return result;
 }
 
 export function hasNextTrack(queue: PlayerQueue | null): boolean {
@@ -124,7 +139,12 @@ const aiLabelAddon = {
     let heldSkip: { track: Track; source: AiSource; at: number } | null = null;
     let matchedTrack: { videoId: string; isMatched: boolean } | null = null;
     let shownChips = "";
-    let shownDirectory = "";
+    let shownRulesKey = "";
+    let shownCachedKey = "";
+    let shownCommunityKey = "";
+    let isDirectoryInitialized = false;
+    let isShownOn = false;
+    let rulesVersion = 0;
     let shownBadge = "";
     let shownSections = "";
 
@@ -154,43 +174,113 @@ const aiLabelAddon = {
         hasCommunityMatch: community.hasMatch(track),
       });
 
-    const buildDirectory = (isOn: boolean, isArtistRuleOn: boolean, isCommunityOn: boolean, current: Rules): ChipDirectory => {
-      if (!isOn) return emptyDirectory();
-      const aiSnapshot = cache.snapshotAi();
-      const communitySnapshot = isCommunityOn ? community.snapshot() : { names: [], channelIds: [] };
-      return {
-        allowedSongs: current.allowedSongs.map((rule) => rule.videoId),
-        markedSongs: current.markedSongs.map((rule) => rule.videoId),
-        allowedArtists: current.allowedArtists.map((rule) => artistKey(rule.name)).filter((name) => name !== ""),
-        markedArtists: current.markedArtists.map((rule) => artistKey(rule.name)).filter((name) => name !== ""),
-        cachedSongs: aiSnapshot.videoIds,
-        cachedArtists: isArtistRuleOn ? aiSnapshot.artistKeys : [],
-        communityNames: communitySnapshot.names,
-        communityChannelIds: communitySnapshot.channelIds,
-      };
+    const resetShownChips = () => {
+      shownChips = "";
+      shownRulesKey = "";
+      shownCachedKey = "";
+      shownCommunityKey = "";
+      isDirectoryInitialized = false;
+      isShownOn = false;
     };
 
     const pushChips = (entries: [string, AiSource][], isOn: boolean, current: Rules) => {
       if (!isViewLoaded) return;
       const entriesKey = JSON.stringify(entries);
+      const hasEntriesChange = entriesKey !== shownChips;
+      if (!isOn) {
+        const needsOffPush = !isDirectoryInitialized || isShownOn;
+        if (!hasEntriesChange && !needsOffPush) return;
+        const previousState = {
+          entries: shownChips,
+          rules: shownRulesKey,
+          cached: shownCachedKey,
+          community: shownCommunityKey,
+          isInit: isDirectoryInitialized,
+          isOn: isShownOn,
+        };
+        shownChips = entriesKey;
+        shownRulesKey = "off";
+        shownCachedKey = "off";
+        shownCommunityKey = "off";
+        isDirectoryInitialized = true;
+        isShownOn = false;
+        const payload = needsOffPush ? { entries: [], directory: emptyDirectory() } : { entries: [] };
+        void ctx.ytmview.invokeScript("chips", payload).catch((error: unknown) => {
+          if (shownChips === entriesKey && shownRulesKey === "off") {
+            shownChips = previousState.entries;
+            shownRulesKey = previousState.rules;
+            shownCachedKey = previousState.cached;
+            shownCommunityKey = previousState.community;
+            isDirectoryInitialized = previousState.isInit;
+            isShownOn = previousState.isOn;
+          }
+          ctx.log.warn("AI chips could not be drawn", error);
+        });
+        return;
+      }
+
       const isArtistRuleOn = isArtistRuleEnabled();
       const isCommunityOn = isCommunityListOn();
-      const directoryKeyFor = (aiVersion: number) =>
-        isOn ? JSON.stringify([true, isArtistRuleOn, isCommunityOn, aiVersion, community.version, current]) : "off";
-      const directoryKey = directoryKeyFor(cache.aiVersion);
-      const hasEntriesChange = entriesKey !== shownChips;
-      const hasDirectoryChange = directoryKey !== shownDirectory;
+      const needsFull = !isDirectoryInitialized || !isShownOn;
+      const rulesKey = String(rulesVersion);
+      const cachedKeyFor = (aiVersion: number) => `${aiVersion}:${isArtistRuleOn ? 1 : 0}`;
+      const cachedKey = cachedKeyFor(cache.aiVersion);
+      const communityKey = isCommunityOn ? `${community.version}:1` : "0";
+      const hasRulesChange = needsFull || rulesKey !== shownRulesKey;
+      const hasCachedChange = needsFull || cachedKey !== shownCachedKey;
+      const hasCommunityChange = needsFull || communityKey !== shownCommunityKey;
+      const hasDirectoryChange = hasRulesChange || hasCachedChange || hasCommunityChange;
       if (!hasEntriesChange && !hasDirectoryChange) return;
-      const directory = hasDirectoryChange ? buildDirectory(isOn, isArtistRuleOn, isCommunityOn, current) : undefined;
-      const finalDirectoryKey = hasDirectoryChange ? directoryKeyFor(cache.aiVersion) : directoryKey;
+
+      const patch: Partial<ChipDirectory> = {};
+      if (hasRulesChange) {
+        patch.allowedSongs = current.allowedSongs.map((rule) => rule.videoId);
+        patch.markedSongs = current.markedSongs.map((rule) => rule.videoId);
+        patch.allowedArtists = current.allowedArtists.map((rule) => artistKey(rule.name)).filter((name) => name !== "");
+        patch.markedArtists = current.markedArtists.map((rule) => artistKey(rule.name)).filter((name) => name !== "");
+      }
+      if (hasCachedChange) {
+        const aiSnapshot = cache.snapshotAi();
+        patch.cachedSongs = aiSnapshot.videoIds;
+        patch.cachedArtists = isArtistRuleOn ? aiSnapshot.artistKeys : [];
+      }
+      let isPreNormalizedCommunity = false;
+      if (hasCommunityChange) {
+        const communitySnapshot = isCommunityOn ? community.snapshot() : { names: [], channelIds: [] };
+        patch.communityNames = communitySnapshot.names;
+        patch.communityChannelIds = communitySnapshot.channelIds;
+        isPreNormalizedCommunity = isCommunityOn;
+      }
+
+      const finalCachedKey = hasCachedChange ? cachedKeyFor(cache.aiVersion) : cachedKey;
+      const previousState = {
+        entries: shownChips,
+        rules: shownRulesKey,
+        cached: shownCachedKey,
+        community: shownCommunityKey,
+        isInit: isDirectoryInitialized,
+        isOn: isShownOn,
+      };
       shownChips = entriesKey;
-      shownDirectory = finalDirectoryKey;
-      const payload: { entries: [string, AiSource][]; directory?: ChipDirectory } = directory
-        ? { entries: isOn ? entries : [], directory }
-        : { entries: isOn ? entries : [] };
+      shownRulesKey = rulesKey;
+      shownCachedKey = finalCachedKey;
+      shownCommunityKey = communityKey;
+      isDirectoryInitialized = true;
+      isShownOn = true;
+      const payload: { entries: [string, AiSource][]; directory?: Partial<ChipDirectory>; directoryNormalized?: boolean } = hasDirectoryChange
+        ? isPreNormalizedCommunity
+          ? { entries, directory: patch, directoryNormalized: true }
+          : { entries, directory: patch }
+        : { entries };
       void ctx.ytmview.invokeScript("chips", payload).catch((error: unknown) => {
-        if (hasEntriesChange && shownChips === entriesKey) shownChips = "";
-        if (hasDirectoryChange && shownDirectory === finalDirectoryKey) shownDirectory = "";
+        if (hasEntriesChange && shownChips === entriesKey) shownChips = previousState.entries;
+        if (hasRulesChange && shownRulesKey === rulesKey) shownRulesKey = previousState.rules;
+        if (hasCachedChange && shownCachedKey === finalCachedKey) shownCachedKey = previousState.cached;
+        if (hasCommunityChange && shownCommunityKey === communityKey) shownCommunityKey = previousState.community;
+        if (needsFull) {
+          isDirectoryInitialized = previousState.isInit;
+          isShownOn = previousState.isOn;
+        }
         ctx.log.warn("AI chips could not be drawn", error);
       });
     };
@@ -355,8 +445,9 @@ const aiLabelAddon = {
     };
 
     const applyRules = (changes: Partial<Rules>) => {
-      for (const [key, value] of Object.entries(changes)) ctx.settings.set(key, value);
+      setAddonSettingsMany(ctx.settings, changes);
       cachedRules = null;
+      rulesVersion++;
       refresh();
       prefetch();
     };
@@ -416,6 +507,7 @@ const aiLabelAddon = {
 
     const onSettingChanged = () => {
       cachedRules = null;
+      rulesVersion++;
       if (mode() === "off") skipper.reset();
       refresh();
       prefetch();
@@ -428,8 +520,7 @@ const aiLabelAddon = {
       ),
       ctx.ytmview.onLoaded(() => {
         isViewLoaded = true;
-        shownChips = "";
-        shownDirectory = "";
+        resetShownChips();
         refresh();
         prefetch();
       }),
@@ -459,29 +550,23 @@ const aiLabelAddon = {
 
     const communityTimer = setInterval(refreshCommunityIfNeeded, COMMUNITY_CHECK_INTERVAL_MS);
 
-    void store
-      .load()
-      .then(() => {
-        if (!isActive) return;
-        refresh();
-        prefetch();
-      })
-      .catch((error: unknown) => ctx.log.warn("Loading saved AI labels failed", error));
-
-    void community
-      .load()
-      .then(() => {
-        if (!isActive) return;
-        const now = currentTrack();
-        syncCommunityMatch(now);
-        refresh();
-        if (now && mode() === "skip") {
-          const verdict = verdictFor(now);
-          if (verdict.kind === "ai" && verdict.source === "community") considerSkip(now, verdict.source);
-        }
-        refreshCommunityIfNeeded();
-      })
-      .catch((error: unknown) => ctx.log.warn("Loading community AI artist list failed", error));
+    const loadInitialData = async () => {
+      await Promise.allSettled([
+        store.load().catch((error: unknown) => ctx.log.warn("Loading saved AI labels failed", error)),
+        community.load().catch((error: unknown) => ctx.log.warn("Loading community AI artist list failed", error)),
+      ]);
+      if (!isActive) return;
+      const now = currentTrack();
+      syncCommunityMatch(now);
+      refresh();
+      prefetch();
+      if (now && mode() === "skip") {
+        const verdict = verdictFor(now);
+        if (verdict.kind === "ai" && verdict.source === "community") considerSkip(now, verdict.source);
+      }
+      refreshCommunityIfNeeded();
+    };
+    void loadInitialData().catch((error: unknown) => ctx.log.warn("Loading AI label data failed", error));
 
     syncCommunityMatch(currentTrack());
     refresh();
@@ -489,8 +574,7 @@ const aiLabelAddon = {
     return {
       async destroy() {
         isActive = false;
-        shownChips = "";
-        shownDirectory = "";
+        resetShownChips();
         for (const unsubscribe of unsubscribes) unsubscribe();
         for (const unsubscribe of actions.values()) unsubscribe();
         actions.clear();

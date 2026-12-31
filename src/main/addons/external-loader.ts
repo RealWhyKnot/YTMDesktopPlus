@@ -23,10 +23,13 @@ export type ExternalAddonScan = {
 
   warnings?: string[];
   fingerprint?: string;
+  scriptSources?: ReadonlyMap<string, string>;
 };
 
-function fingerprintAddon(dir: string, manifestBytes: Buffer, manifest: AddonManifest): string {
+function fingerprintAddon(dir: string, manifestBytes: Buffer, manifest: AddonManifest): { fingerprint: string; scriptSources: Map<string, string> } {
   const hash = createHash("sha256");
+  const scriptSet = new Set(manifest.ytmScripts ?? []);
+  const scriptSources = new Map<string, string>();
   hash.update(`manifest.json\0${manifestBytes.length}\0`).update(manifestBytes);
   for (const relative of [manifest.main, ...(manifest.ytmScripts ?? [])]) {
     if (!relative) continue;
@@ -38,8 +41,9 @@ function fingerprintAddon(dir: string, manifestBytes: Buffer, manifest: AddonMan
       continue;
     }
     hash.update(`${relative}\0${bytes.length}\0`).update(bytes);
+    if (scriptSet.has(relative)) scriptSources.set(relative, bytes.toString("utf8"));
   }
-  return hash.digest("hex");
+  return { fingerprint: hash.digest("hex"), scriptSources };
 }
 
 export function scanAddonFolder(dir: string): ExternalAddonScan {
@@ -61,7 +65,15 @@ export function scanAddonFolder(dir: string): ExternalAddonScan {
     return { dir, folderName, manifest, error: "folder name must match the addon id" };
   }
   const warnings = manifestWarnings(manifest);
-  return { dir, folderName, manifest, warnings: warnings.length > 0 ? warnings : undefined, fingerprint: fingerprintAddon(dir, manifestBytes, manifest) };
+  const { fingerprint, scriptSources } = fingerprintAddon(dir, manifestBytes, manifest);
+  return {
+    dir,
+    folderName,
+    manifest,
+    warnings: warnings.length > 0 ? warnings : undefined,
+    fingerprint,
+    ...(scriptSources.size > 0 ? { scriptSources } : {}),
+  };
 }
 
 export function scanExternalAddons(addonsDir: string): ExternalAddonScan[] {
@@ -88,7 +100,7 @@ export function bustAddonRequireCache(dir: string): void {
   }
 }
 
-export function buildExternalDefinition(dir: string, manifest: AddonManifest): BundledAddonDefinition {
+export function buildExternalDefinition(dir: string, manifest: AddonManifest, scriptSources?: ReadonlyMap<string, string>): BundledAddonDefinition {
   return {
     manifest,
     async activate(ctx) {
@@ -97,7 +109,7 @@ export function buildExternalDefinition(dir: string, manifest: AddonManifest): B
       }
       for (const scriptRelative of manifest.ytmScripts ?? []) {
         const name = path.basename(scriptRelative).replace(/\.[^.]*$/, "");
-        const source = fs.readFileSync(path.join(dir, scriptRelative), "utf8");
+        const source = scriptSources?.get(scriptRelative) ?? fs.readFileSync(path.join(dir, scriptRelative), "utf8");
         ctx.ytmview.registerScript(name, source);
         ctx.ytmview.onLoaded(() => ctx.ytmview.runScript(name));
       }

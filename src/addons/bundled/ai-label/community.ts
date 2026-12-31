@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { mainFetch } from "../../../main/net-fetch";
-import { isTestClient } from "../../../main/test-seams";
 import { isRecord } from "~shared/unknown";
 import { canUseCommunityWorker, runCommunityWorker, type CommunitySourceOutcome, type CommunityWorkerEtags } from "./community-worker";
 import { CHANNEL_ID_PATTERN, MIN_COMMUNITY_ARTIST_KEY_LENGTH, TOPIC_SUFFIX, artistKey, type Track } from "./rules";
@@ -88,6 +87,14 @@ function normalizeChannels(values: unknown[]): string[] {
     if (CHANNEL_ID_PATTERN.test(trimmed)) unique.add(trimmed);
   }
   return [...unique];
+}
+
+function stringList(values: unknown[]): string[] {
+  const result: string[] = [];
+  for (const value of values) {
+    if (typeof value === "string" && value !== "") result.push(value);
+  }
+  return result;
 }
 
 export function parseZoundhub(data: unknown): string[] {
@@ -241,10 +248,19 @@ export async function readCommunityCache(file: string, log: CommunityLog): Promi
       ...(typeof savedEtags.soulOverAi === "string" && savedEtags.soulOverAi.trim() !== "" ? { soulOverAi: savedEtags.soulOverAi.trim() } : {}),
     };
     const savedSources = isRecord(parsed.sources) ? parsed.sources : {};
+    const isPreNormalized = parsed.normalized === true;
     const sources: CommunitySources = {
-      zoundhub: Array.isArray(savedSources.zoundhub) ? normalizeNames(savedSources.zoundhub) : [],
-      lovedMusic: Array.isArray(savedSources.lovedMusic) ? normalizeNames(savedSources.lovedMusic) : [],
-      soulOverAiChannels: Array.isArray(savedSources.soulOverAiChannels) ? normalizeChannels(savedSources.soulOverAiChannels) : [],
+      zoundhub: Array.isArray(savedSources.zoundhub) ? (isPreNormalized ? stringList(savedSources.zoundhub) : normalizeNames(savedSources.zoundhub)) : [],
+      lovedMusic: Array.isArray(savedSources.lovedMusic)
+        ? isPreNormalized
+          ? stringList(savedSources.lovedMusic)
+          : normalizeNames(savedSources.lovedMusic)
+        : [],
+      soulOverAiChannels: Array.isArray(savedSources.soulOverAiChannels)
+        ? isPreNormalized
+          ? stringList(savedSources.soulOverAiChannels)
+          : normalizeChannels(savedSources.soulOverAiChannels)
+        : [],
     };
     return { updatedAt, etags, sources };
   } catch (error: unknown) {
@@ -256,6 +272,7 @@ export async function readCommunityCache(file: string, log: CommunityLog): Promi
 export async function writeCommunityCache(file: string, snapshot: CommunityCacheSnapshot, log: CommunityLog): Promise<void> {
   const payload = JSON.stringify({
     version: CACHE_VERSION,
+    normalized: true,
     updatedAt: snapshot.updatedAt,
     etags: snapshot.etags,
     sources: snapshot.sources,
@@ -347,7 +364,8 @@ export function createCommunityList(options: CommunityListOptions) {
   const { file, log } = options;
   const hasCustomFetcher = options.fetcher !== undefined;
   const fetcher: CommunityFetch = options.fetcher ?? mainFetch;
-  const isNetworkAllowed = options.allowNetwork ?? !isTestClient();
+  const isTestEnvironment = Boolean(process.env.YTMD_TEST) || Boolean(process.env.YTMD_TEST_PROFILE);
+  const isNetworkAllowed = options.allowNetwork ?? !isTestEnvironment;
 
   let names = new Set<string>();
   let channelIds = new Set<string>();
@@ -512,6 +530,7 @@ export function createCommunityList(options: CommunityListOptions) {
       if (channelId && channelIds.has(channelId)) return true;
       const key = artistKey(track.artist);
       if (key.length >= MIN_COMMUNITY_ARTIST_KEY_LENGTH && names.has(key)) return true;
+      if (!TOPIC_SUFFIX.test(track.artist)) return false;
       const stripped = artistKey(track.artist.replace(TOPIC_SUFFIX, ""));
       return stripped.length >= MIN_COMMUNITY_ARTIST_KEY_LENGTH && names.has(stripped);
     },

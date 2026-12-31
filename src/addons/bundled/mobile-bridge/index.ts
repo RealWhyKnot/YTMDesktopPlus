@@ -73,15 +73,21 @@ const mobileBridgeAddon = {
       onPollError: (error) => ctx.log.debug("History poll failed", String(error)),
     });
 
-    const noteLocalState = (state: ReturnType<typeof ctx.player.getState>) => {
-      engine.noteLocalState({
-        playing: state.trackState === VideoState.Playing,
-        videoId: state.videoDetails?.id ?? null,
-        hasFullMetadata: state.hasFullMetadata,
-      });
+    let wasPlaying: boolean | null = null;
+    let lastVideoId: string | null | undefined;
+    let wasFullMetadata: boolean | null = null;
+    const syncLocalState = (state: ReturnType<typeof ctx.player.getState>) => {
+      const isPlaying = state.trackState === VideoState.Playing;
+      const videoId = state.videoDetails?.id ?? null;
+      const hasFullMetadata = state.hasFullMetadata;
+      if (isPlaying === wasPlaying && videoId === lastVideoId && hasFullMetadata === wasFullMetadata) return;
+      wasPlaying = isPlaying;
+      lastVideoId = videoId;
+      wasFullMetadata = hasFullMetadata;
+      engine.noteLocalState({ playing: isPlaying, videoId, hasFullMetadata });
     };
-    ctx.player.onStateChanged(noteLocalState);
-    noteLocalState(ctx.player.getState());
+    const unsubscribeState = ctx.player.onStateChanged(syncLocalState);
+    syncLocalState(ctx.player.getState());
 
     let isEngineStarted = false;
     ctx.ytmview.onLoaded(() => {
@@ -97,6 +103,7 @@ const mobileBridgeAddon = {
 
     return {
       destroy() {
+        unsubscribeState();
         engine.stop();
         mirror = null;
         pushSurfaces();

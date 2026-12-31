@@ -86,14 +86,14 @@ function ensureRowObserver(state: State): IntersectionObserver | null {
       let hasIntersecting = false;
       for (const entry of entries) {
         if (!entry.isIntersecting) continue;
-        const row = entry.target;
-        state.rowObserver?.unobserve(row);
-        state.deferredRows.delete(row);
-        if (row.isConnected) {
-          state.readyRows.add(row);
-          state.dirtyRows.add(row);
-          hasIntersecting = true;
-        }
+        const target = entry.target;
+        state.rowObserver?.unobserve(target);
+        state.deferredRows.delete(target);
+        if (!target.isConnected) continue;
+        state.readyRows.add(target);
+        if (target.tagName.toLowerCase() === "ytmusic-two-row-item-renderer") state.dirtyCards.add(target);
+        else state.dirtyRows.add(target);
+        hasIntersecting = true;
       }
       if (hasIntersecting) state.schedule();
     },
@@ -249,45 +249,41 @@ function renderIncremental(state: State) {
     const videoId = isRecord(data) ? nonEmptyString(data.videoId) : null;
     planPlayerChip(plan, state, item.querySelector(".byline-wrapper"), videoId);
   }
-  let unreadyCount = 0;
-  for (const row of state.dirtyRows) {
-    if (!state.readyRows.has(row)) unreadyCount++;
-  }
-  const shouldDeferBatch = unreadyCount > LAZY_ROW_THRESHOLD;
-  for (const row of state.dirtyRows) {
-    const isReady = state.readyRows.delete(row);
-    if (!row.isConnected) {
-      state.deferredRows.delete(row);
-      continue;
+  const drainDirtyItems = (items: Set<Element>, renderItem: (item: Element, container: Element) => void) => {
+    let unreadyCount = 0;
+    for (const item of items) {
+      if (!state.readyRows.has(item)) unreadyCount++;
     }
-    if (!isReady && state.deferredRows.has(row)) continue;
-    const container = row.closest("ytmusic-browse-response, ytmusic-search-page");
-    if (!container) continue;
-    if (!isReady && shouldDeferBatch && hasMeasuredBox(container)) {
-      const observer = ensureRowObserver(state);
-      if (observer) {
-        state.deferredRows.add(row);
-        observer.observe(row);
+    const shouldDeferBatch = unreadyCount > LAZY_ROW_THRESHOLD;
+    for (const item of items) {
+      const isReady = state.readyRows.delete(item);
+      if (!item.isConnected) {
+        state.deferredRows.delete(item);
         continue;
       }
+      if (!isReady && state.deferredRows.has(item)) continue;
+      const container = item.closest("ytmusic-browse-response, ytmusic-search-page");
+      if (!container) continue;
+      if (!isReady && shouldDeferBatch && hasMeasuredBox(container)) {
+        const observer = ensureRowObserver(state);
+        if (observer) {
+          state.deferredRows.add(item);
+          observer.observe(item);
+          continue;
+        }
+      }
+      if (!isVisible(container, plan.visibilityCache) || isQuickHidden(item)) {
+        queueClearChips(plan, item);
+        continue;
+      }
+      renderItem(item, container);
     }
-    if (!isVisible(container, plan.visibilityCache) || isQuickHidden(row)) {
-      queueClearChips(plan, row);
-      continue;
-    }
-    planListItem(plan, state, row, state.containerContexts.get(container) ?? EMPTY_PAGE_CONTEXT, state.cardArtistsMap);
-  }
+  };
+  drainDirtyItems(state.dirtyRows, (row, container) =>
+    planListItem(plan, state, row, state.containerContexts.get(container) ?? EMPTY_PAGE_CONTEXT, state.cardArtistsMap)
+  );
+  drainDirtyItems(state.dirtyCards, (card, container) => planTwoRowCard(plan, state, card, state.containerContexts.get(container) ?? EMPTY_PAGE_CONTEXT));
   state.readyRows.clear();
-  for (const card of state.dirtyCards) {
-    if (!card.isConnected) continue;
-    const container = card.closest("ytmusic-browse-response, ytmusic-search-page");
-    if (!container) continue;
-    if (!isVisible(container, plan.visibilityCache) || isQuickHidden(card)) {
-      queueClearChips(plan, card);
-      continue;
-    }
-    planTwoRowCard(plan, state, card, state.containerContexts.get(container) ?? EMPTY_PAGE_CONTEXT);
-  }
   clearDirtyTargets(state);
   applyPlan(plan);
 }
@@ -387,9 +383,16 @@ function render(state: State) {
       }
       planListItem(plan, state, row, pageContext, cardArtistsMap);
     }
-    for (const card of container.querySelectorAll("ytmusic-two-row-item-renderer")) {
+    const cards = container.querySelectorAll("ytmusic-two-row-item-renderer");
+    const cardObserver = cards.length > LAZY_ROW_THRESHOLD && hasMeasuredBox(container) ? ensureRowObserver(state) : null;
+    for (const card of cards) {
       if (isQuickHidden(card)) {
         queueClearChips(plan, card);
+        continue;
+      }
+      if (cardObserver) {
+        state.deferredRows.add(card);
+        cardObserver.observe(card);
         continue;
       }
       planTwoRowCard(plan, state, card, pageContext);
@@ -397,8 +400,8 @@ function render(state: State) {
     for (const chip of container.querySelectorAll(`.${CHIP_CLASS}`)) {
       if (plan.removals.has(chip) || isPlayerOwnedChip(chip)) continue;
       if (state.deferredRows.size > 0) {
-        const chipRow = chip.closest("ytmusic-responsive-list-item-renderer");
-        if (chipRow && state.deferredRows.has(chipRow)) continue;
+        const chipItem = chip.closest("ytmusic-responsive-list-item-renderer, ytmusic-two-row-item-renderer");
+        if (chipItem && state.deferredRows.has(chipItem)) continue;
       }
       if (!isVisible(chip, plan.visibilityCache)) plan.removals.add(chip);
     }
@@ -446,8 +449,9 @@ export function runScript(payload: unknown) {
     }
   }
 
-  const incomingDirectory = isRecord(payload) ? readDirectory(payload.directory) : null;
-  const directory = incomingDirectory ?? (current ? current.directory : emptySets());
+  const isPreNormalized = isRecord(payload) && payload.directoryNormalized === true;
+  const incomingDirectory = isRecord(payload) ? readDirectory(payload.directory, isPreNormalized) : null;
+  const directory = incomingDirectory ? { ...(current ? current.directory : emptySets()), ...incomingDirectory } : current ? current.directory : emptySets();
 
   if (labels.size === 0 && isDirectoryEmpty(directory)) {
     if (current) stopState(current);

@@ -47,7 +47,12 @@ export function extractHistoryHead(browseResponse: unknown, limit = 3): RemoteTr
       }
       return;
     }
-    for (const value of Object.values(node)) visit(value);
+    for (const key in node) {
+      if (Object.hasOwn(node, key)) {
+        visit(Reflect.get(node, key));
+        if (items.length >= limit) break;
+      }
+    }
   };
 
   visit(browseResponse);

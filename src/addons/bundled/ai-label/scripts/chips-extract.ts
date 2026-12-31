@@ -118,22 +118,55 @@ export function buildDirectorySets(raw: ChipDirectory): DirectorySets {
   return sets;
 }
 
-export function readDirectory(value: unknown): DirectorySets | null {
+export function readDirectory(value: unknown, isPreNormalized = false): Partial<DirectorySets> | null {
   if (!isRecord(value)) return null;
-  const list = (key: string): string[] => {
+  const patch: Partial<DirectorySets> = {};
+  const readStrings = (key: string): string[] | null => {
+    if (!Object.hasOwn(value, key)) return null;
     const raw = value[key];
     return Array.isArray(raw) ? raw.filter((item): item is string => typeof item === "string") : [];
   };
-  return buildDirectorySets({
-    allowedSongs: list("allowedSongs"),
-    markedSongs: list("markedSongs"),
-    allowedArtists: list("allowedArtists"),
-    markedArtists: list("markedArtists"),
-    cachedSongs: list("cachedSongs"),
-    cachedArtists: list("cachedArtists"),
-    communityNames: list("communityNames"),
-    communityChannelIds: list("communityChannelIds"),
-  });
+  const makeIdSet = (items: string[]): Set<string> => {
+    const target = new Set<string>();
+    for (const id of items) if (id !== "") target.add(id);
+    return target;
+  };
+  const makeArtistSet = (items: string[], minLength = 1): Set<string> => {
+    const target = new Set<string>();
+    for (const name of items) {
+      const key = isPreNormalized ? name : artistKey(name);
+      if (key.length >= minLength) target.add(key);
+    }
+    return target;
+  };
+  const allowedSongs = readStrings("allowedSongs");
+  if (allowedSongs !== null) patch.allowedSongs = makeIdSet(allowedSongs);
+  const markedSongs = readStrings("markedSongs");
+  if (markedSongs !== null) patch.markedSongs = makeIdSet(markedSongs);
+  const cachedSongs = readStrings("cachedSongs");
+  if (cachedSongs !== null) patch.cachedSongs = makeIdSet(cachedSongs);
+  const allowedArtists = readStrings("allowedArtists");
+  if (allowedArtists !== null) patch.allowedArtists = makeArtistSet(allowedArtists);
+  const markedArtists = readStrings("markedArtists");
+  if (markedArtists !== null) patch.markedArtists = makeArtistSet(markedArtists);
+  const cachedArtists = readStrings("cachedArtists");
+  if (cachedArtists !== null) patch.cachedArtists = makeArtistSet(cachedArtists);
+  const communityNames = readStrings("communityNames");
+  if (communityNames !== null) patch.communityNames = makeArtistSet(communityNames, MIN_COMMUNITY_ARTIST_KEY_LENGTH);
+  const communityChannelIds = readStrings("communityChannelIds");
+  if (communityChannelIds !== null) {
+    const target = new Set<string>();
+    for (const id of communityChannelIds) {
+      if (isPreNormalized) {
+        if (id !== "") target.add(id);
+      } else {
+        const trimmed = id.trim();
+        if (CHANNEL_ID_PATTERN.test(trimmed)) target.add(trimmed);
+      }
+    }
+    patch.communityChannelIds = target;
+  }
+  return patch;
 }
 
 export function resolveCandidate(dir: DirectorySets, videoId: string | null, artists: ArtistCandidate[]): AiSource | null {
@@ -197,8 +230,14 @@ function isSkippedPageType(pageType: unknown): boolean {
   );
 }
 
+const VIDEO_ID_HREF_PATTERN = /[?&]v=([\w-]{6,20})(?:[&#]|$)/;
+
 export function videoIdFromHref(href: string | null): string | null {
   if (!href) return null;
+  if (!href.includes("%")) {
+    const match = VIDEO_ID_HREF_PATTERN.exec(href);
+    return match?.[1] ?? null;
+  }
   try {
     const param = new URL(href, "https://music.youtube.com").searchParams.get("v");
     return param && /^[\w-]{6,20}$/.test(param) ? param : null;
