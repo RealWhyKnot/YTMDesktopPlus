@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- feat: update about tab and local version
+- perf: speed up history rows and themes
+- perf: cut ad-prune json parse overhead
+- perf: speed up ai-label rules and chips
+- perf: improve responsiveness under load
+- perf: speed up history tab rendering
+- fix: stop lyrics pulling up other tabs
+- fix: block discord presence under debug
+
 ## [v2026.1230.0-beta](https://github.com/RealWhyKnot/YTMDesktopPlus/releases/tag/v2026.1230.0-beta) - 2026-12-30
 
 - feat: add support link on about tab
