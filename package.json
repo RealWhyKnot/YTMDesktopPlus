@@ -94,15 +94,17 @@
   },
   "packageManager": "yarn@4.18.0",
   "resolutions": {
-    "@electron/universal/minimatch": "^11.0.12",
+    "@electron/asar/glob@npm:^14.0.2": "^15.0.14",
+    "@electron/universal/minimatch": "^11.0.25",
     "domutils": "^4.1.2",
-    "editorconfig/minimatch": "^11.0.12",
+    "editorconfig/minimatch": "^11.0.25",
     "external-editor/tmp": "^0.2.7",
     "extract-zip": "npm:@electron-internal/extract-zip@^1.0.11",
-    "js-beautify/glob": "^14.0.9",
+    "js-beautify/glob": "^15.0.14",
     "socket.io-adapter": "~2.5.8",
-    "tar": "^8.1.7",
+    "tar": "^8.2.1",
     "vite": "^8.4.5",
+    "ws": "^8.23.4",
     "electron-installer-redhat@npm:^4.0.0": "patch:electron-installer-redhat@npm%3A4.0.0#~/.yarn/patches/electron-installer-redhat-npm-4.0.0-4caad34a9a.patch"
   }
 }
