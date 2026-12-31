@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- perf: cut integration and audio overhead
+- perf: cut bundled addon hot-path overhead
+- perf: speed up themes and ytmview hooks
+- perf: shrink renderer assets and ipc churn
+- perf: speed up startup and config store
 - feat: update about tab and local version
 - perf: speed up history rows and themes
 - perf: cut ad-prune json parse overhead
