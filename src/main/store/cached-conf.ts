@@ -97,6 +97,32 @@ function toNullProtoStore<T extends Record<string, unknown>>(source: T): T {
   return copy;
 }
 
+class StoreChangeEvent extends Event {
+  readonly changedSections: ReadonlySet<string> | null;
+
+  constructor(changedSections: ReadonlySet<string> | null) {
+    super("change");
+    this.changedSections = changedSections;
+  }
+}
+
+function rootSectionOf(key: string): string {
+  const dot = key.indexOf(".");
+  if (dot === -1) return key;
+  return dot === 0 ? key : key.slice(0, dot);
+}
+
+function mergeDefaultsWithExisting<T extends Record<string, unknown>>(defaults: T, existing: Record<string, unknown>): T {
+  const merged: T = Object.assign(createPlainObject(), defaults);
+  for (const [key, value] of Object.entries(defaults)) {
+    Reflect.set(merged, key, Object.hasOwn(existing, key) ? existing[key] : cloneValue(value));
+  }
+  for (const [key, value] of Object.entries(existing)) {
+    if (!Object.hasOwn(defaults, key)) Reflect.set(merged, key, value);
+  }
+  return merged;
+}
+
 export class CachedConf<T extends Record<string, unknown>> implements ConfigStore<T>, Iterable<[string, unknown]> {
   readonly path: string;
   readonly events: EventTarget;
@@ -108,6 +134,8 @@ export class CachedConf<T extends Record<string, unknown>> implements ConfigStor
   private pending: string | undefined;
   private written: fs.Stats | undefined;
   private writing: Promise<void> | undefined;
+  private isWriteInFlight = false;
+  private isDirEnsured = false;
   private isDeferWrites = false;
   private watcher: fs.FSWatcher | undefined;
   private isWatchFile = false;
@@ -123,14 +151,14 @@ export class CachedConf<T extends Record<string, unknown>> implements ConfigStor
     this.events = new EventTarget();
     setMaxListeners(64, this.events);
 
-    this.initializeStore(options);
+    const isMissingOnDisk = this.initializeStore(options);
 
     if (options.watch) {
-      this.startWatch();
+      this.startWatch(isMissingOnDisk);
     }
 
-    this.events.addEventListener("change", () => {
-      if (this.pending !== undefined) return;
+    this.events.addEventListener("change", (event) => {
+      if (event instanceof StoreChangeEvent || this.pending !== undefined) return;
       const written = this.written;
       const file = fs.statSync(this.path, { throwIfNoEntry: false });
       if (written !== undefined && file?.ino === written.ino && file.size === written.size && file.mtimeMs === written.mtimeMs) return;
@@ -143,25 +171,27 @@ export class CachedConf<T extends Record<string, unknown>> implements ConfigStor
     this.isDeferWrites = true;
   }
 
-  private initializeStore(options: Readonly<CachedConfOptions<T>>): void {
-    const existing = this.readInitialDisk();
-    const merged: T = Object.assign(createPlainObject(), structuredClone(this.defaultValues), existing);
+  private initializeStore(options: Readonly<CachedConfOptions<T>>): boolean {
+    const { data: existing, isMissing: isMissingOnDisk } = this.readInitialDisk();
+    const merged: T = mergeDefaultsWithExisting(this.defaultValues, existing);
     const hasDefaults = Object.keys(this.defaultValues).length > 0;
-    const isMissingOnDisk = !fs.existsSync(this.path);
     this.cached = merged;
 
+    let isCreatedOnDisk = !isMissingOnDisk;
     if (isMissingOnDisk && hasDefaults) {
-      this.ensureDirectory();
       this.writeSyncData(this.serialize(merged));
+      isCreatedOnDisk = true;
     }
 
     if (options.migrations && options.projectVersion) {
       if (isMissingOnDisk) {
         this.setInternal(MIGRATION_KEY, options.projectVersion);
+        isCreatedOnDisk = true;
       } else {
         this.runMigrations(options.migrations, options.projectVersion, options.beforeEachMigration);
       }
     }
+    return !isCreatedOnDisk;
   }
 
   private runMigrations(
@@ -200,7 +230,7 @@ export class CachedConf<T extends Record<string, unknown>> implements ConfigStor
         }
         storeBackup = structuredClone(this.current);
       } catch (error) {
-        this.commitWrite(toNullProtoStore(storeBackup));
+        this.commitWrite(toNullProtoStore(storeBackup), null);
         const message = error instanceof Error ? error.message : String(error);
         throw new Error(`Something went wrong during the migration! Changes applied to the store until this failed migration will be restored. ${message}`, {
           cause: error,
@@ -245,25 +275,25 @@ export class CachedConf<T extends Record<string, unknown>> implements ConfigStor
     return createPlainObject();
   }
 
-  private readInitialDisk(): Record<string, unknown> {
+  private readInitialDisk(): { data: Record<string, unknown>; isMissing: boolean } {
     try {
-      return this.readDiskRaw();
+      const text = fs.readFileSync(this.path, "utf8");
+      const parsed: unknown = JSON.parse(text);
+      return { data: isRecord(parsed) ? parsed : createPlainObject(), isMissing: false };
     } catch (error) {
+      if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+        return { data: createPlainObject(), isMissing: true };
+      }
       if (!(error instanceof SyntaxError)) throw error;
       const backupPath = `${this.path}.damaged-${Date.now()}`;
       fs.renameSync(this.path, backupPath);
       log.error(`The config file could not be read, starting with default settings. The old file is kept at ${backupPath}`, error);
-      return createPlainObject();
+      return { data: createPlainObject(), isMissing: true };
     }
   }
 
   private readFromDisk(): T {
-    const raw = this.readDiskRaw();
-    const base = structuredClone(this.defaultValues);
-    for (const key of Object.keys(base)) {
-      if (!Object.hasOwn(raw, key)) Reflect.deleteProperty(base, key);
-    }
-    return Object.assign(createPlainObject(), base, raw);
+    return mergeDefaultsWithExisting(this.defaultValues, this.readDiskRaw());
   }
 
   private get current(): T {
@@ -274,53 +304,62 @@ export class CachedConf<T extends Record<string, unknown>> implements ConfigStor
     return JSON.stringify(value, undefined, "\t");
   }
 
-  private ensureDirectory(): void {
+  private ensureDirectory(isForced = false): void {
+    if (this.isDirEnsured && !isForced) return;
     fs.mkdirSync(path.dirname(this.path), { recursive: true });
+    this.isDirEnsured = true;
   }
 
   private writeSyncData(data: string): void {
     this.ensureDirectory();
-    if (process.env.SNAP) {
-      fs.writeFileSync(this.path, data, { mode: this.fileMode });
-    } else {
+    const writeDirect = () => {
+      if (process.env.SNAP) {
+        fs.writeFileSync(this.path, data, { mode: this.fileMode });
+        return;
+      }
       try {
         atomicWriteFileSync(this.path, data, { mode: this.fileMode });
       } catch (error) {
-        if (error instanceof Error && "code" in error && error.code === "EXDEV") {
-          fs.writeFileSync(this.path, data, { mode: this.fileMode });
-        } else {
-          throw error;
-        }
+        if (error instanceof Error && "code" in error && error.code === "EXDEV") fs.writeFileSync(this.path, data, { mode: this.fileMode });
+        else throw error;
       }
+    };
+    try {
+      writeDirect();
+    } catch (error) {
+      if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
+      this.ensureDirectory(true);
+      writeDirect();
     }
     this.written = fs.statSync(this.path, { throwIfNoEntry: false });
   }
 
-  private commitWrite(next: T): void {
+  private commitWrite(next: T, changedSections: ReadonlySet<string> | null): void {
     stallTasks.timeSync("conf write", () => {
-      const serialized = this.serialize(next);
-      this.pending = serialized;
-      this.cached = toNullProtoStore(next);
+      this.pending = this.serialize(next);
+      this.cached = next;
     });
-    if (!this.isDeferWrites) {
-      this.flushSyncNow();
-    } else {
-      this.writing ??= this.drain();
-    }
-    this.events.dispatchEvent(new Event("change"));
+    if (!this.isDeferWrites) this.flushSyncNow();
+    else this.scheduleDrain();
+    this.events.dispatchEvent(new StoreChangeEvent(changedSections));
+  }
+
+  private scheduleDrain(): void {
+    if (this.writing) return;
+    this.writing = Promise.resolve().then(() => this.runDrain());
   }
 
   private flushSyncNow(): void {
     if (this.pending === undefined) return;
     const data = this.pending;
     stallTasks.timeSync("conf flush", () => this.writeSyncData(data));
-    if (!this.writing) this.pending = undefined;
+    if (!this.isWriteInFlight) this.pending = undefined;
   }
 
   private setInternal(key: string, value: unknown): void {
     const next = toNullProtoStore(this.current);
-    setProperty(next, key, value);
-    this.commitWrite(next);
+    setProperty(next, key, cloneValue(value));
+    this.commitWrite(next, new Set([INTERNAL_KEY]));
   }
 
   get<Key extends keyof T>(key: Key): T[Key];
@@ -347,13 +386,17 @@ export class CachedConf<T extends Record<string, unknown>> implements ConfigStor
     }
 
     const next = toNullProtoStore(this.current);
+    const changedSections = new Set<string>();
     const assign = (targetKey: string, targetValue: unknown) => {
       checkValueType(targetKey, targetValue);
+      const cloned = cloneValue(targetValue);
       if (this.isDotNotation) {
-        setProperty(next, targetKey, targetValue);
+        setProperty(next, targetKey, cloned);
+        changedSections.add(rootSectionOf(targetKey));
       } else {
         if (targetKey === "__proto__" || targetKey === "constructor" || targetKey === "prototype") return;
-        Reflect.set(next, targetKey, targetValue);
+        Reflect.set(next, targetKey, cloned);
+        changedSections.add(targetKey);
       }
     };
 
@@ -365,7 +408,7 @@ export class CachedConf<T extends Record<string, unknown>> implements ConfigStor
       assign(key, value);
     }
 
-    this.commitWrite(next);
+    this.commitWrite(next, changedSections);
   }
 
   has(key: string): boolean {
@@ -382,20 +425,22 @@ export class CachedConf<T extends Record<string, unknown>> implements ConfigStor
     } else {
       Reflect.deleteProperty(next, key);
     }
-    this.commitWrite(next);
+    this.commitWrite(next, new Set([this.isDotNotation ? rootSectionOf(key) : key]));
   }
 
   reset(...keys: (keyof T)[]): void {
     const next = toNullProtoStore(this.current);
+    const changedSections = new Set<string>();
     for (const key of keys) {
       const name = String(key);
+      changedSections.add(name);
       if (Object.hasOwn(this.defaultValues, name)) {
         Reflect.set(next, name, structuredClone(this.defaultValues[name]));
       } else {
         Reflect.deleteProperty(next, name);
       }
     }
-    this.commitWrite(next);
+    this.commitWrite(next, changedSections);
   }
 
   clear(): void {
@@ -403,7 +448,7 @@ export class CachedConf<T extends Record<string, unknown>> implements ConfigStor
     if (Object.hasOwn(this.current, INTERNAL_KEY)) {
       Reflect.set(next, INTERNAL_KEY, structuredClone(this.current[INTERNAL_KEY]));
     }
-    this.commitWrite(next);
+    this.commitWrite(next, null);
   }
 
   get size(): number {
@@ -421,14 +466,16 @@ export class CachedConf<T extends Record<string, unknown>> implements ConfigStor
     if (!Object.hasOwn(next, INTERNAL_KEY) && Object.hasOwn(this.current, INTERNAL_KEY)) {
       Reflect.set(next, INTERNAL_KEY, structuredClone(this.current[INTERNAL_KEY]));
     }
-    this.commitWrite(next);
+    this.commitWrite(next, null);
   }
 
   onDidChange<Key extends keyof T & string>(key: Key, callback: StoreChangeCallback<T[Key]>): StoreUnsubscribe;
   onDidChange<Value = unknown>(key: string, callback: StoreChangeCallback<Value>): StoreUnsubscribe;
   onDidChange<Value = unknown>(key: string, callback: StoreChangeCallback<Value>): StoreUnsubscribe {
     let currentValue = this.get<Value>(key);
-    const onChange = () => {
+    const section = this.isDotNotation ? rootSectionOf(key) : key;
+    const onChange = (event: Event) => {
+      if (event instanceof StoreChangeEvent && event.changedSections !== null && !event.changedSections.has(section)) return;
       const oldValue = currentValue;
       const newValue = this.get<Value>(key);
       if (isDeepStrictEqual(newValue, oldValue)) return;
@@ -436,14 +483,13 @@ export class CachedConf<T extends Record<string, unknown>> implements ConfigStor
       callback.call(this, newValue, oldValue);
     };
     this.events.addEventListener("change", onChange);
-    return () => {
-      this.events.removeEventListener("change", onChange);
-    };
+    return () => this.events.removeEventListener("change", onChange);
   }
 
   onDidAnyChange(callback: StoreAnyChangeCallback<T>): StoreUnsubscribe {
     let currentValue = this.store;
-    const onChange = () => {
+    const onChange = (event: Event) => {
+      if (event instanceof StoreChangeEvent && event.changedSections?.size === 1 && event.changedSections.has(INTERNAL_KEY)) return;
       const oldValue = currentValue;
       const newValue = this.store;
       if (isDeepStrictEqual(newValue, oldValue)) return;
@@ -451,21 +497,19 @@ export class CachedConf<T extends Record<string, unknown>> implements ConfigStor
       callback.call(this, newValue, oldValue);
     };
     this.events.addEventListener("change", onChange);
-    return () => {
-      this.events.removeEventListener("change", onChange);
-    };
+    return () => this.events.removeEventListener("change", onChange);
   }
 
   *[Symbol.iterator](): IterableIterator<[string, unknown]> {
     for (const [key, value] of Object.entries(this.current)) {
-      if (!isReservedKeyPath(key)) {
-        yield [key, cloneValue(value)];
-      }
+      if (!isReservedKeyPath(key)) yield [key, cloneValue(value)];
     }
   }
 
-  flush(): Promise<void> {
-    return this.writing ?? Promise.resolve();
+  async flush(): Promise<void> {
+    while (this.writing) {
+      await this.writing;
+    }
   }
 
   flushSync(): void {
@@ -488,9 +532,9 @@ export class CachedConf<T extends Record<string, unknown>> implements ConfigStor
     }
   }
 
-  private startWatch(): void {
+  private startWatch(isMissingOnDisk: boolean): void {
     this.ensureDirectory();
-    if (!fs.existsSync(this.path)) {
+    if (isMissingOnDisk) {
       this.writeSyncData(this.serialize(this.current));
     }
     const scheduleChange = (delayMs: number) => {
@@ -516,19 +560,34 @@ export class CachedConf<T extends Record<string, unknown>> implements ConfigStor
     }
   }
 
-  private async drain(): Promise<void> {
+  private async runDrain(): Promise<void> {
+    let isFailed = false;
     try {
       while (this.pending !== undefined && this.isDeferWrites) {
         const data = this.pending;
         this.ensureDirectory();
-        await writeFile(this.path, data, { mode: this.fileMode });
+        this.isWriteInFlight = true;
+        try {
+          await writeFile(this.path, data, { mode: this.fileMode });
+        } catch (error) {
+          if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
+          this.ensureDirectory(true);
+          await writeFile(this.path, data, { mode: this.fileMode });
+        } finally {
+          this.isWriteInFlight = false;
+        }
         this.written = await fs.promises.stat(this.path);
         if (this.pending === data) this.pending = undefined;
       }
     } catch (error) {
+      isFailed = true;
       log.error("Failed to write config file", error);
+    } finally {
+      this.writing = undefined;
+      if (!isFailed && this.pending !== undefined) {
+        if (!this.isDeferWrites) this.flushSyncNow();
+        else this.scheduleDrain();
+      }
     }
-    this.writing = undefined;
-    if (!this.isDeferWrites) this.flushSync();
   }
 }

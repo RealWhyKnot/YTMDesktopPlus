@@ -12,9 +12,11 @@ import { cancelCue } from "../playback";
 import { setupTaskbarFeatures } from "../taskbar";
 import { enableIntegrationsAtBoot } from "../integrations/lifecycle";
 
+import { setPendingSafeStorageCheck } from "../ipc/store-bridge";
 import { migrateV1Settings } from "../startup/migrate-v1-settings";
 import { installApplicationIpc } from "../startup/ipc";
 import { initializeThemes } from "../startup/themes";
+import { ensureDefaultProtocolClient } from "../startup/protocol";
 
 import { startAddonsAndUpdates } from "../startup/addons-and-updates";
 import { CACHE_FILE_NAME } from "../integrations/ad-blocker/cache";
@@ -38,16 +40,32 @@ export function installLifecycle(context: MainContext): void {
       ],
     });
 
-    await migrateV1Settings(context);
+    const safeStorageCheck = safeStorage.isAsyncEncryptionAvailable().then(
+      (isAvailable) => {
+        context.memoryStore.set("safeStorageAvailable", isAvailable);
+        return isAvailable;
+      },
+      (error: unknown) => {
+        log.warn("Could not check safeStorage availability", error);
+        context.memoryStore.set("safeStorageAvailable", false);
+        return false;
+      }
+    );
+    setPendingSafeStorageCheck(safeStorageCheck);
 
     const { isSettingsSender, addonsDirPath } = installApplicationIpc(context);
+
+    await migrateV1Settings(context);
+
+    initializeThemes(context, addonsDirPath, isSettingsSender);
+
+    context.createMainWindow();
+    log.info("Created main window");
 
     context.adBlocker.provide(ytmSession, path.join(app.getPath("userData"), CACHE_FILE_NAME));
     if (context.store.get("playback").adBlockerEnabled) {
       context.adBlocker.enable();
     }
-
-    initializeThemes(context, addonsDirPath, isSettingsSender);
 
     context.ytmViewIntegrationScripts.set("ratioVolume", new Map(context.ratioVolume.getYTMScripts().map(({ name, script }) => [name, script])));
     context.ytmViewIntegrationScripts.set("nonStop", new Map(context.nonStop.getYTMScripts().map(({ name, script }) => [name, script])));
@@ -61,11 +79,14 @@ export function installLifecycle(context: MainContext): void {
       log.info("Created YTM view");
     }
 
-    if (!(await safeStorage.isAsyncEncryptionAvailable())) {
-      context.memoryStore.set("safeStorageAvailable", false);
-    } else {
-      context.memoryStore.set("safeStorageAvailable", true);
-    }
+    setImmediate(() => {
+      if (context.isApplicationQuitting) return;
+      try {
+        ensureDefaultProtocolClient();
+      } catch (error) {
+        log.warn("Could not register default protocol client", error);
+      }
+    });
 
     context.registerShortcuts();
 
@@ -86,6 +107,8 @@ export function installLifecycle(context: MainContext): void {
       getControlsIconPath: context.getControlsIconPath,
     });
     log.info("Setup taskbar features");
+
+    await safeStorageCheck;
 
     log.info("Starting enabled integrations");
 

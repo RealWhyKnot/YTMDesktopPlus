@@ -1,7 +1,7 @@
 import type { StoreSchema } from "./schema";
-import { isRecord } from "../unknown";
+import { isAddonsStoreSection } from "./validate-addons";
 import { isSeasonChoice } from "../themes/seasons";
-import { arrayOf, isBoolean, isNumber, isString, nullable, objectOf, optional, recordOf, type GuardMap } from "../validation";
+import { arrayOf, isBoolean, isNumber, isString, nullable, objectOf, optional, type GuardMap } from "../validation";
 
 export const storeGuards: GuardMap<StoreSchema> = {
   metadata: objectOf({ version: (value): value is 1 => value === 1 }),
@@ -62,10 +62,7 @@ export const storeGuards: GuardMap<StoreSchema> = {
     channel: (value): value is 0 | 1 | 2 => value === 0 || value === 1 || value === 2,
     firstRunPromptShown: isBoolean,
   }),
-  addons: objectOf({
-    states: recordOf(objectOf({ enabled: isBoolean, riskAcknowledged: optional(isBoolean), fingerprint: optional(isString) })),
-    settings: recordOf(isRecord),
-  }),
+  addons: isAddonsStoreSection,
   themes: objectOf({ active: nullable(isString), season: optional(isSeasonChoice) }),
 };
 

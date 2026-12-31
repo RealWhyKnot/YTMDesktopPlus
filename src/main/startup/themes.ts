@@ -15,42 +15,54 @@ import type { MainContext } from "../index";
 
 export function initializeThemes(context: MainContext, addonsDirPath: string, isSettingsSender: (sender: Electron.WebContents) => boolean): void {
   const appearanceRaw = context.store.get("appearance");
-  if (appearanceRaw.customCSSPath !== undefined || appearanceRaw.customCSSEnabled !== undefined) {
-    try {
-      const migration = migrateCustomCssSetting(appearanceRaw, addonsDirPath);
-      if (migration.migrated) {
-        const addonsSection = context.store.get("addons");
-        if (!addonsSection.states[migration.addonId]) {
-          addonsSection.states[migration.addonId] = { enabled: migration.enabled, riskAcknowledged: true };
-          context.store.set("addons", addonsSection);
-        }
-        log.info(`Custom CSS migrated to addon at ${migration.addonDir}`);
-        new Notification({
-          title: "Custom CSS is now an addon",
-          body: "Your stylesheet moved into the addons folder. Manage it from Settings under Addons.",
-        }).show();
-      }
-    } catch (error) {
-      log.error("Custom CSS migration failed", error);
-    }
-    context.store.delete("appearance.customCSSPath");
-    context.store.delete("appearance.customCSSEnabled");
-  }
-
   const integrationsRaw = context.store.get("integrations");
-  if (integrationsRaw.listenAlongRoomsEnabled !== undefined) {
+  const hasLegacyCss = appearanceRaw.customCSSPath !== undefined || appearanceRaw.customCSSEnabled !== undefined;
+  const hasLegacyRooms = integrationsRaw.listenAlongRoomsEnabled !== undefined;
+  if (hasLegacyCss || hasLegacyRooms) {
     const addonsSection = context.store.get("addons");
-    addonsSection.states.rooms ??= { enabled: integrationsRaw.listenAlongRoomsEnabled === true };
-    const roomsSettings = addonsSection.settings.rooms ?? {};
-    if (roomsSettings.displayName === undefined) roomsSettings.displayName = integrationsRaw.listenAlongDisplayName ?? null;
-    if (roomsSettings.audioStreamEnabled === undefined) roomsSettings.audioStreamEnabled = integrationsRaw.listenAlongAudioStreamEnabled !== false;
-    if (roomsSettings.autoRoomEnabled === undefined) roomsSettings.autoRoomEnabled = integrationsRaw.listenAlongAutoRoomEnabled !== false;
-    addonsSection.settings.rooms = roomsSettings;
-    context.store.set("addons", addonsSection);
-    context.store.delete("integrations.listenAlongRoomsEnabled");
-    context.store.delete("integrations.listenAlongDisplayName");
-    context.store.delete("integrations.listenAlongAudioStreamEnabled");
-    context.store.delete("integrations.listenAlongAutoRoomEnabled");
+    let hasAddonsChange = false;
+    if (hasLegacyCss) {
+      try {
+        const migration = migrateCustomCssSetting(appearanceRaw, addonsDirPath);
+        if (migration.migrated && !addonsSection.states[migration.addonId]) {
+          addonsSection.states[migration.addonId] = { enabled: migration.enabled, riskAcknowledged: true };
+          hasAddonsChange = true;
+          log.info(`Custom CSS migrated to addon at ${migration.addonDir}`);
+          new Notification({
+            title: "Custom CSS is now an addon",
+            body: "Your stylesheet moved into the addons folder. Manage it from Settings under Addons.",
+          }).show();
+        }
+      } catch (error) {
+        log.error("Custom CSS migration failed", error);
+      }
+    }
+    if (hasLegacyRooms) {
+      addonsSection.states.rooms ??= { enabled: integrationsRaw.listenAlongRoomsEnabled === true };
+      const roomsSettings = addonsSection.settings.rooms ?? {};
+      if (roomsSettings.displayName === undefined) roomsSettings.displayName = integrationsRaw.listenAlongDisplayName ?? null;
+      if (roomsSettings.audioStreamEnabled === undefined) roomsSettings.audioStreamEnabled = integrationsRaw.listenAlongAudioStreamEnabled !== false;
+      if (roomsSettings.autoRoomEnabled === undefined) roomsSettings.autoRoomEnabled = integrationsRaw.listenAlongAutoRoomEnabled !== false;
+      addonsSection.settings.rooms = roomsSettings;
+      hasAddonsChange = true;
+    }
+    const cleanedAppearance = hasLegacyCss ? { ...appearanceRaw } : null;
+    if (cleanedAppearance) {
+      delete cleanedAppearance.customCSSPath;
+      delete cleanedAppearance.customCSSEnabled;
+    }
+    const cleanedIntegrations = hasLegacyRooms ? { ...integrationsRaw } : null;
+    if (cleanedIntegrations) {
+      delete cleanedIntegrations.listenAlongRoomsEnabled;
+      delete cleanedIntegrations.listenAlongDisplayName;
+      delete cleanedIntegrations.listenAlongAudioStreamEnabled;
+      delete cleanedIntegrations.listenAlongAutoRoomEnabled;
+    }
+    const updates = new Map<string, unknown>();
+    if (hasAddonsChange) updates.set("addons", addonsSection);
+    if (cleanedAppearance) updates.set("appearance", cleanedAppearance);
+    if (cleanedIntegrations) updates.set("integrations", cleanedIntegrations);
+    if (updates.size > 0) context.store.set(Object.fromEntries(updates));
   }
 
   const bundledThemesDirPath = process.env.NODE_ENV === "development" ? path.join(app.getAppPath(), "src/themes") : path.join(process.resourcesPath, "themes");

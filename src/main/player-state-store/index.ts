@@ -13,7 +13,7 @@ import {
   type VideoDetails,
 } from "~shared/addons/sdk";
 
-import type { QueueItemPayload, QueuePayload, VideoDetailsPayload } from "../ipc/ytm-view-payloads";
+import { parseQueuePayload, type QueuePayload, type VideoDetailsPayload } from "../ipc/ytm-view-payloads";
 import { createPlayerEventDeriver } from "./derived-events";
 
 export { LikeStatus, RepeatMode, VideoState, VideoType };
@@ -54,38 +54,60 @@ function mapYTMThumbnails(thumbnails: readonly { url: string; width?: unknown; h
   return mapped;
 }
 
-function mapQueueItem(item: QueueItemPayload): PlayerQueueItem {
-  return {
-    ...item,
-    thumbnails: mapYTMThumbnails(item.thumbnails),
-    counterparts: item.counterparts === null ? null : item.counterparts.map(mapQueueItem),
-  };
-}
-
-function mapQueueItems(items: (QueueItemPayload | null)[]): (PlayerQueueItem | null)[] {
-  return items.map((item) => (item === null ? null : mapQueueItem(item)));
-}
-
-function transformRepeatMode(repeatMode: string | null | undefined) {
-  switch (repeatMode) {
-    case "NONE": {
-      return RepeatMode.None;
-    }
-
-    case "ALL": {
-      return RepeatMode.All;
-    }
-
-    case "ONE": {
-      return RepeatMode.One;
-    }
-
-    case null:
-    case undefined:
-    default: {
-      return RepeatMode.Unknown;
-    }
+function thumbnailsEqual(left: readonly Thumbnail[], right: readonly Thumbnail[]): boolean {
+  if (left.length !== right.length) return false;
+  for (let index = 0; index < left.length; index++) {
+    const a = left[index];
+    const b = right[index];
+    if (a?.url !== b?.url || a?.width !== b?.width || a?.height !== b?.height) return false;
   }
+  return true;
+}
+
+function queueItemEqual(left: PlayerQueueItem | null | undefined, right: PlayerQueueItem | null | undefined): boolean {
+  if (left === right) return true;
+  if (left === null || left === undefined || right === null || right === undefined) return false;
+  if (
+    left.videoId !== right.videoId ||
+    left.title !== right.title ||
+    left.author !== right.author ||
+    left.duration !== right.duration ||
+    left.selected !== right.selected ||
+    !thumbnailsEqual(left.thumbnails, right.thumbnails)
+  ) {
+    return false;
+  }
+  const leftCounterparts = left.counterparts;
+  const rightCounterparts = right.counterparts;
+  if (leftCounterparts === rightCounterparts) return true;
+  if (leftCounterparts === null || rightCounterparts === null) return false;
+  if (leftCounterparts.length !== rightCounterparts.length) return false;
+  for (let index = 0; index < leftCounterparts.length; index++) {
+    if (!queueItemEqual(leftCounterparts[index], rightCounterparts[index])) return false;
+  }
+  return true;
+}
+
+function queueItemsEqual(left: readonly (PlayerQueueItem | null)[], right: readonly (PlayerQueueItem | null)[]): boolean {
+  if (left.length !== right.length) return false;
+  for (let index = 0; index < left.length; index++) {
+    if (!queueItemEqual(left[index], right[index])) return false;
+  }
+  return true;
+}
+
+function queuesFullyEqual(left: PlayerQueue | null, right: PlayerQueue | null): boolean {
+  if (left === right) return true;
+  if (left === null || right === null) return false;
+  return (
+    left.autoplay === right.autoplay &&
+    left.isGenerating === right.isGenerating &&
+    left.isInfinite === right.isInfinite &&
+    left.repeatMode === right.repeatMode &&
+    left.selectedItemIndex === right.selectedItemIndex &&
+    queueItemsEqual(left.items, right.items) &&
+    queueItemsEqual(left.automixItems, right.automixItems)
+  );
 }
 
 function transformLikeStatus(likeStatus: string | null | undefined) {
@@ -238,19 +260,16 @@ class PlayerStateStore {
   }
 
   public updateQueue(queue: QueuePayload | null) {
-    this.queue = queue
-      ? {
-          automixItems: mapQueueItems(queue.automixItems),
-          autoplay: queue.autoplay,
-          isGenerating: queue.isGenerating,
+    const nextQueue = parseQueuePayload(queue);
+    if (nextQueue === undefined) return;
+    if (queuesFullyEqual(this.queue, nextQueue)) return;
+    this.queue = nextQueue;
+    this.eventEmitter.emit("stateChanged", this.getState());
+  }
 
-          isInfinite: queue.isInfinite,
-          items: mapQueueItems(queue.items),
-          repeatMode: transformRepeatMode(queue.repeatMode),
-
-          selectedItemIndex: queue.items.findIndex((item) => item?.selected),
-        }
-      : null;
+  public updateParsedQueue(queue: PlayerQueue | null) {
+    if (queuesFullyEqual(this.queue, queue)) return;
+    this.queue = queue;
     this.eventEmitter.emit("stateChanged", this.getState());
   }
 

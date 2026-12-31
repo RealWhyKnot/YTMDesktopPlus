@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { app, autoUpdater } from "electron";
 import log from "electron-log";
 
@@ -21,9 +22,20 @@ function flagChanged(current: unknown, previous: unknown): boolean {
   return Boolean(current) !== Boolean(previous);
 }
 
+function isOnlyStateChanged(current: StoreSchema, previous: StoreSchema): boolean {
+  const keys = new Set([...Object.keys(current), ...Object.keys(previous)]);
+  for (const key of keys) {
+    if (key === "state") continue;
+    if (!isDeepStrictEqual(Reflect.get(current, key), Reflect.get(previous, key))) return false;
+  }
+  return true;
+}
+
 export function watchSettings(context: MainContext): void {
   const applySettings = async (newState: StoreSchema, oldState: StoreSchema | undefined) => {
-    context.broadcastToWindows("settings:stateChanged", { includeMainWindow: false }, newState, oldState);
+    if (oldState === undefined || !isOnlyStateChanged(newState, oldState)) {
+      context.broadcastToWindows("settings:stateChanged", { includeMainWindow: false }, newState, oldState);
+    }
 
     if (process.env.NODE_ENV !== "development" && !isTestClient() && newState.general.startOnBoot !== context.isAppliedStartOnBoot) {
       context.isAppliedStartOnBoot = newState.general.startOnBoot;

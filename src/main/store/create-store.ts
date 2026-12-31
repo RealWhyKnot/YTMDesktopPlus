@@ -20,21 +20,25 @@ type MigratingStoreSchema = Omit<StoreSchema, "appearance" | "playback" | "integ
 };
 
 function fillMissingFields(store: CachedConf<MigratingStoreSchema>, defaults: StoreSchema) {
+  const updates = new Map<string, unknown>();
   for (const [section, fields] of Object.entries(defaults)) {
     const stored: unknown = store.get(section);
     if (!isRecord(stored)) continue;
     for (const [field, value] of Object.entries<unknown>(fields)) {
-      if (stored[field] === undefined) store.set(`${section}.${field}`, value);
+      if (stored[field] === undefined) updates.set(`${section}.${field}`, value);
     }
   }
+  if (updates.size > 0) store.set(Object.fromEntries(updates));
 }
 
 function restoreNumbers(store: CachedConf<MigratingStoreSchema>) {
+  const updates = new Map<string, unknown>();
   for (const key of NUMERIC_SETTING_KEYS) {
     const value: unknown = store.get(key);
     const normalized = normalizeSettingValue(key, value);
-    if (typeof value === "string" && typeof normalized === "number") store.set(key, normalized);
+    if (typeof value === "string" && typeof normalized === "number") updates.set(key, normalized);
   }
+  if (updates.size > 0) store.set(Object.fromEntries(updates));
 }
 
 export function createAppStore(): CachedConf<MigratingStoreSchema> {

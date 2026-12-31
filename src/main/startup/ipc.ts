@@ -23,7 +23,7 @@ import {
   isAlbumPayload,
   isFiniteNumber,
   isOptionalString,
-  isQueuePayload,
+  parseQueuePayload,
   isOptionalNumber,
   isOptionalBoolean,
   isVideoDetailsPayload,
@@ -206,12 +206,13 @@ export function installApplicationIpc(context: MainContext) {
 
   ipcMain.on("ytmView:queueChanged", (event, queue: unknown) => {
     if (!isYtmViewPage(event)) return;
-    if (!isQueuePayload(queue)) {
+    const parsed = parseQueuePayload(queue);
+    if (parsed === undefined) {
       rejectYtmViewPayload("ytmView:queueChanged");
       return;
     }
 
-    playerStateStore.updateQueue(queue);
+    playerStateStore.updateParsedQueue(parsed);
   });
 
   ipcMain.on("ytmView:storeStateChanged", (event, likeStatus: unknown, volume: unknown, muted: unknown, adPlaying: unknown) => {

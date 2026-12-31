@@ -65,7 +65,21 @@ function createMainContext() {
       return isAppLaunchUpdateCheck;
     },
     set isAppLaunchUpdateCheck(isValue: typeof isAppLaunchUpdateCheck) {
-      isAppLaunchUpdateCheck = isValue;
+      if (!isValue) {
+        settleLaunchUpdateCheck();
+      } else {
+        isAppLaunchUpdateCheck = true;
+      }
+    },
+    waitForLaunchUpdateCheckSettled(onSettled: () => void) {
+      if (!isAppLaunchUpdateCheck) {
+        onSettled();
+        return () => undefined;
+      }
+      launchUpdateWaiters.add(onSettled);
+      return () => {
+        launchUpdateWaiters.delete(onSettled);
+      };
     },
     get createMainWindow() {
       return createMainWindow;
@@ -272,11 +286,6 @@ declare const isYtmdDevTools: boolean;
 
 const isRemoteProbeActive = isYtmdDevTools && process.env.YTMD_REMOTE_PROBE === "1";
 
-instrumentIpc(ipcMain, stallTasks.timeSync);
-
-initializeTestSeams();
-const isMigratedLegacyProfile = migrateLegacyProfile();
-
 const assetFolder = path.join(process.env.NODE_ENV === "development" ? path.join(app.getAppPath(), "src/assets") : process.resourcesPath);
 const isDarwin = process.platform === "darwin";
 
@@ -285,58 +294,62 @@ let isApplicationQuitting = false;
 let isAppUpdateAvailable = false;
 let isAppUpdateDownloaded = false;
 let isAppLaunchUpdateCheck = true;
+const launchUpdateWaiters = new Set<() => void>();
+
+function settleLaunchUpdateCheck(): void {
+  if (!isAppLaunchUpdateCheck) return;
+  isAppLaunchUpdateCheck = false;
+  for (const waiter of launchUpdateWaiters) waiter();
+  launchUpdateWaiters.clear();
+}
 
 let stateSaverInterval: NodeJS.Timeout | null = null;
-
-function clearUpdateCheckTimers(): void {
-  updateScheduler.clearTimers();
-}
-
-crashReporter.start({ uploadToServer: false });
-
-setupLogging(app.isPackaged);
-if (isMigratedLegacyProfile) {
-  log.info("Migrated settings and session data from the previous installation");
-}
-
-installErrorHandler(mainContext);
-log.eventLogger.startLogging();
-
-Object.assign(console, log.functions);
-
-if (electronSquirrelStartup) {
-  app.quit();
-} else {
-  log.info("Application launched");
-  watchMainThreadStalls({
-    tasks: stallTasks,
-    report: (blockedMs, summary) => log.warn(`Main thread blocked for ${blockedMs}ms (${summary})`),
-  });
-}
-
-app.enableSandbox();
-
-protocol.registerSchemesAsPrivileged([{ scheme: MEDIA_SCHEME, privileges: MEDIA_SCHEME_PRIVILEGES }]);
-
-const template: MenuItemConstructorOptions[] = [{ role: "appMenu", label: "YTMDesktop+" }, { role: "editMenu" }];
-const builtMenu = isDarwin ? Menu.buildFromTemplate(template) : null;
-Menu.setApplicationMenu(builtMenu);
-
-const companionServer = new CompanionServer();
-const discordPresence = new DiscordPresence();
-const lastFMScrobbler = new LastFM();
-const listenAlong = new ListenAlong();
-const nowPlayingNotifications = new NowPlayingNotifications();
-const ratioVolume = new VolumeRatio();
-const nonStop = new NonStop();
-const adBlocker = new AdBlocker();
-
-const ytmViewIntegrationScripts = new Map<string, Map<string, string>>();
+let ytmViewLoadTimeout: NodeJS.Timeout | null = null;
+let isAddonManagerCreated = false;
+let isChannelSwitchInstall = false;
+let isAppliedStartOnBoot: boolean | undefined;
 
 let mainWindow: BrowserWindow | null = null;
 let settingsWindow: BrowserWindow | null = null;
 let ytmView: WebContentsView | null = null;
 let themeManager: ThemeManager | null = null;
+
+let companionServer!: CompanionServer;
+let discordPresence!: DiscordPresence;
+let lastFMScrobbler!: LastFM;
+let listenAlong!: ListenAlong;
+let nowPlayingNotifications!: NowPlayingNotifications;
+let ratioVolume!: VolumeRatio;
+let nonStop!: NonStop;
+let adBlocker!: AdBlocker;
+let ytmViewIntegrationScripts!: Map<string, Map<string, string>>;
+let deepLinks!: ReturnType<typeof initializeProtocol>;
+let memoryStore!: MemoryStore<MemoryStoreSchema>;
+let broadcastToWindows!: ReturnType<typeof createStoreBroadcaster>;
+let launchPause!: ReturnType<typeof createLaunchPause>;
+let updateScheduler!: ReturnType<typeof createUpdateScheduler>;
+let store!: ReturnType<typeof createAppStore>;
+let resumePoint!: ReturnType<typeof createResumePoint>;
+let addonManager!: AddonManager;
+let integrationRegistrations!: IntegrationRegistration[];
+let registerShortcuts!: ReturnType<typeof createShortcutRegistrar>;
+let trayController!: ReturnType<typeof createTrayController>;
+
+function clearUpdateCheckTimers(): void {
+  updateScheduler.clearTimers();
+}
+
+function updatesSupported(): boolean {
+  return updateScheduler.updatesSupported();
+}
+
+function applyUpdateFeed(): void {
+  updateScheduler.applyUpdateFeed();
+}
+
+function applyDebugLogging(): void {
+  setLogOutputEnabled(!app.isPackaged || store.get("developer").debugLogging);
+}
 
 function requireMainWindow(): BrowserWindow {
   if (mainWindow === null) throw new Error("Main window is unavailable");
@@ -358,83 +371,12 @@ function requireThemeManager(): ThemeManager {
   return themeManager;
 }
 
-let ytmViewLoadTimeout: NodeJS.Timeout | null = null;
-
-const deepLinks = initializeProtocol(mainContext);
-
-let isAddonManagerCreated = false;
-const memoryStore = new MemoryStore<MemoryStoreSchema>();
-const broadcastToWindows = createStoreBroadcaster({
-  getMainWindow: () => mainWindow,
-  getSettingsWindow: () => settingsWindow,
-  getYtmView: () => ytmView,
-  addonWebContents: () => (isAddonManagerCreated ? addonManager.windowWebContents() : []),
-});
-
-memoryStore.onStateChanged((key, value) => {
-  broadcastToWindows("memoryStore:stateChanged", { includeMainWindow: true }, key, value);
-});
-watchCompanionAuthWindow(memoryStore, () => store.get("integrations").companionServerEnabled);
-log.info("Created memory store");
-
-const launchPause = createLaunchPause({
-  addEventListener: (listener) => playerStateStore.addEventListener(listener),
-  removeEventListener: (listener) => playerStateStore.removeEventListener(listener),
-  send: (command) => sendPlaybackCommand(command),
-});
-
-const updateScheduler = createUpdateScheduler({
-  isLocalBuild: isYtmdLocalBuild,
-  isUpdatesDisabled: isYtmdDisableUpdates,
-  isApplicationQuitting: () => isApplicationQuitting,
-  getStore: () => store,
-  memoryStore,
-});
-
-const updatesSupported = () => updateScheduler.updatesSupported();
-const applyUpdateFeed = () => updateScheduler.applyUpdateFeed();
-
-let isChannelSwitchInstall = false;
-
-if (!electronSquirrelStartup) {
-  installUpdateEvents(mainContext);
-}
-
 function getIconPath(icon: string) {
   return path.join(assetFolder, `${process.env.NODE_ENV === "development" ? "icons/" : ""}${icon}`);
 }
+
 function getControlsIconPath(icon: string) {
   return getIconPath(`${process.env.NODE_ENV === "development" ? "controls/" : ""}${icon}`);
-}
-
-const store = createAppStore();
-const resumePoint = createResumePoint(store);
-
-const applyDebugLogging = () => setLogOutputEnabled(!app.isPackaged || store.get("developer").debugLogging);
-applyDebugLogging();
-
-const addonManager: AddonManager = createAddonHost(mainContext);
-addonManager.registerBundled(BUNDLED_ADDONS);
-isAddonManagerCreated = true;
-
-if (!electronSquirrelStartup) {
-  updateScheduler.start();
-}
-
-const integrationRegistrations: IntegrationRegistration[] = createIntegrationRegistrations(mainContext);
-
-let isAppliedStartOnBoot: boolean | undefined;
-
-if (!electronSquirrelStartup) {
-  watchSettings(mainContext);
-  log.info("Created electron store");
-
-  configureElectronStartup(app, {
-    disableHardwareAcceleration: store.get("general").disableHardwareAcceleration,
-    enableSpeakerFill: store.get("playback").enableSpeakerFill,
-  });
-
-  stateSaverInterval = setInterval(saveState, 5 * 60 * 1000);
 }
 
 function saveState() {
@@ -446,15 +388,6 @@ const sendRemoteCommand = (command: string) => {
     ytmView.webContents.send("remoteControl:execute", command);
   }
 };
-
-const registerShortcuts = createShortcutRegistrar({ store, memoryStore, sendRemoteCommand });
-
-const trayController = createTrayController({
-  store,
-  getMainWindow: () => mainWindow,
-  sendRemoteCommand,
-  addonTrayItems: () => addonManager.trayMenuItems(),
-});
 
 function sendMainWindowStateIpc() {
   if (mainWindow !== null) {
@@ -506,6 +439,126 @@ const createMainWindow = (): void => {
   openMainWindow(mainContext);
 };
 
-if (!electronSquirrelStartup) {
+function startApplication(): void {
+  instrumentIpc(ipcMain, stallTasks.timeSync);
+
+  initializeTestSeams();
+  const isMigratedLegacyProfile = migrateLegacyProfile();
+
+  crashReporter.start({ uploadToServer: false });
+
+  setupLogging(app.isPackaged);
+  if (isMigratedLegacyProfile) {
+    log.info("Migrated settings and session data from the previous installation");
+  }
+
+  installErrorHandler(mainContext);
+
+  Object.assign(console, log.functions);
+
+  log.info("Application launched");
+  watchMainThreadStalls({
+    tasks: stallTasks,
+    report: (blockedMs, summary) => log.warn(`Main thread blocked for ${blockedMs}ms (${summary})`),
+  });
+
+  app.enableSandbox();
+
+  protocol.registerSchemesAsPrivileged([{ scheme: MEDIA_SCHEME, privileges: MEDIA_SCHEME_PRIVILEGES }]);
+
+  const template: MenuItemConstructorOptions[] = [{ role: "appMenu", label: "YTMDesktop+" }, { role: "editMenu" }];
+  const builtMenu = isDarwin ? Menu.buildFromTemplate(template) : null;
+  Menu.setApplicationMenu(builtMenu);
+
+  companionServer = new CompanionServer();
+  discordPresence = new DiscordPresence();
+  lastFMScrobbler = new LastFM();
+  listenAlong = new ListenAlong();
+  nowPlayingNotifications = new NowPlayingNotifications();
+  ratioVolume = new VolumeRatio();
+  nonStop = new NonStop();
+  adBlocker = new AdBlocker();
+
+  ytmViewIntegrationScripts = new Map<string, Map<string, string>>();
+
+  memoryStore = new MemoryStore<MemoryStoreSchema>();
+  broadcastToWindows = createStoreBroadcaster({
+    getMainWindow: () => mainWindow,
+    getSettingsWindow: () => settingsWindow,
+    getYtmView: () => ytmView,
+    addonWebContents: () => (isAddonManagerCreated ? addonManager.windowWebContents() : []),
+  });
+
+  deepLinks = initializeProtocol(mainContext, true);
+
+  memoryStore.onStateChanged((key, value) => {
+    broadcastToWindows("memoryStore:stateChanged", { includeMainWindow: true }, key, value);
+  });
+  watchCompanionAuthWindow(memoryStore, () => store.get("integrations").companionServerEnabled);
+  log.info("Created memory store");
+
+  launchPause = createLaunchPause({
+    addEventListener: (listener) => playerStateStore.addEventListener(listener),
+    removeEventListener: (listener) => playerStateStore.removeEventListener(listener),
+    send: (command) => sendPlaybackCommand(command),
+  });
+
+  updateScheduler = createUpdateScheduler({
+    isLocalBuild: isYtmdLocalBuild,
+    isUpdatesDisabled: isYtmdDisableUpdates,
+    isApplicationQuitting: () => isApplicationQuitting,
+    getStore: () => store,
+    memoryStore,
+  });
+
+  installUpdateEvents(mainContext);
+
+  store = createAppStore();
+  resumePoint = createResumePoint(store);
+
+  applyDebugLogging();
+
+  addonManager = createAddonHost(mainContext);
+  addonManager.registerBundled(BUNDLED_ADDONS);
+  isAddonManagerCreated = true;
+
+  updateScheduler.start();
+
+  integrationRegistrations = createIntegrationRegistrations(mainContext);
+
+  watchSettings(mainContext);
+  log.info("Created electron store");
+
+  configureElectronStartup(app, {
+    disableHardwareAcceleration: store.get("general").disableHardwareAcceleration,
+    enableSpeakerFill: store.get("playback").enableSpeakerFill,
+  });
+
+  stateSaverInterval = setInterval(saveState, 5 * 60 * 1000);
+
+  registerShortcuts = createShortcutRegistrar({ store, memoryStore, sendRemoteCommand });
+
+  trayController = createTrayController({
+    store,
+    getMainWindow: () => mainWindow,
+    sendRemoteCommand,
+    addonTrayItems: () => addonManager.trayMenuItems(),
+  });
+
   installLifecycle(mainContext);
+}
+
+if (electronSquirrelStartup) {
+  app.quit();
+} else {
+  const testProfile = process.env.YTMD_TEST_PROFILE;
+  if (testProfile) {
+    app.setPath("userData", testProfile);
+    app.setPath("sessionData", testProfile);
+  }
+  if (!app.requestSingleInstanceLock()) {
+    app.exit(0);
+  } else {
+    startApplication();
+  }
 }

@@ -8,9 +8,22 @@ import { createDeepLinkRouter, findProtocolUrl } from "../deep-links";
 
 import type { MainContext } from "../index";
 
-export function initializeProtocol(context: MainContext): ReturnType<typeof createDeepLinkRouter> {
-  const isGotTheLock = app.requestSingleInstanceLock();
-  if (!isGotTheLock) {
+export function ensureDefaultProtocolClient(): void {
+  if (isTestClient() || app.isDefaultProtocolClient("ytmdplus")) return;
+  if (process.defaultApp) {
+    const entryPath = process.argv[1];
+    if (entryPath !== undefined) {
+      log.info("Application set as default protocol client for 'ytmdplus'");
+      app.setAsDefaultProtocolClient("ytmdplus", process.execPath, [path.resolve(entryPath)]);
+    }
+    return;
+  }
+  log.info("Application set as default protocol client for 'ytmdplus'");
+  app.setAsDefaultProtocolClient("ytmdplus", process.execPath);
+}
+
+export function initializeProtocol(context: MainContext, hasSingleInstanceLock = true): ReturnType<typeof createDeepLinkRouter> {
+  if (!hasSingleInstanceLock) {
     app.exit(0);
   } else {
     app.on("second-instance", (_, commandLine) => {
@@ -29,19 +42,6 @@ export function initializeProtocol(context: MainContext): ReturnType<typeof crea
   const deepLinks = createDeepLinkRouter({
     isYtmViewReady: () => context.ytmView !== null && context.memoryStore.get("ytmViewLoading") === false,
   });
-
-  if (!isTestClient() && !app.isDefaultProtocolClient("ytmdplus")) {
-    if (process.defaultApp) {
-      const entryPath = process.argv[1];
-      if (entryPath !== undefined) {
-        log.info("Application set as default protocol client for 'ytmdplus'");
-        app.setAsDefaultProtocolClient("ytmdplus", process.execPath, [path.resolve(entryPath)]);
-      }
-    } else {
-      log.info("Application set as default protocol client for 'ytmdplus'");
-      app.setAsDefaultProtocolClient("ytmdplus", process.execPath);
-    }
-  }
 
   if (!isTestRun()) {
     const launchUrl = findProtocolUrl(process.argv);

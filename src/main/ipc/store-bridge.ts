@@ -10,6 +10,8 @@ export type StoreBridgeIpcDeps = {
     set(key: string, value: unknown): void;
     set(values: Record<string, unknown>): void;
     reset(key: keyof StoreSchema): void;
+    readonly store?: unknown;
+    getAll?(): unknown;
   };
   memoryStore: {
     get(key: string): unknown;
@@ -23,6 +25,19 @@ export type StoreBridgeIpcDeps = {
   decryptString(hexValue: string): string | Promise<string>;
   encryptString(value: string): string | Promise<string>;
 };
+
+let pendingSafeStorageCheck: Promise<boolean> | null = null;
+
+export function setPendingSafeStorageCheck(check: Promise<boolean> | null): void {
+  pendingSafeStorageCheck = check;
+}
+
+async function resolveSafeStorageAvailable(memoryStore: StoreBridgeIpcDeps["memoryStore"]): Promise<boolean> {
+  const current = memoryStore.get("safeStorageAvailable");
+  if (typeof current === "boolean") return current;
+  if (pendingSafeStorageCheck !== null) return await pendingSafeStorageCheck;
+  return false;
+}
 
 function isSettingsKey(value: unknown): value is keyof StoreSchema {
   return (
@@ -92,6 +107,13 @@ export function registerStoreBridgeIpc(ipc: IpcRegistrar, deps: StoreBridgeIpcDe
     return deps.store.get(key);
   });
 
+  ipc.handle("settings:getAll", (event) => {
+    if (!deps.isSettingsReader(event)) return;
+
+    const snapshot = deps.store.getAll ? deps.store.getAll() : deps.store.store;
+    return snapshot !== null && typeof snapshot === "object" ? Object.assign({}, snapshot) : snapshot;
+  });
+
   ipc.handle("settings:reset", (event, key: unknown) => {
     if (!deps.isSettingsSender(event.sender)) return;
 
@@ -99,8 +121,8 @@ export function registerStoreBridgeIpc(ipc: IpcRegistrar, deps: StoreBridgeIpcDe
     deps.store.reset(key);
   });
 
-  ipc.handle("safeStorage:decryptString", (event, value: unknown) => {
-    if (!deps.memoryStore.get("safeStorageAvailable")) throw new Error("safeStorage is unavailable");
+  ipc.handle("safeStorage:decryptString", async (event, value: unknown) => {
+    if (!(await resolveSafeStorageAvailable(deps.memoryStore))) throw new Error("safeStorage is unavailable");
     if (!deps.isSettingsSender(event.sender)) return;
 
     if (value) {
@@ -111,8 +133,8 @@ export function registerStoreBridgeIpc(ipc: IpcRegistrar, deps: StoreBridgeIpcDe
     }
   });
 
-  ipc.handle("safeStorage:encryptString", (event, value: unknown) => {
-    if (!deps.memoryStore.get("safeStorageAvailable")) throw new Error("safeStorage is unavailable");
+  ipc.handle("safeStorage:encryptString", async (event, value: unknown) => {
+    if (!(await resolveSafeStorageAvailable(deps.memoryStore))) throw new Error("safeStorage is unavailable");
     if (!deps.isSettingsSender(event.sender)) return;
 
     if (typeof value !== "string") return;

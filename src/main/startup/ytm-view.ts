@@ -127,7 +127,13 @@ export function createYtmView(context: MainContext): void {
   });
   context.ytmView.webContents.on("did-navigate", () => {
     const zoom = context.store.get("appearance").zoom;
-    if (zoom > 0) view.webContents.setZoomFactor(zoom / 100);
+    if (zoom > 0) {
+      const targetZoom = zoom / 100;
+      const currentZoom = view.webContents.getZoomFactor();
+      if (Math.abs(currentZoom - targetZoom) > 0.001) {
+        view.webContents.setZoomFactor(targetZoom);
+      }
+    }
     context.ytmViewNavigated();
   });
   context.ytmView.webContents.on("did-navigate-in-page", context.ytmViewNavigated);
@@ -272,7 +278,9 @@ export function createYtmView(context: MainContext): void {
 
   if (isNavigateDefault) {
     void context.ytmView.webContents.loadURL(YTM_HOME_URL).catch((error: unknown) => log.warn("createYtmView failed", error));
-    context.store.set("state.lastUrl", YTM_HOME_URL);
+    if (context.store.get("state").lastUrl !== YTM_HOME_URL) {
+      context.store.set("state.lastUrl", YTM_HOME_URL);
+    }
   }
 
   armLoadTimeout(context);

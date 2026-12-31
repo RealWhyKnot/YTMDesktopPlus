@@ -2,9 +2,23 @@ import { VideoState, type PlayerEventMap, type PlayerEventName, type PlayerQueue
 
 export const SEEK_JUMP_SECONDS = 1.5;
 
-function queueSignature(queue: PlayerQueue | null): string {
-  if (!queue) return "";
-  return [queue.items.map((item) => item?.videoId ?? "").join(","), queue.automixItems.length, queue.selectedItemIndex, queue.repeatMode].join("|");
+export function queuesEqual(left: PlayerQueue | null, right: PlayerQueue | null): boolean {
+  if (left === right) return true;
+  if (left === null || right === null) return false;
+  if (
+    left.selectedItemIndex !== right.selectedItemIndex ||
+    left.repeatMode !== right.repeatMode ||
+    left.automixItems.length !== right.automixItems.length ||
+    left.items.length !== right.items.length
+  ) {
+    return false;
+  }
+  for (let index = 0; index < left.items.length; index++) {
+    const leftId = left.items[index]?.videoId ?? "";
+    const rightId = right.items[index]?.videoId ?? "";
+    if (leftId !== rightId) return false;
+  }
+  return true;
 }
 
 export function createPlayerEventDeriver(emit: <K extends PlayerEventName>(event: K, payload: PlayerEventMap[K]) => void): {
@@ -40,7 +54,7 @@ export function createPlayerEventDeriver(emit: <K extends PlayerEventName>(event
       if (prev.adPlaying !== state.adPlaying) {
         emit("adStateChanged", { adPlaying: state.adPlaying });
       }
-      if (prev.queue !== state.queue && queueSignature(prev.queue) !== queueSignature(state.queue)) {
+      if (prev.queue !== state.queue && !queuesEqual(prev.queue, state.queue)) {
         emit("queueChanged", { queue: state.queue });
       }
       const previousLike = prev.videoDetails?.likeStatus;

@@ -11,34 +11,47 @@ import { mediaHost } from "../media/media-host";
 
 import type { MainContext } from "../index";
 
-export const LAUNCH_UPDATE_POLL_MS = 50;
 export const LAUNCH_UPDATE_TIMEOUT_MS = 15_000;
 
 export function waitForLaunchUpdateCheck(
-  context: Pick<MainContext, "isAppLaunchUpdateCheck">,
+  context: Pick<MainContext, "isAppLaunchUpdateCheck" | "waitForLaunchUpdateCheckSettled">,
   checkForUpdates: () => void = () => autoUpdater.checkForUpdates()
 ): Promise<void> {
+  const status = { isSettled: false };
+  let timeoutTimer: ReturnType<typeof setTimeout> | null = null;
+  let unsubscribe: () => void = () => undefined;
+  let resolvePromise: (() => void) | null = null;
+
+  const finish = () => {
+    if (status.isSettled) return;
+    status.isSettled = true;
+    unsubscribe();
+    if (timeoutTimer !== null) {
+      clearTimeout(timeoutTimer);
+      timeoutTimer = null;
+    }
+    resolvePromise?.();
+  };
+
+  unsubscribe = context.waitForLaunchUpdateCheckSettled(finish);
+
   try {
     checkForUpdates();
   } catch (error) {
+    unsubscribe();
     log.warn("Auto-update check failed to start", error);
     context.isAppLaunchUpdateCheck = false;
     return Promise.resolve();
   }
-  if (!context.isAppLaunchUpdateCheck) return Promise.resolve();
+
+  if (!context.isAppLaunchUpdateCheck || status.isSettled) {
+    unsubscribe();
+    return Promise.resolve();
+  }
+
   return new Promise<void>((resolve) => {
-    let isSettled = false;
-    const finish = () => {
-      if (isSettled) return;
-      isSettled = true;
-      clearInterval(pollTimer);
-      clearTimeout(timeoutTimer);
-      resolve();
-    };
-    const pollTimer = setInterval(() => {
-      if (!context.isAppLaunchUpdateCheck) finish();
-    }, LAUNCH_UPDATE_POLL_MS);
-    const timeoutTimer = setTimeout(() => {
+    resolvePromise = resolve;
+    timeoutTimer = setTimeout(() => {
       if (context.isAppLaunchUpdateCheck) {
         log.warn("Launch update check timed out; continuing startup");
         context.isAppLaunchUpdateCheck = false;
@@ -76,8 +89,10 @@ export async function startAddonsAndUpdates(context: MainContext, externalAddonS
     log.info("Addon dev reload is watching the addons directory");
   }
 
-  context.createMainWindow();
-  log.info("Created main window");
+  if (!context.mainWindow) {
+    context.createMainWindow();
+    log.info("Created main window");
+  }
 
   if (!context.ytmView) {
     context.memoryStore.set("ytmViewLoading", true);
@@ -95,8 +110,10 @@ export async function startAddonsAndUpdates(context: MainContext, externalAddonS
         defaultId: 0,
         cancelId: 1,
       });
-      context.store.set("updates.firstRunPromptShown", true);
-      context.store.set("updates.autoUpdateEnabled", promptResult.response === 0);
+      context.store.set({
+        "updates.firstRunPromptShown": true,
+        "updates.autoUpdateEnabled": promptResult.response === 0,
+      });
     }
 
     if (context.store.get("updates").autoUpdateEnabled) {
@@ -106,11 +123,5 @@ export async function startAddonsAndUpdates(context: MainContext, externalAddonS
     }
   } else {
     context.isAppLaunchUpdateCheck = false;
-  }
-
-  if (!context.ytmViewIntegrationScripts.has("ratioVolume")) {
-    context.ytmViewIntegrationScripts.set("ratioVolume", new Map(context.ratioVolume.getYTMScripts().map(({ name, script }) => [name, script])));
-    context.ytmViewIntegrationScripts.set("nonStop", new Map(context.nonStop.getYTMScripts().map(({ name, script }) => [name, script])));
-    context.ytmViewIntegrationScripts.set("adBlock", new Map(context.adBlocker.getYTMScripts().map(({ name, script }) => [name, script])));
   }
 }

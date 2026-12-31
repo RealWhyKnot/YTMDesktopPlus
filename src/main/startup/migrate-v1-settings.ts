@@ -32,13 +32,15 @@ export async function migrateV1Settings(context: MainContext): Promise<void> {
       });
 
       if (migrateDialog.response === 1) {
+        const updates = new Map<string, unknown>();
+
         if (typeof v1Config["settings-companion-server"] === "boolean") {
-          context.store.set("integrations.companionServerEnabled", v1Config["settings-companion-server"]);
-          context.store.set("integrations.companionServerLANEnabled", v1Config["settings-companion-server"]);
+          updates.set("integrations.companionServerEnabled", v1Config["settings-companion-server"]);
+          updates.set("integrations.companionServerLANEnabled", v1Config["settings-companion-server"]);
         }
 
         if (typeof v1Config["settings-continue-where-left-of"] === "boolean") {
-          context.store.set("playback.continueWhereYouLeftOff", v1Config["settings-continue-where-left-of"]);
+          updates.set("playback.continueWhereYouLeftOff", v1Config["settings-continue-where-left-of"]);
         }
 
         if (typeof v1Config["settings-custom-css-page"] === "boolean") {
@@ -47,99 +49,80 @@ export async function migrateV1Settings(context: MainContext): Promise<void> {
             const copyPath = path.join(app.getPath("userData"), "custom_css.css");
             await fs.copyFile(v1CustomCSSPath, copyPath);
 
-            context.store.set("appearance.customCSSPath", copyPath);
-            context.store.set("appearance.customCSSEnabled", true);
+            updates.set("appearance.customCSSPath", copyPath);
+            updates.set("appearance.customCSSEnabled", true);
           }
         }
 
         if (typeof v1Config["settings-decibel-volume"] === "boolean") {
-          context.store.set("playback.ratioVolume", v1Config["settings-decibel-volume"]);
+          updates.set("playback.ratioVolume", v1Config["settings-decibel-volume"]);
         }
 
         if (typeof v1Config["settings-discord-rich-presence"] === "boolean") {
-          context.store.set("integrations.discordPresenceEnabled", v1Config["settings-discord-rich-presence"]);
+          updates.set("integrations.discordPresenceEnabled", v1Config["settings-discord-rich-presence"]);
         }
 
         if (typeof v1Config["settings-page-zoom"] === "number") {
-          context.store.set("appearance.zoom", v1Config["settings-page-zoom"]);
+          updates.set("appearance.zoom", v1Config["settings-page-zoom"]);
         }
 
         if (typeof v1Config["settings-keep-background"] === "boolean") {
-          context.store.set("general.hideToTrayOnClose", v1Config["settings-keep-background"]);
+          updates.set("general.hideToTrayOnClose", v1Config["settings-keep-background"]);
         }
 
         if (typeof v1Config["settings-show-notifications"] === "boolean") {
-          context.store.set("general.showNotificationOnSongChange", v1Config["settings-show-notifications"]);
+          updates.set("general.showNotificationOnSongChange", v1Config["settings-show-notifications"]);
         }
 
         if (typeof v1Config["settings-start-minimized"] === "boolean") {
-          context.store.set("general.startMinimized", v1Config["settings-start-minimized"]);
+          updates.set("general.startMinimized", v1Config["settings-start-minimized"]);
         }
 
         if (typeof v1Config["settings-start-on-boot"] === "boolean") {
-          context.store.set("general.startOnBoot", v1Config["settings-start-on-boot"]);
+          updates.set("general.startOnBoot", v1Config["settings-start-on-boot"]);
         }
 
         if (typeof v1Config["settings-surround-sound"] === "boolean") {
-          context.store.set("playback.enableSpeakerFill", v1Config["settings-surround-sound"]);
+          updates.set("playback.enableSpeakerFill", v1Config["settings-surround-sound"]);
         }
 
         if (isRecord(v1Config["settings-accelerators"])) {
-          if (typeof v1Config["settings-accelerators"]["media-play-pause"] === "string") {
-            if (v1Config["settings-accelerators"]["media-play-pause"].toLowerCase() !== "disabled") {
-              context.store.set("shortcuts.playPause", v1Config["settings-accelerators"]["media-play-pause"]);
-            }
-          }
-
-          if (typeof v1Config["settings-accelerators"]["media-track-next"] === "string") {
-            if (v1Config["settings-accelerators"]["media-track-next"].toLowerCase() !== "disabled") {
-              context.store.set("shortcuts.next", v1Config["settings-accelerators"]["media-track-next"]);
-            }
-          }
-
-          if (typeof v1Config["settings-accelerators"]["media-track-previous"] === "string") {
-            if (v1Config["settings-accelerators"]["media-track-previous"].toLowerCase() !== "disabled") {
-              context.store.set("shortcuts.previous", v1Config["settings-accelerators"]["media-track-previous"]);
-            }
-          }
-
-          if (typeof v1Config["settings-accelerators"]["media-track-like"] === "string") {
-            if (v1Config["settings-accelerators"]["media-track-like"].toLowerCase() !== "disabled") {
-              context.store.set("shortcuts.thumbsUp", v1Config["settings-accelerators"]["media-track-like"]);
-            }
-          }
-
-          if (typeof v1Config["settings-accelerators"]["media-track-dislike"] === "string") {
-            if (v1Config["settings-accelerators"]["media-track-dislike"].toLowerCase() !== "disabled") {
-              context.store.set("shortcuts.thumbsDown", v1Config["settings-accelerators"]["media-track-dislike"]);
-            }
-          }
-
-          if (typeof v1Config["settings-accelerators"]["media-volume-up"] === "string") {
-            if (v1Config["settings-accelerators"]["media-volume-up"].toLowerCase() !== "disabled") {
-              context.store.set("shortcuts.volumeUp", v1Config["settings-accelerators"]["media-volume-up"]);
-            }
-          }
-
-          if (typeof v1Config["settings-accelerators"]["media-volume-down"] === "string") {
-            if (v1Config["settings-accelerators"]["media-volume-down"].toLowerCase() !== "disabled") {
-              context.store.set("shortcuts.volumeDown", v1Config["settings-accelerators"]["media-volume-down"]);
+          const accelerators = v1Config["settings-accelerators"];
+          const mappings: readonly [string, string][] = [
+            ["media-play-pause", "shortcuts.playPause"],
+            ["media-track-next", "shortcuts.next"],
+            ["media-track-previous", "shortcuts.previous"],
+            ["media-track-like", "shortcuts.thumbsUp"],
+            ["media-track-dislike", "shortcuts.thumbsDown"],
+            ["media-volume-up", "shortcuts.volumeUp"],
+            ["media-volume-down", "shortcuts.volumeDown"],
+          ];
+          for (const [sourceKey, targetKey] of mappings) {
+            const accelerator = accelerators[sourceKey];
+            if (typeof accelerator === "string" && accelerator.toLowerCase() !== "disabled") {
+              updates.set(targetKey, accelerator);
             }
           }
         }
 
+        let hasLegacyLastFm = false;
         if (isRecord(v1Config["last-fm-login"])) {
           const isUsernameEmpty = typeof v1Config["last-fm-login"].username !== "string" || v1Config["last-fm-login"].username.trim() === "";
           const isPasswordEmpty = typeof v1Config["last-fm-login"].password !== "string" || v1Config["last-fm-login"].password.trim() === "";
           if (!isUsernameEmpty && !isPasswordEmpty) {
-            context.store.set("integrations.lastFMEnabled", true);
-
-            await dialog.showMessageBox({
-              type: "info",
-              message: "Last.fm",
-              detail: "Last.fm configuration was found and has NOT been migrated. Re-authentication is required.",
-            });
+            updates.set("integrations.lastFMEnabled", true);
+            hasLegacyLastFm = true;
           }
+        }
+
+        if (updates.size > 0) context.store.set(Object.fromEntries(updates));
+
+        if (hasLegacyLastFm) {
+          await dialog.showMessageBox({
+            type: "info",
+            message: "Last.fm",
+            detail: "Last.fm configuration was found and has NOT been migrated. Re-authentication is required.",
+          });
         }
 
         await dialog.showMessageBox({
