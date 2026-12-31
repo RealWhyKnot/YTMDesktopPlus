@@ -5,7 +5,7 @@ defineOptions({ name: "MainWindow" });
 import { onMounted, ref } from "vue";
 import TitleBar from "../../components/TitleBar.vue";
 import YTMViewLoading from "../../components/YTMViewLoading.vue";
-import logo from "~assets/icons/ytmd_white.png";
+import logo from "~assets/icons/ytmd_white_48.png";
 
 const keyboardFocus = ref<HTMLElement | null>(null);
 const keyboardFocusZero = ref<HTMLElement | null>(null);
@@ -30,9 +30,7 @@ onMounted(() => {
 
 <template>
   <div ref="keyboardFocusZero" tabindex="0"></div>
-  <Suspense>
-    <TitleBar is-main-window has-home-button has-settings-button has-minimize-button has-maximize-button title="YTMDesktop+" :icon-file="logo" />
-  </Suspense>
+  <TitleBar is-main-window has-home-button has-settings-button has-minimize-button has-maximize-button title="YTMDesktop+" :icon-file="logo" />
   <Suspense>
     <YTMViewLoading />
   </Suspense>

@@ -16,8 +16,9 @@ function allowCompanion() {
 }
 
 onBeforeMount(async () => {
-  appName.value = await window.ytmd.getAppName();
-  code.value = await window.ytmd.getCode();
+  const [name, authCode] = await Promise.all([window.ytmd.getAppName(), window.ytmd.getCode()]);
+  appName.value = name;
+  code.value = authCode;
 });
 </script>
 

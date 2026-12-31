@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from "vue";
 import { useSettingsShell } from "../context";
-import logo from "~assets/icons/ytmd.png";
+import logo from "~assets/icons/ytmd_320.png";
 import UiIcon from "../../../components/UiIcon.vue";
 
 const shell = useSettingsShell();

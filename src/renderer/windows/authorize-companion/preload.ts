@@ -3,7 +3,11 @@ import { createThemeBridge } from "../theme-bridge";
 import { type WindowsEventArguments } from "~shared/types";
 
 const requestId = process.argv[process.argv.length - 1];
-const getDetails = (): Promise<{ appName: string; code: string } | null> => ipcRenderer.invoke(`companionAuthorization:details:${requestId}`);
+let detailsPromise: Promise<{ appName: string; code: string } | null> | null = null;
+const getDetails = (): Promise<{ appName: string; code: string } | null> => {
+  detailsPromise ??= ipcRenderer.invoke(`companionAuthorization:details:${requestId}`);
+  return detailsPromise;
+};
 
 contextBridge.exposeInMainWorld("ytmd", {
   theme: createThemeBridge(),
@@ -14,6 +18,8 @@ contextBridge.exposeInMainWorld("ytmd", {
   maximizeWindow: () => ipcRenderer.send(`companionWindow:maximize:${requestId}`),
   restoreWindow: () => ipcRenderer.send(`companionWindow:restore:${requestId}`),
   closeWindow: () => ipcRenderer.send(`companionWindow:close:${requestId}`),
-  handleWindowEvents: (callback: (event: Electron.IpcRendererEvent, args: WindowsEventArguments) => void) =>
-    ipcRenderer.on(`companionWindow:stateChanged:${requestId}`, callback),
+  handleWindowEvents: (callback: (event: Electron.IpcRendererEvent, args: WindowsEventArguments) => void) => {
+    ipcRenderer.on(`companionWindow:stateChanged:${requestId}`, callback);
+    return () => ipcRenderer.removeListener(`companionWindow:stateChanged:${requestId}`, callback);
+  },
 });

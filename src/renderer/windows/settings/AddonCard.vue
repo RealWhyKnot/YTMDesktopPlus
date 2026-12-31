@@ -1,11 +1,17 @@
-<script setup lang="ts">
+<script lang="ts">
+import type { AddonSettingsField } from "~shared/addons/sdk";
 import type { AppWindow } from "../../app-window";
 declare const window: AppWindow;
-import { computed, ref } from "vue";
+
+const optionsMapCache = new WeakMap<AddonSettingsField, Record<string, string>>();
+</script>
+
+<script setup lang="ts">
+import { computed, onUnmounted, ref } from "vue";
 import ToggleSwitch from "../../components/ToggleSwitch.vue";
 import YTMDSetting from "../../components/YTMDSetting.vue";
 import UiIcon from "../../components/UiIcon.vue";
-import type { AddonDescriptor, AddonSettingsField } from "~shared/addons/sdk";
+import type { AddonDescriptor } from "~shared/addons/sdk";
 import { useStagedSettings } from "./use-staged-settings";
 
 const props = defineProps<{
@@ -55,11 +61,15 @@ function numberChanged(field: AddonSettingsField & { type: "number" }) {
 }
 
 function optionsMapOf(field: AddonSettingsField & { type: "select" }) {
+  const cached = optionsMapCache.get(field);
+  if (cached !== undefined) return cached;
   const map = new Map<string, string>();
   for (const option of field.options) {
     map.set(String(option.value), option.label);
   }
-  return Object.fromEntries(map);
+  const record = Object.fromEntries(map);
+  optionsMapCache.set(field, record);
+  return record;
 }
 
 function selectValueType(field: AddonSettingsField & { type: "select" }) {
@@ -77,11 +87,27 @@ function openHomepage() {
 }
 
 const logCopied = ref(false);
+let logCopiedTimer: ReturnType<typeof setTimeout> | null = null;
+let isUnmounted = false;
+
+onUnmounted(() => {
+  isUnmounted = true;
+  if (logCopiedTimer !== null) {
+    clearTimeout(logCopiedTimer);
+    logCopiedTimer = null;
+  }
+});
+
 async function copyRecentLog() {
   const lines = (await window.ytmd.addons?.getRecentLog(props.addon.manifest.id)) ?? [];
   await navigator.clipboard.writeText(lines.length > 0 ? lines.join("\n") : "No log lines from this addon yet.");
+  if (isUnmounted) return;
   logCopied.value = true;
-  setTimeout(() => (logCopied.value = false), 2000);
+  if (logCopiedTimer !== null) clearTimeout(logCopiedTimer);
+  logCopiedTimer = setTimeout(() => {
+    logCopied.value = false;
+    logCopiedTimer = null;
+  }, 2000);
 }
 </script>
 

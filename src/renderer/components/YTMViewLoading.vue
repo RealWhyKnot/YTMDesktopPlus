@@ -2,29 +2,24 @@
 import type { AppWindow } from "../app-window";
 declare const window: AppWindow;
 import { onUnmounted, ref } from "vue";
-import logo from "~assets/icons/ytmd.png";
+import logo from "~assets/icons/ytmd_320.png";
 
 const loaderPieces = ["c-top-left", "c-top-right", "c-bottom-left", "c-bottom-right", "c-top-strip", "c-bottom-strip", "c-middle"] as const;
 
 const memoryStore = window.ytmd.memoryStore;
 
-const [isInitialLoading, isInitialError, isInitialTimedout, initialStatus] = await Promise.all([
-  memoryStore.get("ytmViewLoading"),
-  memoryStore.get("ytmViewLoadingError"),
-  memoryStore.get("ytmViewLoadTimedout"),
-  memoryStore.get("ytmViewLoadingStatus"),
-]);
+const initialState = await memoryStore.ready();
 
-const ytmViewLoading = ref<boolean | undefined>(isInitialLoading);
-const ytmViewLoadingError = ref<boolean | undefined>(isInitialError);
-const ytmViewLoadTimedout = ref<boolean | undefined>(isInitialTimedout);
-const ytmViewLoadingStatus = ref<string | undefined>(initialStatus ?? "");
+const ytmViewLoading = ref<boolean | undefined>(initialState.ytmViewLoading);
+const ytmViewLoadingError = ref<boolean | undefined>(initialState.ytmViewLoadingError);
+const ytmViewLoadTimedout = ref<boolean | undefined>(initialState.ytmViewLoadTimedout);
+const ytmViewLoadingStatus = ref<string | undefined>(initialState.ytmViewLoadingStatus ?? "");
 
-const unsubscribeMemory = memoryStore.onStateChanged((newState) => {
-  ytmViewLoading.value = newState.ytmViewLoading;
-  ytmViewLoadingError.value = newState.ytmViewLoadingError;
-  ytmViewLoadTimedout.value = newState.ytmViewLoadTimedout;
-  ytmViewLoadingStatus.value = newState.ytmViewLoadingStatus;
+const unsubscribeMemory = memoryStore.onStateChanged((newState, oldState) => {
+  if (newState.ytmViewLoading !== oldState.ytmViewLoading) ytmViewLoading.value = newState.ytmViewLoading;
+  if (newState.ytmViewLoadingError !== oldState.ytmViewLoadingError) ytmViewLoadingError.value = newState.ytmViewLoadingError;
+  if (newState.ytmViewLoadTimedout !== oldState.ytmViewLoadTimedout) ytmViewLoadTimedout.value = newState.ytmViewLoadTimedout;
+  if (newState.ytmViewLoadingStatus !== oldState.ytmViewLoadingStatus) ytmViewLoadingStatus.value = newState.ytmViewLoadingStatus;
 });
 onUnmounted(unsubscribeMemory);
 

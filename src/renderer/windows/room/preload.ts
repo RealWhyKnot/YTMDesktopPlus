@@ -1,12 +1,14 @@
 import { memoryGuards } from "~shared/store/validate-memory";
-import { storeGuards } from "~shared/store/validate-settings";
+import { isAddonsStoreSection } from "~shared/store/validate-addons";
 import { contextBridge, ipcRenderer } from "electron";
 import { createThemeBridge } from "../theme-bridge";
 import { Store } from "../../store-ipc/store";
 import { MemoryStore } from "../../store-ipc/memory-store";
 import { type MemoryStoreSchema, type StoreSchema } from "~shared/store/schema";
 
-const store = new Store<StoreSchema>(storeGuards);
+type RoomStoreSlice = Pick<StoreSchema, "addons">;
+
+const store = new Store<RoomStoreSlice>({ addons: isAddonsStoreSection });
 const memoryStore = new MemoryStore<MemoryStoreSchema>(memoryGuards);
 
 contextBridge.exposeInMainWorld("ytmd", {
@@ -16,10 +18,11 @@ contextBridge.exposeInMainWorld("ytmd", {
   isWindows: process.platform === "win32",
   memoryStore: {
     get: async (key: keyof MemoryStoreSchema) => await memoryStore.get(key),
+    ready: async () => await memoryStore.ready(),
     onStateChanged: (callback: (newState: Partial<MemoryStoreSchema>, oldState: Partial<MemoryStoreSchema>) => void) => memoryStore.onStateChanged(callback),
   },
   store: {
-    get: async (key: keyof StoreSchema) => await store.get(key),
+    get: async (key: keyof RoomStoreSlice) => await store.get(key),
   },
   roomHost: (displayName: string) => ipcRenderer.send("addon:rooms:host", displayName),
   roomJoin: (roomId: string, displayName: string) => ipcRenderer.send("addon:rooms:join", roomId, displayName),

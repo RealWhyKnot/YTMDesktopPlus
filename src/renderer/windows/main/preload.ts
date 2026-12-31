@@ -17,8 +17,10 @@ contextBridge.exposeInMainWorld("ytmd", {
   maximizeWindow: () => ipcRenderer.send("mainWindow:maximize"),
   restoreWindow: () => ipcRenderer.send("mainWindow:restore"),
   closeWindow: () => ipcRenderer.send("mainWindow:close"),
-  handleWindowEvents: (callback: (event: Electron.IpcRendererEvent, args: WindowsEventArguments) => void) =>
-    ipcRenderer.on("mainWindow:stateChanged", callback),
+  handleWindowEvents: (callback: (event: Electron.IpcRendererEvent, args: WindowsEventArguments) => void) => {
+    ipcRenderer.on("mainWindow:stateChanged", callback);
+    return () => ipcRenderer.removeListener("mainWindow:stateChanged", callback);
+  },
   requestWindowState: () => ipcRenderer.send("mainWindow:requestWindowState"),
   openSettingsWindow: () => ipcRenderer.send("settingsWindow:open"),
   openRoomWindow: () => ipcRenderer.send("addon:rooms:openWindow"),
@@ -29,6 +31,7 @@ contextBridge.exposeInMainWorld("ytmd", {
   memoryStore: {
     set: (key: string, value: unknown) => memoryStore.set(key, value),
     get: async (key: keyof MemoryStoreSchema) => await memoryStore.get(key),
+    ready: async () => await memoryStore.ready(),
     onStateChanged: (callback: (newState: Partial<MemoryStoreSchema>, oldState: Partial<MemoryStoreSchema>) => void) => memoryStore.onStateChanged(callback),
   },
   restartApplicationForUpdate: () => ipcRenderer.send("app:restartApplicationForUpdate"),

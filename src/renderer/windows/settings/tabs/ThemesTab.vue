@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import logo from "~assets/icons/ytmd.png";
+import logo from "~assets/icons/ytmd_48.png";
 import seasons from "~shared/themes/seasons.json";
 import { isSeasonChoice } from "~shared/themes/seasons";
 import UiIcon from "../../../components/UiIcon.vue";

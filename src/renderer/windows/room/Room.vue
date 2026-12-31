@@ -2,7 +2,7 @@
 import type { AppWindow } from "../../app-window";
 declare const window: AppWindow;
 defineOptions({ name: "ListenAlongRoom" });
-import { computed, ref } from "vue";
+import { computed, onUnmounted, ref } from "vue";
 import { otherListenerCount, type AudioIssue, type RoomSnapshot } from "~shared/room-protocol";
 import { readRoomSnapshot, readRoomText } from "~shared/validate-room-snapshot";
 import UiIcon from "../../components/UiIcon.vue";
@@ -32,7 +32,7 @@ const AUDIO_ISSUE_TEXT = {
   outdated: "Streaming audio to the web needs a newer version of the app",
 } satisfies Record<AudioIssue, string>;
 
-memoryStore.onStateChanged((newState) => {
+const unsubscribeMemory = memoryStore.onStateChanged((newState) => {
   const memory = roomsMemory(newState.addonMemory);
   snapshot.value = readRoomSnapshot(memory.room) ?? snapshot.value;
   const prompt = readRoomText(memory.joinPrompt);
@@ -40,6 +40,18 @@ memoryStore.onStateChanged((newState) => {
     joinPrompt.value = prompt;
     if (prompt) joinInput.value = prompt;
   }
+});
+
+let copiedTimer: ReturnType<typeof setTimeout> | null = null;
+let isUnmounted = false;
+
+onUnmounted(() => {
+  isUnmounted = true;
+  if (copiedTimer !== null) {
+    clearTimeout(copiedTimer);
+    copiedTimer = null;
+  }
+  unsubscribeMemory();
 });
 
 const phase = computed(() => snapshot.value?.phase ?? "idle");
@@ -90,8 +102,13 @@ function dismissPrompt() {
 async function copyShareLink() {
   if (!snapshot.value?.shareUrl) return;
   await navigator.clipboard.writeText(snapshot.value.shareUrl);
+  if (isUnmounted) return;
   copied.value = true;
-  setTimeout(() => (copied.value = false), 1500);
+  if (copiedTimer !== null) clearTimeout(copiedTimer);
+  copiedTimer = setTimeout(() => {
+    copied.value = false;
+    copiedTimer = null;
+  }, 1500);
 }
 
 function grant(memberId: string, role: number) {

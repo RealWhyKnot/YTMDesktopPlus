@@ -19,7 +19,7 @@ function applyTheme(css: string): void {
     element.id = THEME_STYLE_ID;
     document.head.appendChild(element);
   }
-  element.textContent = css;
+  if (element.textContent !== css) element.textContent = css;
 }
 
 export function mountWindow(root: Component): void {

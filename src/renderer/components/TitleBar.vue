@@ -5,6 +5,8 @@ import { onBeforeMount, onUnmounted, ref } from "vue";
 import type { AddonTitlebarBadge } from "~shared/addons/sdk";
 import TitleBarIcon from "./TitleBarIcon.vue";
 
+const EMPTY_BADGES: AddonTitlebarBadge[] = [];
+
 const props = withDefaults(
   defineProps<{
     title?: string | null;
@@ -32,13 +34,19 @@ const wcoVisible = ref(window.navigator.windowControlsOverlay.visible);
 const windowMaximized = ref(false);
 const windowFullscreen = ref(false);
 
-window.ytmd.handleWindowEvents((_event, state) => {
+const unsubscribeWindowEvents = window.ytmd.handleWindowEvents((_event, state) => {
   windowMaximized.value = state.maximized;
   windowFullscreen.value = state.fullscreen;
 });
 
-window.navigator.windowControlsOverlay.addEventListener("geometrychange", (event) => {
+const onGeometryChange = (event: { visible: boolean }) => {
   wcoVisible.value = event.visible;
+};
+window.navigator.windowControlsOverlay.addEventListener("geometrychange", onGeometryChange);
+
+onUnmounted(() => {
+  unsubscribeWindowEvents?.();
+  window.navigator.windowControlsOverlay.removeEventListener("geometrychange", onGeometryChange);
 });
 
 function restartApplicationForUpdate() {
@@ -47,7 +55,7 @@ function restartApplicationForUpdate() {
 
 const ytmViewUnresponsive = ref<boolean | undefined>(false);
 const appUpdateDownloaded = ref<boolean | undefined>(false);
-const badges = ref<AddonTitlebarBadge[]>([]);
+const badges = ref<AddonTitlebarBadge[]>(EMPTY_BADGES);
 
 function badgeClicked(addonId: string) {
   window.ytmd.addonBadgeClick?.(addonId);
@@ -57,20 +65,22 @@ if (props.isMainWindow) {
   const memoryStore = window.ytmd.memoryStore;
 
   onBeforeMount(async () => {
-    const [isUnresponsive, isDownloaded, currentBadges] = await Promise.all([
-      memoryStore.get("ytmViewUnresponsive"),
-      memoryStore.get("appUpdateDownloaded"),
-      memoryStore.get("addonTitlebarBadges"),
-    ]);
-    ytmViewUnresponsive.value = isUnresponsive ?? false;
-    appUpdateDownloaded.value = isDownloaded ?? false;
-    badges.value = currentBadges ?? [];
+    const initialState = await memoryStore.ready();
+    ytmViewUnresponsive.value = initialState.ytmViewUnresponsive ?? false;
+    appUpdateDownloaded.value = initialState.appUpdateDownloaded ?? false;
+    badges.value = initialState.addonTitlebarBadges ?? EMPTY_BADGES;
   });
 
-  const unsubscribeMemory = memoryStore.onStateChanged((newState) => {
-    ytmViewUnresponsive.value = newState.ytmViewUnresponsive;
-    appUpdateDownloaded.value = newState.appUpdateDownloaded;
-    badges.value = newState.addonTitlebarBadges ?? [];
+  const unsubscribeMemory = memoryStore.onStateChanged((newState, oldState) => {
+    if (newState.ytmViewUnresponsive !== oldState.ytmViewUnresponsive) {
+      ytmViewUnresponsive.value = newState.ytmViewUnresponsive;
+    }
+    if (newState.appUpdateDownloaded !== oldState.appUpdateDownloaded) {
+      appUpdateDownloaded.value = newState.appUpdateDownloaded;
+    }
+    if (newState.addonTitlebarBadges !== oldState.addonTitlebarBadges) {
+      badges.value = newState.addonTitlebarBadges ?? EMPTY_BADGES;
+    }
   });
   onUnmounted(unsubscribeMemory);
 }
@@ -187,11 +197,6 @@ if (props.isMainWindow) {
   margin-left: 8px;
   margin-right: 8px;
   font-size: calc(13rem / var(--font-size-reference));
-  font-variation-settings:
-    "FILL" 0,
-    "wght" 100,
-    "GRAD" 0,
-    "opsz" 24;
   width: 16px;
   height: 16px;
   display: flex;
@@ -226,11 +231,6 @@ if (props.isMainWindow) {
   -webkit-app-region: no-drag;
   border: none;
   border-radius: var(--radius);
-  font-variation-settings:
-    "FILL" 0,
-    "wght" 200,
-    "GRAD" 0,
-    "opsz" 28;
   cursor: pointer;
 }
 
@@ -272,11 +272,6 @@ if (props.isMainWindow) {
   justify-content: center;
   -webkit-app-region: no-drag;
   border: none;
-  font-variation-settings:
-    "FILL" 0,
-    "wght" 100,
-    "GRAD" 0,
-    "opsz" 24;
 }
 
 .action-button:hover {

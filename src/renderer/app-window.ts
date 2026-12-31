@@ -65,15 +65,15 @@ export type AppWindow = Window & {
     maximizeWindow: () => void;
     restoreWindow: () => void;
     closeWindow: () => void;
-    handleWindowEvents: (callback: (event: Electron.IpcRendererEvent, args: WindowsEventArguments) => void) => void;
+    handleWindowEvents: (callback: (event: Electron.IpcRendererEvent, args: WindowsEventArguments) => void) => (() => void) | undefined;
     requestWindowState: () => void;
 
     getAppVersion: () => Promise<string>;
     checkForUpdates: () => void;
-    handleCheckingForUpdate: (callback: (event: Electron.IpcRendererEvent) => void) => void;
-    handleUpdateAvailable: (callback: (event: Electron.IpcRendererEvent) => void) => void;
-    handleUpdateNotAvailable: (callback: (event: Electron.IpcRendererEvent) => void) => void;
-    handleUpdateDownloaded: (callback: (event: Electron.IpcRendererEvent) => void) => void;
+    handleCheckingForUpdate: (callback: (event: Electron.IpcRendererEvent) => void) => (() => void) | undefined;
+    handleUpdateAvailable: (callback: (event: Electron.IpcRendererEvent) => void) => (() => void) | undefined;
+    handleUpdateNotAvailable: (callback: (event: Electron.IpcRendererEvent) => void) => (() => void) | undefined;
+    handleUpdateDownloaded: (callback: (event: Electron.IpcRendererEvent) => void) => (() => void) | undefined;
     isAppUpdateAvailable: () => Promise<boolean>;
     isAppUpdateDownloaded: () => Promise<boolean>;
   };
@@ -81,6 +81,7 @@ export type AppWindow = Window & {
     windowControlsOverlay: {
       visible: boolean;
       addEventListener(event: "geometrychange", listener: (event: { visible: boolean }) => void): void;
+      removeEventListener(event: "geometrychange", listener: (event: { visible: boolean }) => void): void;
     };
   };
 };

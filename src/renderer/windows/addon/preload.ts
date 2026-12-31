@@ -4,7 +4,7 @@ import type { AddonWindowBridge } from "~shared/addons/sdk";
 import type { MemoryStoreSchema } from "~shared/store/schema";
 import { MemoryStore } from "../../store-ipc/memory-store";
 import { invokeUnknown, invokeValue } from "../../ipc-values";
-import { storeGuards } from "~shared/store/validate-settings";
+import { isAddonsStoreSection } from "~shared/store/validate-addons";
 import { optional } from "~shared/validation";
 import { isRecord } from "~shared/unknown";
 import { createThemeBridge } from "../theme-bridge";
@@ -12,7 +12,7 @@ import reducedMotionCss from "../../../assets/reduced-motion.css?raw";
 
 const addonId = (process.argv.find((argument) => argument.startsWith("--ytmd-addon-id=")) ?? "").slice("--ytmd-addon-id=".length);
 const prefixed = (channel: string) => `addon:${addonId}:${channel}`;
-const memoryStore = new MemoryStore<MemoryStoreSchema>(memoryGuards);
+const memoryStore = new MemoryStore<MemoryStoreSchema>(memoryGuards, { lazySubscribe: true });
 
 const bridge: AddonWindowBridge = {
   addonId,
@@ -25,12 +25,13 @@ const bridge: AddonWindowBridge = {
   },
   settings: {
     getAll: async () => {
-      const addons = await invokeValue("settings:get", optional(storeGuards.addons), "addons");
+      const addons = await invokeValue("settings:get", optional(isAddonsStoreSection), "addons");
       return addons?.settings[addonId] ?? {};
     },
     onChanged: (callback) => {
-      const listener = (_event: Electron.IpcRendererEvent, newState: unknown) => {
-        const addons = isRecord(newState) && storeGuards.addons(newState.addons) ? newState.addons : undefined;
+      const listener = (_event: Electron.IpcRendererEvent, newState: unknown, oldState: unknown) => {
+        if (isRecord(oldState) && isRecord(newState) && newState.addons === oldState.addons) return;
+        const addons = isRecord(newState) && isAddonsStoreSection(newState.addons) ? newState.addons : undefined;
         callback(addons?.settings[addonId] ?? {});
       };
       ipcRenderer.on("settings:stateChanged", listener);

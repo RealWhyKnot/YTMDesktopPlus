@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import KeybindInput from "../../../components/KeybindInput.vue";
 import UiIcon from "../../../components/UiIcon.vue";
 import { useStagedSettings } from "../use-staged-settings";
@@ -18,14 +19,26 @@ const rows = [
   { key: "shortcuts.volumeDown", label: "Decrease volume", failed: shell.shortcutRegisterFailed.volumeDown },
 ] as const;
 
-function duplicateMessage(key: string): string | null {
-  const value = staged.getRef(key).value;
-  if (!value) return null;
-  const others = rows.filter((row) => row.key !== key && staged.modelText(row.key).value === value).map((row) => row.label);
-  if (others.length === 0) return null;
-  const names = others.length === 1 ? others[0] : `${others.slice(0, -1).join(", ")} and ${others[others.length - 1]}`;
-  return `Same shortcut as ${names}`;
-}
+const duplicateMessages = computed(() => {
+  const byBinding = new Map<string, { key: string; label: string }[]>();
+  for (const row of rows) {
+    const raw = staged.getRef(row.key).value;
+    if (typeof raw !== "string" || raw === "") continue;
+    const group = byBinding.get(raw);
+    if (group) group.push({ key: row.key, label: row.label });
+    else byBinding.set(raw, [{ key: row.key, label: row.label }]);
+  }
+  const messages = new Map<string, string>();
+  for (const row of rows) {
+    const raw = staged.getRef(row.key).value;
+    const group = typeof raw === "string" && raw !== "" ? byBinding.get(raw) : undefined;
+    if (!group || group.length < 2) continue;
+    const others = group.filter((entry) => entry.key !== row.key).map((entry) => entry.label);
+    const names = others.length === 1 ? others[0] : `${others.slice(0, -1).join(", ")} and ${others[others.length - 1]}`;
+    messages.set(row.key, `Same shortcut as ${names}`);
+  }
+  return messages;
+});
 </script>
 
 <template>
@@ -36,7 +49,7 @@ function duplicateMessage(key: string): string | null {
         <KeybindInput v-model="staged.modelText(row.key).value" :label="row.label" @change="stageChanged" />
       </div>
       <p v-if="row.failed.value" class="shortcut-message register-error-text">Couldn't register this shortcut. Another app might be using it.</p>
-      <p v-if="duplicateMessage(row.key)" class="shortcut-message duplicate">{{ duplicateMessage(row.key) }}</p>
+      <p v-if="duplicateMessages.get(row.key)" class="shortcut-message duplicate">{{ duplicateMessages.get(row.key) }}</p>
     </div>
   </div>
 </template>

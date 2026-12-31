@@ -2,7 +2,7 @@
 import type { AppWindow } from "../../app-window";
 declare const window: AppWindow;
 defineOptions({ name: "ApplicationSettings" });
-import { computed, nextTick, onUnmounted, provide, ref, type Component } from "vue";
+import { computed, defineAsyncComponent, nextTick, onUnmounted, provide, ref, watch, type Component } from "vue";
 import { type MemoryStoreSchema, type StoreSchema } from "~shared/store/schema";
 import { type AuthToken } from "~shared/integrations/companion-server/types";
 import { type AddonDescriptor } from "~shared/addons/sdk";
@@ -11,17 +11,18 @@ import type { SeasonChoice } from "~shared/themes/seasons";
 import { createStagedSettings, stagedSettingsKey } from "./use-staged-settings";
 import { settingsShellKey } from "./context";
 import GeneralTab from "./tabs/GeneralTab.vue";
-import AppearanceTab from "./tabs/AppearanceTab.vue";
-import PlaybackTab from "./tabs/PlaybackTab.vue";
-import IntegrationsTab from "./tabs/IntegrationsTab.vue";
-import ShortcutsTab from "./tabs/ShortcutsTab.vue";
-import AddonsTab from "./tabs/AddonsTab.vue";
-import ThemesTab from "./tabs/ThemesTab.vue";
-import AboutTab from "./tabs/AboutTab.vue";
 import UiIcon from "../../components/UiIcon.vue";
 import "./settings-controls.css";
 import { isAuthToken } from "~shared/integrations/companion-server/validate-auth-token";
 import { arrayOf } from "~shared/validation";
+
+const AppearanceTab = defineAsyncComponent({ loader: () => import("./tabs/AppearanceTab.vue"), suspensible: false });
+const PlaybackTab = defineAsyncComponent({ loader: () => import("./tabs/PlaybackTab.vue"), suspensible: false });
+const IntegrationsTab = defineAsyncComponent({ loader: () => import("./tabs/IntegrationsTab.vue"), suspensible: false });
+const ShortcutsTab = defineAsyncComponent({ loader: () => import("./tabs/ShortcutsTab.vue"), suspensible: false });
+const AddonsTab = defineAsyncComponent({ loader: () => import("./tabs/AddonsTab.vue"), suspensible: false });
+const ThemesTab = defineAsyncComponent({ loader: () => import("./tabs/ThemesTab.vue"), suspensible: false });
+const AboutTab = defineAsyncComponent({ loader: () => import("./tabs/AboutTab.vue"), suspensible: false });
 
 declare const YTMD_GIT_COMMIT_HASH: string;
 declare const YTMD_GIT_BRANCH: string;
@@ -37,64 +38,43 @@ const isLinux = window.ytmd.isLinux;
 const store = window.ytmd.store;
 const memoryStore = window.ytmd.memoryStore;
 const safeStorage = window.ytmd.safeStorage;
-
-const [
-  [ytmdVersion, isUpdateAvailable, isUpdateDownloaded, initialAddons, initialThemes],
-  [general, developer, appearance, playback, integrations, shortcuts, lastFM, updates, addonsSection],
-  [
-    isSafeStorageAvailable,
-    isDiscordPresenceConnectionFailed,
-    isPlayPauseFailed,
-    isNextFailed,
-    isPreviousFailed,
-    isThumbsUpFailed,
-    isThumbsDownFailed,
-    isVolumeUpFailed,
-    isVolumeDownFailed,
-    isCompanionServerAuthWindowEnabled,
-    isAutoUpdaterDisabled,
-    initialUpdateLatestVersion,
-  ],
-] = await Promise.all([
+const pendingMemoryEvents: Partial<MemoryStoreSchema>[] = [];
+let isMemoryListenerReady = false;
+const unsubscribeMemoryStore = memoryStore.onStateChanged((newState, oldState) => {
+  if (!isMemoryListenerReady) {
+    pendingMemoryEvents.push(newState);
+    return;
+  }
+  void applyMemoryState(newState, oldState).catch((error: unknown) => console.error("Settings status could not be refreshed", error));
+});
+const [[ytmdVersion, isUpdateAvailable, isUpdateDownloaded, initialAddons], allSettings, initialMemory] = await Promise.all([
   Promise.all([
     window.ytmd.getAppVersion(),
     window.ytmd.isAppUpdateAvailable(),
     window.ytmd.isAppUpdateDownloaded(),
     window.ytmd.addons ? window.ytmd.addons.getAll() : Promise.resolve<AddonDescriptor[]>([]),
-    window.ytmd.themes ? window.ytmd.themes.getAll() : Promise.resolve<ThemeDescriptor[]>([]),
   ]),
-  Promise.all([
-    store.get("general"),
-    store.get("developer"),
-    store.get("appearance"),
-    store.get("playback"),
-    store.get("integrations"),
-    store.get("shortcuts"),
-    store.get("lastfm"),
-    store.get("updates"),
-    store.get("addons"),
-  ]),
-  Promise.all([
-    memoryStore.get("safeStorageAvailable"),
-    memoryStore.get("discordPresenceConnectionFailed"),
-    memoryStore.get("shortcutsPlayPauseRegisterFailed"),
-    memoryStore.get("shortcutsNextRegisterFailed"),
-    memoryStore.get("shortcutsPreviousRegisterFailed"),
-    memoryStore.get("shortcutsThumbsUpRegisterFailed"),
-    memoryStore.get("shortcutsThumbsDownRegisterFailed"),
-    memoryStore.get("shortcutsVolumeUpRegisterFailed"),
-    memoryStore.get("shortcutsVolumeDownRegisterFailed"),
-    memoryStore.get("companionServerAuthWindowEnabled"),
-    memoryStore.get("autoUpdaterDisabled"),
-    memoryStore.get("appUpdateLatestVersion"),
-  ]),
+  store.getAll(),
+  memoryStore.ready(),
 ]);
 
+const { general, developer, appearance, playback, integrations, shortcuts, lastfm: lastFM, updates, addons: addonsSection } = allSettings;
+const isSafeStorageAvailable = initialMemory.safeStorageAvailable;
+const isDiscordPresenceConnectionFailed = initialMemory.discordPresenceConnectionFailed;
+const isPlayPauseFailed = initialMemory.shortcutsPlayPauseRegisterFailed;
+const isNextFailed = initialMemory.shortcutsNextRegisterFailed;
+const isPreviousFailed = initialMemory.shortcutsPreviousRegisterFailed;
+const isThumbsUpFailed = initialMemory.shortcutsThumbsUpRegisterFailed;
+const isThumbsDownFailed = initialMemory.shortcutsThumbsDownRegisterFailed;
+const isVolumeUpFailed = initialMemory.shortcutsVolumeUpRegisterFailed;
+const isVolumeDownFailed = initialMemory.shortcutsVolumeDownRegisterFailed;
+const isCompanionServerAuthWindowEnabled = initialMemory.companionServerAuthWindowEnabled;
+const isAutoUpdaterDisabled = initialMemory.autoUpdaterDisabled;
+const initialUpdateLatestVersion = initialMemory.appUpdateLatestVersion;
 const checkingForUpdate = ref(false);
 const updateAvailable = ref(isUpdateAvailable);
 const updateNotAvailable = ref(false);
 const updateDownloaded = ref(isUpdateDownloaded);
-
 const safeStorageAvailable = ref<boolean | undefined>(isSafeStorageAvailable);
 
 const addonSettingKeys: string[] = [];
@@ -133,19 +113,19 @@ const companionServerAuthTokens = ref<AuthToken[]>(await decryptAuthTokens(lastE
 const companionServerSavedEnabled = ref<boolean>(integrations.companionServerEnabled);
 const lastFMSessionKey = ref<string | null>(lastFM.sessionKey);
 
+async function refreshAuthTokens(encrypted: string | null) {
+  lastEncryptedAuthTokens = encrypted;
+  const generation = ++decryptGeneration;
+  const tokens = await decryptAuthTokens(encrypted);
+  if (generation === decryptGeneration) companionServerAuthTokens.value = tokens;
+}
+
 async function applyStoreState(newState: StoreSchema) {
   staged.applyExternalState(newState);
   companionServerSavedEnabled.value = newState.integrations.companionServerEnabled;
   lastFMSessionKey.value = newState.lastfm.sessionKey;
-
   if (newState.integrations.companionServerAuthTokens !== lastEncryptedAuthTokens) {
-    const encrypted = newState.integrations.companionServerAuthTokens;
-    lastEncryptedAuthTokens = encrypted;
-    const generation = ++decryptGeneration;
-    const tokens = await decryptAuthTokens(encrypted);
-    if (generation === decryptGeneration) {
-      companionServerAuthTokens.value = tokens;
-    }
+    await refreshAuthTokens(newState.integrations.companionServerAuthTokens);
   }
 }
 
@@ -184,13 +164,32 @@ function openAddonsFolder() {
 }
 
 const hasThemesSupport = window.ytmd.themes !== undefined;
-const themes = ref<ThemeDescriptor[]>(initialThemes);
+const themes = ref<ThemeDescriptor[]>([]);
 const themeError = ref<string | null>(null);
+let isThemesLoaded = false;
+let themesGeneration = 0;
+
+async function ensureThemesLoaded() {
+  if (isThemesLoaded || !window.ytmd.themes) return;
+  isThemesLoaded = true;
+  const generation = ++themesGeneration;
+  const loaded = await window.ytmd.themes.getAll();
+  if (generation === themesGeneration) {
+    themes.value = loaded;
+  }
+}
 
 async function runThemeAction(action: () => Promise<{ ok: boolean; reason?: string }>) {
   const result = await action();
   themeError.value = result.ok || result.reason === "cancelled" ? null : (result.reason ?? "that did not work");
-  if (window.ytmd.themes) themes.value = await window.ytmd.themes.getAll();
+  if (window.ytmd.themes) {
+    isThemesLoaded = true;
+    const generation = ++themesGeneration;
+    const loaded = await window.ytmd.themes.getAll();
+    if (generation === themesGeneration) {
+      themes.value = loaded;
+    }
+  }
 }
 
 async function setActiveTheme(id: string | null, season?: SeasonChoice) {
@@ -208,7 +207,14 @@ async function createTheme() {
 }
 
 async function rescanThemes() {
-  if (window.ytmd.themes) themes.value = await window.ytmd.themes.rescan();
+  if (window.ytmd.themes) {
+    isThemesLoaded = true;
+    const generation = ++themesGeneration;
+    const loaded = await window.ytmd.themes.rescan();
+    if (generation === themesGeneration) {
+      themes.value = loaded;
+    }
+  }
 }
 
 async function duplicateTheme(id: string) {
@@ -240,42 +246,37 @@ async function applyMemoryState(newState: Partial<MemoryStoreSchema>, oldState?:
 
   companionServerAuthWindowEnabled.value = newState.companionServerAuthWindowEnabled;
 
+  const wasSafeStorageAvailable = safeStorageAvailable.value;
   safeStorageAvailable.value = newState.safeStorageAvailable;
-
+  const shouldRefreshTokens = wasSafeStorageAvailable !== newState.safeStorageAvailable && lastEncryptedAuthTokens !== null;
   autoUpdaterDisabled.value = newState.autoUpdaterDisabled;
   updateLatestVersion.value = newState.appUpdateLatestVersion;
-
   if (newState.themesRuntime && newState.themesRuntime !== oldState?.themesRuntime) {
+    themesGeneration++;
+    isThemesLoaded = true;
     themes.value = newState.themesRuntime;
   }
-
-  if (newState.addonsRuntime) {
+  const missingAddonKeys: string[] = [];
+  if (newState.addonsRuntime && newState.addonsRuntime !== oldState?.addonsRuntime) {
     addons.value = newState.addonsRuntime;
-
-    const missing: string[] = [];
     for (const addon of newState.addonsRuntime) {
       for (const section of addon.settingsSections) {
         for (const field of section.fields) {
           if (field.type === "button") continue;
           const key = `addons.settings.${addon.manifest.id}.${field.key}`;
-          if (!(key in staged.refs)) missing.push(key);
+          if (!(key in staged.refs)) missingAddonKeys.push(key);
         }
       }
     }
-    if (missing.length > 0) {
-      staged.addKeys(missing, { addons: await store.get("addons") });
-    }
   }
+  if (missingAddonKeys.length > 0) staged.addKeys(missingAddonKeys, { addons: await store.get("addons") });
+  if (shouldRefreshTokens && lastEncryptedAuthTokens !== null) await refreshAuthTokens(lastEncryptedAuthTokens);
 }
 
-const unsubscribeMemoryStore = memoryStore.onStateChanged((newState, oldState) => {
-  void applyMemoryState(newState, oldState).catch((error: unknown) => console.error("Settings status could not be refreshed", error));
-});
-
-onUnmounted(() => {
-  unsubscribeStore();
-  unsubscribeMemoryStore();
-});
+isMemoryListenerReady = true;
+const queuedMemory = pendingMemoryEvents.at(-1);
+pendingMemoryEvents.length = 0;
+if (queuedMemory !== undefined) await applyMemoryState(queuedMemory, initialMemory);
 
 function memorySettingsChanged() {
   memoryStore.set("companionServerAuthWindowEnabled", companionServerAuthWindowEnabled.value);
@@ -326,27 +327,36 @@ function checkForUpdates() {
   checkingForUpdate.value = true;
 }
 
-window.ytmd.handleCheckingForUpdate(() => {
+const unsubscribeCheckingForUpdate = window.ytmd.handleCheckingForUpdate(() => {
   checkingForUpdate.value = true;
 });
 
-window.ytmd.handleUpdateAvailable(() => {
+const unsubscribeUpdateAvailable = window.ytmd.handleUpdateAvailable(() => {
   checkingForUpdate.value = false;
   updateAvailable.value = true;
   updateNotAvailable.value = false;
 });
 
-window.ytmd.handleUpdateNotAvailable(() => {
+const unsubscribeUpdateNotAvailable = window.ytmd.handleUpdateNotAvailable(() => {
   checkingForUpdate.value = false;
   updateNotAvailable.value = true;
   updateAvailable.value = false;
 });
 
-window.ytmd.handleUpdateDownloaded(() => {
+const unsubscribeUpdateDownloaded = window.ytmd.handleUpdateDownloaded(() => {
   checkingForUpdate.value = false;
   updateNotAvailable.value = false;
   updateAvailable.value = false;
   updateDownloaded.value = true;
+});
+
+onUnmounted(() => {
+  unsubscribeStore();
+  unsubscribeMemoryStore();
+  unsubscribeCheckingForUpdate?.();
+  unsubscribeUpdateAvailable?.();
+  unsubscribeUpdateNotAvailable?.();
+  unsubscribeUpdateDownloaded?.();
 });
 
 provide(settingsShellKey, {
@@ -402,6 +412,11 @@ const tabs: TabDefinition[] = [
   { id: "about", icon: "info", label: "About", component: AboutTab, bottom: true },
 ];
 const currentTab = ref("general");
+watch(currentTab, (tabId) => {
+  if (tabId === "themes") {
+    void ensureThemesLoaded().catch((error: unknown) => console.error("Themes could not be loaded", error));
+  }
+});
 const activeTab = computed(() => {
   const tab = tabs.find((candidate) => candidate.id === currentTab.value);
   if (tab === undefined) throw new Error("Selected settings tab is unavailable");

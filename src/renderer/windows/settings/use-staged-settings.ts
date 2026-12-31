@@ -58,9 +58,20 @@ export function createStagedSettings(
     return field;
   }
 
-  function model<T>(key: string, isValue: (value: unknown) => value is T): WritableComputedRef<T | undefined> {
+  const booleanModels = new Map<string, WritableComputedRef<boolean | undefined>>();
+  const numberModels = new Map<string, WritableComputedRef<number | undefined>>();
+  const textModels = new Map<string, WritableComputedRef<string | undefined>>();
+  const selectionModels = new Map<string, WritableComputedRef<string | number | undefined>>();
+
+  function model<T>(
+    cache: Map<string, WritableComputedRef<T | undefined>>,
+    key: string,
+    isValue: (value: unknown) => value is T
+  ): WritableComputedRef<T | undefined> {
+    const cached = cache.get(key);
+    if (cached !== undefined) return cached;
     const field = getRef(key);
-    return computed({
+    const created = computed({
       get() {
         const value = field.value;
         if (value === undefined || isValue(value)) return value;
@@ -70,19 +81,35 @@ export function createStagedSettings(
         field.value = value;
       },
     });
+    cache.set(key, created);
+    return created;
   }
 
-  const modelBoolean = (key: string) => model(key, (value): value is boolean => typeof value === "boolean");
-  const modelNumber = (key: string) => model(key, (value): value is number => typeof value === "number");
-  const modelText = (key: string) => model(key, (value): value is string => typeof value === "string");
-  const modelSelection = (key: string) => model(key, (value): value is string | number => typeof value === "string" || typeof value === "number");
+  const isBooleanValue = (value: unknown): value is boolean => typeof value === "boolean";
+  const isNumberValue = (value: unknown): value is number => typeof value === "number";
+  const isTextValue = (value: unknown): value is string => typeof value === "string";
+  const isSelectionValue = (value: unknown): value is string | number => typeof value === "string" || typeof value === "number";
+
+  const modelBoolean = (key: string) => model(booleanModels, key, isBooleanValue);
+  const modelNumber = (key: string) => model(numberModels, key, isNumberValue);
+  const modelText = (key: string) => model(textModels, key, isTextValue);
+  const modelSelection = (key: string) => model(selectionModels, key, isSelectionValue);
 
   const launchRestartValues: Partial<SettingsSnapshot> = {};
   for (const key of RESTART_REQUIRED_KEYS) {
     launchRestartValues[key] = pristineRef.value[key];
   }
 
-  const dirtyKeys = computed(() => diffSnapshots(pristineRef.value, draftSnapshot(), dynamicKeys));
+  const dirtyKeys = computed(() => {
+    const pristine = pristineRef.value;
+    const changed: string[] = [];
+    for (const key of allKeys) {
+      if (!Object.is(pristine[key], normalizeSettingValue(key, getRef(key).value))) {
+        changed.push(key);
+      }
+    }
+    return changed;
+  });
   const hasUnsavedChanges = computed(() => dirtyKeys.value.length > 0);
   const restartNeeded = ref(false);
 
