@@ -1,4 +1,4 @@
-import { transformPlayerState } from "./player-state";
+import { transformPlayerState, transformPlayerStateWithoutQueue } from "./player-state";
 import { type WebContents, BrowserWindow, ipcMain } from "electron";
 import log from "electron-log";
 import crypto from "crypto";
@@ -398,6 +398,18 @@ export function registerCompanionAPIv1(router: CompanionRouterRegistrar, options
   });
 
   const realtimeNamespace = router.io.of(`${prefix}/realtime`);
+  const slimSockets = new Map<string, { emit(event: string, payload: unknown): unknown; lastQueue: PlayerState["queue"] | undefined }>();
+  const slimRoom = "slim-state";
+
+  realtimeNamespace.on("connection", (socket) => {
+    if (socket.handshake.auth.slimState !== true) return;
+    void Promise.resolve(socket.join(slimRoom)).catch((error: unknown) => log.warn("Companion slim room join failed", error));
+    slimSockets.set(socket.id, { emit: (event, payload) => socket.emit(event, payload), lastQueue: undefined });
+    socket.on("disconnect", () => {
+      slimSockets.delete(socket.id);
+    });
+  });
+
   realtimeNamespace.use((socket, next) => {
     const address = socket.handshake.address;
     if (isAuthLockedOut(address)) {
@@ -424,8 +436,28 @@ export function registerCompanionAPIv1(router: CompanionRouterRegistrar, options
   });
 
   const stateStoreListener = (state: PlayerState) => {
-    if (realtimeNamespace.sockets.size === 0) return;
-    realtimeNamespace.emit("state-update", transformPlayerState(state));
+    const socketCount = realtimeNamespace.sockets.size;
+    if (socketCount === 0) return;
+    if (slimSockets.size === 0) {
+      realtimeNamespace.emit("state-update", transformPlayerState(state));
+      return;
+    }
+    let fullPayload: ReturnType<typeof transformPlayerState> | undefined;
+    let slimPayload: ReturnType<typeof transformPlayerStateWithoutQueue> | undefined;
+    if (socketCount > slimSockets.size) {
+      fullPayload = transformPlayerState(state);
+      realtimeNamespace.except(slimRoom).emit("state-update", fullPayload);
+    }
+    for (const entry of slimSockets.values()) {
+      if (entry.lastQueue !== state.queue) {
+        entry.lastQueue = state.queue;
+        fullPayload ??= transformPlayerState(state);
+        entry.emit("state-update", fullPayload);
+      } else {
+        slimPayload ??= transformPlayerStateWithoutQueue(state);
+        entry.emit("state-update", slimPayload);
+      }
+    }
   };
   playerStateStore.addEventListener(stateStoreListener);
 
@@ -433,6 +465,7 @@ export function registerCompanionAPIv1(router: CompanionRouterRegistrar, options
 
   const createPlaylistObservedListener = (event: Electron.IpcMainEvent, value: unknown) => {
     if (!isYtmViewPage(event)) return;
+    if (realtimeNamespace.sockets.size === 0) return;
     const playlist = toObservedPlaylist(value);
     if (!playlist) return;
     realtimeNamespace.emit("playlist-created", playlist);
@@ -441,11 +474,13 @@ export function registerCompanionAPIv1(router: CompanionRouterRegistrar, options
 
   const deletePlaylistObservedListener = (event: Electron.IpcMainEvent, playlistId: unknown) => {
     if (!isYtmViewPage(event) || !isPlaylistId(playlistId)) return;
+    if (realtimeNamespace.sockets.size === 0) return;
     realtimeNamespace.emit("playlist-deleted", playlistId);
   };
   ipcMain.on("ytmView:deletePlaylistObserved", deletePlaylistObservedListener);
 
   router.onClose(() => {
+    slimSockets.clear();
     playerStateStore.removeEventListener(stateStoreListener);
     ipcMain.off("ytmView:createPlaylistObserved", createPlaylistObservedListener);
     ipcMain.off("ytmView:deletePlaylistObserved", deletePlaylistObservedListener);

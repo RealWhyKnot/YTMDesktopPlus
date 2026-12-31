@@ -4,7 +4,8 @@ import { existsSync } from "node:fs";
 import fs from "fs/promises";
 import path from "path";
 
-import type { ElectronBlocker } from "@ghostery/adblocker-electron";
+import type { ElectronBlocker, Request as BlockerRequest } from "@ghostery/adblocker-electron";
+import type { RequestType } from "@ghostery/adblocker";
 
 import type { Integration } from "../integration";
 import { ENGINE_CONFIG, fetchFilterList, filterNetworkFilterList, isCacheStale, LEGACY_CACHE_FILES, LIST_FETCH_TIMEOUT_MS, writeCacheFile } from "./cache";
@@ -15,17 +16,136 @@ import disableScript from "./script/disable.script?raw";
 
 export const ENGINE_RETRY_MS = 30 * 60 * 1000;
 const BUILDER_TIMEOUT_MS = LIST_FETCH_TIMEOUT_MS * 4;
+const BEFORE_REQUEST_URLS = ["http://*/*", "https://*/*", "ws://*/*", "wss://*/*"];
+const REFERRER_CACHE_LIMIT = 32;
 
 type AdBlockerModule = typeof import("@ghostery/adblocker-electron");
+type CachedOrigin = { hostname: string; domain: string };
+type BeforeRequestDetails = {
+  id: number;
+  url: string;
+  resourceType?: string;
+  referrer?: string;
+  webContentsId?: number;
+};
+type BeforeRequestResponse = { cancel?: boolean; redirectURL?: string };
 
 let adBlockerModulePromise: Promise<AdBlockerModule> | null = null;
+let cachedRequestCtor: typeof BlockerRequest | null = null;
 
 function loadAdBlockerModule(): Promise<AdBlockerModule> {
-  adBlockerModulePromise ??= import("@ghostery/adblocker-electron").catch((error: unknown) => {
-    adBlockerModulePromise = null;
-    throw error;
-  });
+  adBlockerModulePromise ??= import("@ghostery/adblocker-electron")
+    .then((mod) => {
+      cachedRequestCtor = mod.Request;
+      return mod;
+    })
+    .catch((error: unknown) => {
+      adBlockerModulePromise = null;
+      throw error;
+    });
   return adBlockerModulePromise;
+}
+
+function hasZeroCspFilters(blocker: unknown): boolean {
+  if (!isRecord(blocker)) return false;
+  const csp = blocker.csp;
+  if (!isRecord(csp)) return false;
+  const index = csp.index;
+  if (!isRecord(index)) return false;
+  return index.numberOfFilters === 0;
+}
+
+function resolveReferrerOrigin(referrer: string, requestCtor: typeof BlockerRequest, cache: Map<string, CachedOrigin>): CachedOrigin {
+  if (referrer === "") return { hostname: "", domain: "" };
+  const cached = cache.get(referrer);
+  if (cached !== undefined) return cached;
+  const parsed = requestCtor.fromRawDetails({ url: referrer, type: "mainFrame" });
+  const origin: CachedOrigin = { hostname: parsed.hostname, domain: parsed.domain || parsed.hostname };
+  if (cache.size >= REFERRER_CACHE_LIMIT) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  cache.set(referrer, origin);
+  return origin;
+}
+
+const ELECTRON_REQUEST_TYPES = new Map<string, RequestType>([
+  ["mainFrame", "mainFrame"],
+  ["main_frame", "main_frame"],
+  ["subFrame", "subFrame"],
+  ["sub_frame", "sub_frame"],
+  ["stylesheet", "stylesheet"],
+  ["script", "script"],
+  ["image", "image"],
+  ["font", "font"],
+  ["object", "object"],
+  ["xhr", "xhr"],
+  ["xmlhttprequest", "xmlhttprequest"],
+  ["ping", "ping"],
+  ["cspReport", "cspReport"],
+  ["csp_report", "csp_report"],
+  ["media", "media"],
+  ["webSocket", "webSocket"],
+  ["websocket", "websocket"],
+  ["fetch", "fetch"],
+  ["other", "other"],
+]);
+
+function normalizeRequestType(resourceType: string | undefined): RequestType {
+  if (resourceType === undefined || resourceType === "") return "other";
+  return ELECTRON_REQUEST_TYPES.get(resourceType) ?? "other";
+}
+
+export function createBeforeRequestHandler(
+  blocker: Pick<ElectronBlocker, "config" | "match">,
+  requestCtor: typeof BlockerRequest,
+  referrerCache = new Map<string, CachedOrigin>()
+): (details: BeforeRequestDetails, callback: (response: BeforeRequestResponse) => void) => void {
+  return (details, callback) => {
+    const resourceType = normalizeRequestType(details.resourceType);
+    if (resourceType === "mainFrame" || resourceType === "main_frame") {
+      callback({});
+      return;
+    }
+    const referrer = details.referrer ?? "";
+    const origin = resolveReferrerOrigin(referrer, requestCtor, referrerCache);
+    const requestDetails = details.webContentsId
+      ? {
+          _originalRequestDetails: details,
+          requestId: `${details.id}`,
+          sourceUrl: referrer,
+          sourceHostname: origin.hostname,
+          sourceDomain: origin.domain,
+          tabId: details.webContentsId,
+          type: resourceType,
+          url: details.url,
+        }
+      : {
+          _originalRequestDetails: details,
+          requestId: `${details.id}`,
+          sourceUrl: referrer,
+          sourceHostname: origin.hostname,
+          sourceDomain: origin.domain,
+          type: resourceType,
+          url: details.url,
+        };
+    const request = requestCtor.fromRawDetails(requestDetails);
+    if (blocker.config.guessRequestTypeFromUrl && request.type === "other") {
+      request.guessTypeOfRequest();
+    }
+    if (request.isMainFrame()) {
+      callback({});
+      return;
+    }
+    const { redirect, match } = blocker.match(request);
+    if (redirect) {
+      callback({ redirectURL: redirect.dataUrl });
+    } else if (match) {
+      callback({ cancel: true });
+    } else {
+      callback({});
+    }
+  };
 }
 
 export class AdBlocker implements Integration {
@@ -43,6 +163,7 @@ export class AdBlocker implements Integration {
   private refreshing: Promise<ElectronBlocker | null> | null = null;
   private activeBuilder: UtilityProcess | null = null;
   private generation = 0;
+  private referrerCache = new Map<string, CachedOrigin>();
 
   public provide(session: Session, cachePath: string): void {
     this.session = session;
@@ -118,6 +239,7 @@ export class AdBlocker implements Integration {
     this.blocker = null;
     this.loading = null;
     this.refreshing = null;
+    this.referrerCache.clear();
     if (blocker === null || this.session === null) return;
     if (!blocker.isBlockingEnabled(this.session)) return;
 
@@ -144,8 +266,17 @@ export class AdBlocker implements Integration {
 
     blocker.enableBlockingInSession(this.session);
     const webRequest: unknown = Reflect.get(this.session, "webRequest");
-    if (isRecord(webRequest) && typeof webRequest.onHeadersReceived === "function") {
-      this.session.webRequest.onHeadersReceived({ urls: ["<all_urls>"], types: ["mainFrame", "subFrame"] }, blocker.onHeadersReceived);
+    if (isRecord(webRequest)) {
+      if (typeof webRequest.onHeadersReceived === "function") {
+        if (hasZeroCspFilters(blocker)) {
+          this.session.webRequest.onHeadersReceived(null);
+        } else {
+          this.session.webRequest.onHeadersReceived({ urls: ["<all_urls>"], types: ["mainFrame", "subFrame"] }, blocker.onHeadersReceived);
+        }
+      }
+      if (typeof webRequest.onBeforeRequest === "function" && cachedRequestCtor !== null && typeof blocker.match === "function") {
+        this.session.webRequest.onBeforeRequest({ urls: BEFORE_REQUEST_URLS }, createBeforeRequestHandler(blocker, cachedRequestCtor, this.referrerCache));
+      }
     }
     log.info("Ad blocker started");
   }

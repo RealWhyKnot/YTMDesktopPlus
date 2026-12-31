@@ -169,7 +169,7 @@ export async function connectRealtime(host: string, port: number, token: string,
   const { io } = await loadSocketIoClient();
   const socket = io(`${baseUrl(host, port)}/api/v1/realtime`, {
     transports: ["websocket"],
-    auth: { token },
+    auth: { token, slimState: true },
     reconnection: false,
     timeout: CONNECT_TIMEOUT_MS,
   });

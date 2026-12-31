@@ -61,7 +61,7 @@ async function readBoundedBytes(response: Response, maxBytes: number): Promise<B
   return Buffer.concat(chunks, totalBytes);
 }
 
-export async function fetchThumbnailDataUrl(url: string | null): Promise<string | null> {
+export async function fetchThumbnailBuffer(url: string | null): Promise<{ mime: string; bytes: Buffer } | null> {
   if (url === null) return null;
   let parsed: URL;
   try {
@@ -83,7 +83,13 @@ export async function fetchThumbnailDataUrl(url: string | null): Promise<string 
   }
   const bytes = await readBoundedBytes(response, MAX_THUMBNAIL_BYTES);
   if (bytes === null || bytes.byteLength === 0) return null;
-  return `data:${mime};base64,${bytes.toString("base64")}`;
+  return { mime, bytes };
+}
+
+export async function fetchThumbnailDataUrl(url: string | null): Promise<string | null> {
+  const thumbnail = await fetchThumbnailBuffer(url);
+  if (thumbnail === null) return null;
+  return `data:${thumbnail.mime};base64,${thumbnail.bytes.toString("base64")}`;
 }
 
 export class NowPlayingNotifications implements Integration {
@@ -92,7 +98,7 @@ export class NowPlayingNotifications implements Integration {
   private notificationGeneration = 0;
   private closeTimers = new Set<ReturnType<typeof setTimeout>>();
 
-  private displayNotification(videoDetails: VideoDetails, iconDataUrl: string | null): void {
+  private displayNotification(videoDetails: VideoDetails, iconBytes: Buffer | null): void {
     const notificationData: NotificationConstructorOptions = {
       title: videoDetails.title,
       body: videoDetails.author,
@@ -100,8 +106,8 @@ export class NowPlayingNotifications implements Integration {
       urgency: "low",
     };
 
-    if (iconDataUrl !== null) {
-      notificationData.icon = nativeImage.createFromDataURL(iconDataUrl);
+    if (iconBytes !== null) {
+      notificationData.icon = nativeImage.createFromBuffer(iconBytes);
     }
 
     const notification = new Notification(notificationData);
@@ -141,14 +147,14 @@ export class NowPlayingNotifications implements Integration {
       const thumbnailUrl = details.thumbnails.length > 0 ? getLowestResThumbnail(details.thumbnails) : null;
 
       if (thumbnailUrl !== null) {
-        void fetchThumbnailDataUrl(thumbnailUrl)
+        void fetchThumbnailBuffer(thumbnailUrl)
           .catch((error: unknown) => {
             log.debug("Notification thumbnail fetch failed", error);
             return null;
           })
-          .then((iconDataUrl) => {
+          .then((thumbnail) => {
             if (!this.isEnabled || generation !== this.notificationGeneration) return;
-            this.displayNotification(details, iconDataUrl);
+            this.displayNotification(details, thumbnail?.bytes ?? null);
           })
           .catch((error: unknown) => log.error("Now playing notification failed", error));
       } else {

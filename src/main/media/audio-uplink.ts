@@ -60,7 +60,9 @@ function sameCreds(a: AudioCredentials | null, b: AudioCredentials | null) {
 export class AudioUplink<TPort extends { close(): void } = MessagePortMain> {
   private child: UplinkProcess<TPort> | null = null;
   private creds: AudioCredentials | null = null;
-  private state: UplinkState | null = null;
+  private rawState: PlayerState | null = null;
+  private sentState: UplinkState | null = null;
+  private lastRawVideoDetails: PlayerState["videoDetails"] = null;
   private isMuted: boolean | undefined;
   private clockOffsetMs: number | null = null;
   private exits: number[] = [];
@@ -113,8 +115,22 @@ export class AudioUplink<TPort extends { close(): void } = MessagePortMain> {
   }
 
   updateLocalState(state: PlayerState) {
-    this.state = slimState(state);
-    this.child?.postMessage({ t: "state", state: this.state });
+    this.rawState = state;
+    if (!this.child) return;
+    if (
+      this.sentState !== null &&
+      state.videoDetails === this.lastRawVideoDetails &&
+      state.trackState === this.sentState.trackState &&
+      state.adPlaying === this.sentState.adPlaying &&
+      state.hasFullMetadata === this.sentState.hasFullMetadata &&
+      state.videoProgress === this.sentState.videoProgress
+    ) {
+      return;
+    }
+    const slim = slimState(state);
+    this.lastRawVideoDetails = state.videoDetails;
+    this.sentState = slim;
+    this.child.postMessage({ t: "state", state: slim });
   }
 
   handleCaptureStatus(status: AudioCaptureStatus) {
@@ -125,10 +141,17 @@ export class AudioUplink<TPort extends { close(): void } = MessagePortMain> {
   private spawn() {
     const child = this.deps.fork();
     this.child = child;
+    this.sentState = null;
+    this.lastRawVideoDetails = null;
     child.on("message", (event) => this.onEvent(event));
     child.on("exit", (code) => this.onExit(child, code));
     child.on("error", (type) => this.deps.log("Audio uplink process failed", type));
-    if (this.state) child.postMessage({ t: "state", state: this.state });
+    if (this.rawState) {
+      const slim = slimState(this.rawState);
+      this.lastRawVideoDetails = this.rawState.videoDetails;
+      this.sentState = slim;
+      child.postMessage({ t: "state", state: slim });
+    }
     if (this.isMuted !== undefined) child.postMessage({ t: "status", status: { muted: this.isMuted } });
     if (this.clockOffsetMs !== null) child.postMessage({ t: "clock", offsetMs: this.clockOffsetMs });
     this.deps.connectMediaHost((port) => (this.child === child ? child.postMessage({ t: "port" }, [port]) : port.close()));

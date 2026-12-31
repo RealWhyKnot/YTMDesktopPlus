@@ -1,4 +1,4 @@
-const CHUNK_FRAMES = 1024;
+const CHUNK_FRAMES = 4096;
 const QUANTUM_FRAMES = 128;
 
 class RoomCapture extends AudioWorkletProcessor {

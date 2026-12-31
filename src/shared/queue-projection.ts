@@ -28,7 +28,16 @@ export function installQueueProjection(): void {
   };
   type Queue = { items?: Entry[]; automixItems?: Entry[]; autoplay?: boolean; isGenerating?: boolean; isInfinite?: boolean; repeatMode?: string };
 
-  const text = (value: Runs) => (value?.runs ?? []).map((run) => run.text ?? "").join("");
+  const text = (value: Runs) => {
+    const runs = value?.runs;
+    if (!runs || runs.length === 0) return "";
+    if (runs.length === 1) return runs[0]?.text ?? "";
+    let out = "";
+    for (const run of runs) {
+      out += run.text ?? "";
+    }
+    return out;
+  };
 
   const project = (renderer: Renderer, counterparts: PlayerQueueItem[] | null): PlayerQueueItem => ({
     thumbnails: (renderer.thumbnail?.thumbnails ?? []).map((thumbnail) => ({ url: thumbnail.url, width: thumbnail.width, height: thumbnail.height })),

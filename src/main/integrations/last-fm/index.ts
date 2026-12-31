@@ -78,6 +78,7 @@ export class LastFM implements Integration {
   private enableGeneration = 0;
 
   private possibleVideoIds: string[] | null = null;
+  private lastTrackKey: { queue: PlayerState["queue"]; selectedIndex: number; videoId: string } | null = null;
   private lastfmDetails: StoreSchema["lastfm"] | null = null;
   private get currentSettings(): StoreSchema["lastfm"] {
     if (this.lastfmDetails === null) throw new Error("Last.fm settings are not loaded");
@@ -239,6 +240,7 @@ export class LastFM implements Integration {
     const videoDetails = state.videoDetails;
     if (videoDetails === null) throw new Error("Cannot start a Last.fm play without video details");
     const ids = this.trackIdsFor(state);
+    this.lastTrackKey = { queue: state.queue, selectedIndex: state.queue?.selectedItemIndex ?? -1, videoId: videoDetails.id };
     this.possibleVideoIds = ids.includes(videoDetails.id) ? ids : [...ids, videoDetails.id];
     this.play = {
       videoDetails,
@@ -290,11 +292,8 @@ export class LastFM implements Integration {
     }
   }
 
-  private updatePlayerState(state: PlayerState): Promise<void> {
-    return new Promise((resolve) => {
-      this.applyPlayerState(state);
-      resolve();
-    });
+  private updatePlayerState(state: PlayerState): void {
+    this.applyPlayerState(state);
   }
 
   private applyPlayerState(state: PlayerState): void {
@@ -315,8 +314,13 @@ export class LastFM implements Integration {
       this.startPlay(state);
     } else {
       this.play.videoDetails = videoDetails;
-      const ids = this.trackIdsFor(state);
-      if (ids.includes(videoDetails.id)) this.possibleVideoIds = ids;
+      const selectedIndex = state.queue?.selectedItemIndex ?? -1;
+      const cached = this.lastTrackKey;
+      if (cached?.queue !== state.queue || cached.selectedIndex !== selectedIndex || cached.videoId !== videoDetails.id) {
+        this.lastTrackKey = { queue: state.queue, selectedIndex, videoId: videoDetails.id };
+        const ids = this.trackIdsFor(state);
+        if (ids.includes(videoDetails.id)) this.possibleVideoIds = ids;
+      }
     }
 
     const play = this.play;
@@ -513,7 +517,11 @@ export class LastFM implements Integration {
     }
 
     this.playerStateFunction = (state: PlayerState) => {
-      this.updatePlayerState(state).catch((error: unknown) => log.error("Last.fm failed to follow playback", error));
+      try {
+        this.updatePlayerState(state);
+      } catch (error) {
+        log.error("Last.fm failed to follow playback", error);
+      }
     };
     playerStateStore.addEventListener(this.playerStateFunction);
   }
@@ -538,6 +546,7 @@ export class LastFM implements Integration {
     this.backoffUntil = 0;
     this.play = null;
     this.possibleVideoIds = null;
+    this.lastTrackKey = null;
   }
 
   private async getSettings(): Promise<StoreSchema["lastfm"]> {

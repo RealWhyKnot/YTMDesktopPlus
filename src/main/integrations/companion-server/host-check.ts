@@ -24,13 +24,26 @@ export function hostnameFromHostHeader(host: string | undefined): string | null 
   return name;
 }
 
+export const INTERFACE_HOSTS_CACHE_TTL_MS = 5000;
+
+let cachedInterfaceHosts: { hosts: string[]; expiresAt: number } | null = null;
+
+export function clearInterfaceHostsCache(): void {
+  cachedInterfaceHosts = null;
+}
+
 export function localInterfaceHosts(): string[] {
+  const now = Date.now();
+  if (cachedInterfaceHosts !== null && now < cachedInterfaceHosts.expiresAt) {
+    return cachedInterfaceHosts.hosts;
+  }
   const hosts: string[] = [];
   for (const addresses of Object.values(os.networkInterfaces())) {
     for (const address of addresses ?? []) {
       hosts.push(address.family === "IPv6" ? `[${address.address.toLowerCase()}]` : address.address);
     }
   }
+  cachedInterfaceHosts = { hosts, expiresAt: now + INTERFACE_HOSTS_CACHE_TTL_MS };
   return hosts;
 }
 

@@ -360,6 +360,7 @@ export function buildCompanionServer(deps: CompanionServerRuntimeDeps): Companio
   });
 
   const io = new SocketIOServer(httpServer, {
+    serveClient: false,
     transports: ["websocket"],
     allowUpgrades: false,
     wsEngine: WebSocketServer,

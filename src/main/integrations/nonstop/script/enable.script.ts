@@ -98,6 +98,7 @@ export function runScript() {
 
   function tightenObserver() {
     if (!state.appObserver) return;
+    if (observedTarget?.isConnected && observedTarget.localName === "ytmusic-player") return;
     const player = document.querySelector("ytmusic-player");
     if (player && player !== observedTarget) {
       state.appObserver.disconnect();
@@ -107,6 +108,7 @@ export function runScript() {
   }
 
   function overrideVideoPause() {
+    if (state.video?.isConnected && observedTarget?.isConnected && observedTarget.localName === "ytmusic-player") return;
     tightenObserver();
     if (state.video?.isConnected) return;
 

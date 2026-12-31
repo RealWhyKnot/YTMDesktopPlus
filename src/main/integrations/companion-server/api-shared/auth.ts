@@ -29,6 +29,7 @@ const temporaryCodeMap = new Map<
 >();
 
 let decryptedAuthTokens: { encrypted: string | null; tokens: AuthToken[] } | undefined;
+const requestAuthCache = new WeakMap<AuthRequestLike, { token: string | undefined; encrypted: string | null; result: [true, string] | [false, null] }>();
 
 export const LAST_USED_RESOLUTION_MS = 60 * 60 * 1000;
 export const FAILED_AUTH_LIMIT = 20;
@@ -80,18 +81,25 @@ export async function getAuthTokens(store: AuthTokenStore): Promise<AuthToken[]>
   return decryptedAuthTokens.tokens;
 }
 
+function drawCode(): string {
+  return `${crypto.randomInt(0, 10)}${crypto.randomInt(0, 10)}${crypto.randomInt(0, 10)}${crypto.randomInt(0, 10)}`;
+}
+
 async function getUnusedCode() {
+  const firstCode = drawCode();
+  if (!temporaryCodeMap.has(firstCode)) return firstCode;
+
   return new Promise<string | null>((resolve) => {
-    let code;
     const generateStart = Date.now();
 
     const interval = setInterval(() => {
       if (Date.now() - generateStart > 3 * 1000) {
         clearInterval(interval);
         resolve(null);
+        return;
       }
 
-      code = `${crypto.randomInt(0, 10)}${crypto.randomInt(0, 10)}${crypto.randomInt(0, 10)}${crypto.randomInt(0, 10)}`;
+      const code = drawCode();
       if (!temporaryCodeMap.has(code)) {
         clearInterval(interval);
         resolve(code);
@@ -220,8 +228,21 @@ function readAuthHeader(request: AuthRequestLike): string | undefined {
   return typeof header === "string" ? header : undefined;
 }
 
+async function resolveRequestAuth(store: AuthTokenStore, request: AuthRequestLike, authToken: string | undefined): Promise<[true, string] | [false, null]> {
+  const encrypted = store.get("integrations.companionServerAuthTokens") ?? null;
+  const cached = requestAuthCache.get(request);
+  if (cached && cached.token === authToken && cached.encrypted === encrypted) {
+    return cached.result;
+  }
+  const result = await isAuthValid(store, authToken);
+  requestAuthCache.set(request, { token: authToken, encrypted: store.get("integrations.companionServerAuthTokens") ?? null, result });
+  return result;
+}
+
 export async function rateLimitKey(store: AuthTokenStore, request: AuthRequestLike): Promise<string> {
-  const [isValidSession, tokenId] = await isAuthValid(store, readAuthHeader(request));
+  const authToken = readAuthHeader(request);
+  if (!authToken) return `ip:${request.ip}`;
+  const [isValidSession, tokenId] = await resolveRequestAuth(store, request, authToken);
   return isValidSession ? `token:${tokenId}` : `ip:${request.ip}`;
 }
 
@@ -244,7 +265,7 @@ export async function isAuthValidMiddleware(store: AuthTokenStore, request: Auth
     return;
   }
 
-  const [isValidSession, tokenId] = await isAuthValid(store, authToken);
+  const [isValidSession, tokenId] = await resolveRequestAuth(store, request, authToken);
 
   if (isValidSession) {
     Object.assign(request, { authId: tokenId });
