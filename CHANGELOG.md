@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: restore icon button labels and addon targets
 - perf: cut integration and audio overhead
 - perf: cut bundled addon hot-path overhead
 - perf: speed up themes and ytmview hooks
