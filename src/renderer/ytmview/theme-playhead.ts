@@ -244,6 +244,10 @@ export function followThemePlayhead(signal: AbortSignal, initialCss?: string): T
   }
 
   function onProgress(event: Event) {
+    if (event.target === cachedVideo && cachedVideo !== null) {
+      update(cachedVideo, event.type === "timeupdate");
+      return;
+    }
     if (event.target instanceof HTMLVideoElement && event.target.closest("ytmusic-player")) {
       cachedVideo = event.target;
       update(event.target, event.type === "timeupdate");

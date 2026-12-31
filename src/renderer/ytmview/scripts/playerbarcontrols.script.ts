@@ -171,68 +171,78 @@ export function runScript() {
 
   let seenQueue: unknown;
   let seenToggleStates: unknown;
+  let lastMenu: unknown;
+  let wasFoundLibrary = false;
+  let lastIconType: unknown;
+  let wasToggled: boolean | undefined;
+  let lastIconName = "";
 
   pageCall(ytmStore, "subscribe", () => {
     try {
       const state = pageRecord(pageCall(ytmStore, "getState"));
-      if (state?.queue === seenQueue && state?.toggleStates === seenToggleStates) return;
+      const hasQueueChanged = state?.queue !== seenQueue;
+      const hasToggleChanged = state?.toggleStates !== seenToggleStates;
+      if (!hasQueueChanged && !hasToggleChanged) return;
       seenQueue = state?.queue;
       seenToggleStates = state?.toggleStates;
 
-      const currentMenu = optionalPageCall(playerBar, "getMenuRenderer");
+      const currentMenu = hasQueueChanged ? optionalPageCall(playerBar, "getMenuRenderer") : lastMenu;
+      const hasMenuChanged = currentMenu !== lastMenu;
+      if (hasMenuChanged) {
+        lastMenu = currentMenu;
+        wasFoundLibrary = false;
+        lastIconType = undefined;
+        libraryFeedbackDefaultToken = "";
+        libraryFeedbackToggledToken = "";
+        if (currentMenu) {
+          const menuItems = pageArray(pageMember(currentMenu, "items"));
+          for (const item of menuItems) {
+            const toggleRenderer = pageMember(item, "toggleMenuServiceItemRenderer");
+            if (!toggleRenderer) continue;
+            const iconType = pageMember(toggleRenderer, "defaultIcon", "iconType");
+            if (iconType !== "BOOKMARK_BORDER" && iconType !== "BOOKMARK") continue;
+            wasFoundLibrary = true;
+            lastIconType = iconType;
+            const defaultToken = pageMember(toggleRenderer, "defaultServiceEndpoint", "feedbackEndpoint", "feedbackToken");
+            const toggledToken = pageMember(toggleRenderer, "toggledServiceEndpoint", "feedbackEndpoint", "feedbackToken");
+            libraryFeedbackDefaultToken = typeof defaultToken === "string" ? defaultToken : "";
+            libraryFeedbackToggledToken = typeof toggledToken === "string" ? toggledToken : "";
+            break;
+          }
+        }
+      }
+
       if (currentMenu) {
         if (playlistButton.hasAttribute("hidden")) {
           playlistButton.removeAttribute("hidden");
         }
 
-        let isFoundLibraryButton = false;
-        const menuItems = pageArray(pageMember(currentMenu, "items"));
-        for (const item of menuItems) {
-          const toggleRenderer = pageMember(item, "toggleMenuServiceItemRenderer");
-          if (toggleRenderer) {
-            const iconType = pageMember(toggleRenderer, "defaultIcon", "iconType");
-            if (iconType === "BOOKMARK_BORDER" || iconType === "BOOKMARK") {
-              isFoundLibraryButton = true;
-              const defaultToken = pageMember(toggleRenderer, "defaultServiceEndpoint", "feedbackEndpoint", "feedbackToken");
-              const toggledToken = pageMember(toggleRenderer, "toggledServiceEndpoint", "feedbackEndpoint", "feedbackToken");
-              libraryFeedbackDefaultToken = typeof defaultToken === "string" ? defaultToken : "";
-              libraryFeedbackToggledToken = typeof toggledToken === "string" ? toggledToken : "";
+        if (wasFoundLibrary) {
+          const rawToggled = pageMember(state, "toggleStates", "feedbackToggleStates", libraryFeedbackDefaultToken);
+          const isNextToggled = typeof rawToggled === "boolean" ? rawToggled : false;
+          const nextIconName =
+            lastIconType === "BOOKMARK_BORDER"
+              ? isNextToggled
+                ? "yt-sys-icons:library_saved"
+                : "yt-sys-icons:library_add"
+              : isNextToggled
+                ? "yt-sys-icons:library_add"
+                : "yt-sys-icons:library_saved";
 
-              const toggled = pageMember(state, "toggleStates", "feedbackToggleStates", libraryFeedbackDefaultToken);
-              if (typeof toggled === "boolean") {
-                libraryButtonData.toggled = toggled;
-                pageCall(pageMember(libraryButton, "setters"), "data", libraryButtonData);
-              } else {
-                libraryButtonData.toggled = false;
-                pageCall(pageMember(libraryButton, "setters"), "data", libraryButtonData);
-              }
-
-              if (iconType === "BOOKMARK_BORDER") {
-                if (libraryButtonData.toggled) {
-                  pageCall(pageMember(libraryButton, "setters"), "iconName", "yt-sys-icons:library_saved");
-                } else {
-                  pageCall(pageMember(libraryButton, "setters"), "iconName", "yt-sys-icons:library_add");
-                }
-              } else {
-                if (libraryButtonData.toggled) {
-                  pageCall(pageMember(libraryButton, "setters"), "iconName", "yt-sys-icons:library_add");
-                } else {
-                  pageCall(pageMember(libraryButton, "setters"), "iconName", "yt-sys-icons:library_saved");
-                }
-              }
-              break;
-            }
+          if (hasMenuChanged || isNextToggled !== wasToggled) {
+            libraryButtonData.toggled = isNextToggled;
+            wasToggled = isNextToggled;
+            pageCall(pageMember(libraryButton, "setters"), "data", libraryButtonData);
           }
-        }
-
-        if (!isFoundLibraryButton) {
-          if (!libraryButton.hasAttribute("hidden")) {
-            libraryButton.setAttribute("hidden", "");
+          if (hasMenuChanged || nextIconName !== lastIconName) {
+            lastIconName = nextIconName;
+            pageCall(pageMember(libraryButton, "setters"), "iconName", nextIconName);
           }
-        } else {
           if (libraryButton.hasAttribute("hidden")) {
             libraryButton.removeAttribute("hidden");
           }
+        } else if (!libraryButton.hasAttribute("hidden")) {
+          libraryButton.setAttribute("hidden", "");
         }
       } else {
         if (!libraryButton.hasAttribute("hidden")) {

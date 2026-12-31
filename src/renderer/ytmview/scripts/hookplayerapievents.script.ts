@@ -15,22 +15,27 @@ export function runScript() {
 
   let cachedLikeButton: Element | null = null;
 
-  function likeStatusFor(state: unknown, videoId: unknown) {
+  let sentQueue: unknown;
+  let sentPlayer: unknown[] | null = null;
+  let lastRawPlayer: unknown;
+  let lastRawLikeStatus: unknown;
+  let wasLikeFromDomFallback = false;
+  let lastProgress: unknown;
+  let isFlushPending = false;
+
+  function likeStatusEntry(state: unknown, videoId: unknown): { value: unknown; isFallback: boolean } {
     if (!cachedLikeButton?.isConnected) cachedLikeButton = playerBar?.querySelector("ytmusic-like-button-renderer") ?? null;
     const renderer = cachedLikeButton;
     if (!renderer) miss("ytmusic-like-button-renderer");
     const fallback = pageMember(renderer, "data", "likeStatus") ?? "UNKNOWN";
     const stored = typeof videoId === "string" ? pageMember(state, "likeStatus", "videos", videoId) : undefined;
     const hasStored = Boolean(stored);
-    return hasStored ? stored : fallback;
+    return hasStored ? { value: stored, isFallback: false } : { value: fallback, isFallback: true };
   }
 
-  let sentQueue: unknown;
-  let sentPlayer: unknown[] | null = null;
-  let lastRawPlayer: unknown;
-  let lastRawLikeStatus: unknown;
-  let lastProgress: unknown;
-  let isFlushPending = false;
+  function likeStatusFor(state: unknown, videoId: unknown) {
+    return likeStatusEntry(state, videoId).value;
+  }
 
   function sendStoreState() {
     isFlushPending = false;
@@ -42,12 +47,24 @@ export function runScript() {
         sentQueue = state.queue;
         pageCall(bridge, "sendQueueUpdate", pageCall(window, "__ytmdProjectQueue", state.queue));
       }
-      if (!hasQueueChanged && sentPlayer !== null && state.player === lastRawPlayer && state.likeStatus === lastRawLikeStatus) return;
+      const hasPlayerSliceChanged = sentPlayer === null || state.player !== lastRawPlayer || state.likeStatus !== lastRawLikeStatus;
+      if (!hasPlayerSliceChanged) {
+        if (hasQueueChanged && wasLikeFromDomFallback && sentPlayer !== null) {
+          const fallback = likeStatusEntry(state, undefined).value;
+          if (fallback !== sentPlayer[0]) {
+            sentPlayer = [fallback, sentPlayer[1], sentPlayer[2], sentPlayer[3]];
+            pageCall(bridge, "sendStoreUpdate", ...sentPlayer);
+          }
+        }
+        return;
+      }
       const response = pageRecord(pageCall(playerApi, "getPlayerResponse"));
       const videoId = pageMember(response?.videoDetails, "videoId");
       const playerState = pageRecord(state.player);
       if (!playerState) throw new Error("Player state fields are unavailable");
-      const player = [likeStatusFor(state, videoId), playerState.volume, playerState.muted, playerState.adPlaying];
+      const likeEntry = likeStatusEntry(state, videoId);
+      const player = [likeEntry.value, playerState.volume, playerState.muted, playerState.adPlaying];
+      wasLikeFromDomFallback = likeEntry.isFallback;
       lastRawPlayer = state.player;
       lastRawLikeStatus = state.likeStatus;
       const previous = sentPlayer;
@@ -62,6 +79,10 @@ export function runScript() {
 
   function scheduleStoreState() {
     if (isFlushPending) return;
+    if (sentPlayer !== null) {
+      const state = pageRecord(pageCall(ytmStore, "getState"));
+      if (state && state.queue === sentQueue && state.player === lastRawPlayer && state.likeStatus === lastRawLikeStatus) return;
+    }
     isFlushPending = true;
     setTimeout(sendStoreState, 0);
   }

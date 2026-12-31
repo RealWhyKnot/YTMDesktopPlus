@@ -2,6 +2,21 @@ import fs from "fs";
 import path from "path";
 import { isContainedRelativePath } from "./validate-manifest";
 import { preprocessCss, tokenizeCss, type CssToken, type CssTokenType } from "./css-tokenizer";
+import {
+  findMatchingBrace,
+  findNextRuleEnd,
+  findTopLevelChar,
+  isAtKeywordStart,
+  isCssSpace,
+  scanUnquotedUrl,
+  skipComment,
+  skipString,
+  startsWithAtRule,
+  stepBlockStack,
+  stripCommentsToSpace,
+  trimCssSpace,
+  trimOuterCommentsAndSpace,
+} from "./css-scan";
 
 export type BundledCss = {
   css: string;
@@ -150,18 +165,33 @@ export function bundleThemeCss(css: string, themeDir: string, options?: BundleTh
 
   const urlFunction = (open: number, close: number): string => {
     const isTerminated = close < tokens.length;
-    const inner = tokens.slice(open + 1, close).filter(significant);
-    const [first] = inner;
+    let first: CssToken | undefined;
+    let significantCount = 0;
+    let hasDynamic = false;
+    for (let i = open + 1; i < close; i++) {
+      const token = tokenAt(i);
+      if (!significant(token)) continue;
+      first ??= token;
+      significantCount++;
+      if (isDynamic(token)) hasDynamic = true;
+    }
     if (first === undefined) return isTerminated ? source.slice(tokenAt(open).start, tokenAt(close).end) : "url()";
-    if (inner.length === 1 && first.type === "string" && !first.unterminated) {
+    if (significantCount === 1 && first.type === "string" && !first.unterminated) {
       const resolution = resolveReference(first.value);
       if (resolution.kind === "remove") return "none";
       if (resolution.kind === "replace") return `url(${quoteCss(resolution.url)})`;
       return isTerminated ? source.slice(tokenAt(open).start, tokenAt(close).end) : `url(${quoteCss(first.value)})`;
     }
-    if (inner.some(isDynamic)) warn("a url built from var(), env() or attr() was removed");
+    if (hasDynamic) warn("a url built from var(), env() or attr() was removed");
     else warn("a url that could not be read was removed");
     return "none";
+  };
+
+  const hasDynamicInRange = (from: number, to: number): boolean => {
+    for (let i = from; i < to; i++) {
+      if (isDynamic(tokenAt(i))) return true;
+    }
+    return false;
   };
 
   const emit = (from: number, to: number, isImageList: boolean): { text: string; blocked: boolean; open: CssTokenType[] } => {
@@ -184,7 +214,7 @@ export function bundleThemeCss(css: string, themeDir: string, options?: BundleTh
       }
       if (token.type === "function" && IMAGE_LIST_FUNCTIONS.has(token.value.toLowerCase())) {
         const close = Math.min(blockEnd(i), to);
-        if (tokens.slice(i + 1, close).some(isDynamic)) {
+        if (hasDynamicInRange(i + 1, close)) {
           warn("a url built from var(), env() or attr() was removed");
           out += "none";
         } else {
@@ -242,4 +272,325 @@ export function bundleThemeFile(themeDir: string, relativePath: string, options?
   } catch {
     return { css: "", warnings: [`stylesheet is missing: ${relativePath}`] };
   }
+}
+
+export function hasBundleDirectives(css: string): boolean {
+  return /@import|url\(|src\(/i.test(css);
+}
+
+function splitTopLevelDeclarations(body: string): string[] {
+  const parts: string[] = [];
+  const stack: string[] = [];
+  let start = 0;
+  let index = 0;
+  while (index < body.length) {
+    const ch = body[index];
+    if (ch === '"' || ch === "'") {
+      index = skipString(body, index);
+      continue;
+    }
+    if (ch === "/" && body[index + 1] === "*") {
+      index = skipComment(body, index);
+      continue;
+    }
+    const urlToken = ch === "u" || ch === "U" ? scanUnquotedUrl(body, index) : null;
+    if (urlToken) {
+      index = urlToken.next;
+      continue;
+    }
+    if (stack.length === 0 && ch === ";") {
+      parts.push(body.slice(start, index));
+      index++;
+      start = index;
+      continue;
+    }
+    stepBlockStack(stack, ch);
+    index++;
+  }
+  if (start < body.length) parts.push(body.slice(start));
+  return parts;
+}
+
+export function stripRootDeclarations(css: string, names: ReadonlySet<string>, sentinels?: ReadonlyMap<string, string>): string {
+  if (names.size === 0 || css === "") return css;
+  let out = "";
+  let index = 0;
+  let isChanged = false;
+  while (index < css.length) {
+    const ch = css[index];
+    if (ch === undefined) break;
+    if (isCssSpace(ch)) {
+      out += ch;
+      index++;
+      continue;
+    }
+    if (ch === "/" && css[index + 1] === "*") {
+      const next = skipComment(css, index);
+      out += css.slice(index, next);
+      index = next;
+      continue;
+    }
+    const delim = findNextRuleEnd(css, index, isAtKeywordStart(css, index));
+    if (!delim) {
+      out += css.slice(index);
+      break;
+    }
+    if (delim.char === ";") {
+      out += css.slice(index, delim.index + 1);
+      index = delim.index + 1;
+      continue;
+    }
+    const open = delim.index;
+    const close = findMatchingBrace(css, open);
+    if (close === -1) {
+      out += css.slice(index);
+      break;
+    }
+    const prelude = trimOuterCommentsAndSpace(css.slice(index, open));
+    if (prelude.toLowerCase() !== ":root") {
+      out += css.slice(index, close + 1);
+      index = close + 1;
+      continue;
+    }
+    const body = css.slice(open + 1, close);
+    const kept: string[] = [];
+    let isBlockChanged = false;
+    for (const rawDecl of splitTopLevelDeclarations(body)) {
+      const trimmed = trimOuterCommentsAndSpace(rawDecl);
+      if (trimmed === "") continue;
+      const colon = findTopLevelChar(trimmed, ":");
+      if (colon === -1) {
+        kept.push(trimmed);
+        continue;
+      }
+      const rawProp = trimOuterCommentsAndSpace(trimmed.slice(0, colon));
+      const prop = rawProp.startsWith("--") ? rawProp : rawProp.toLowerCase();
+      if (!names.has(prop)) {
+        kept.push(trimmed);
+        continue;
+      }
+      isBlockChanged = true;
+      const sentinel = sentinels?.get(prop);
+      if (sentinel !== undefined) {
+        const rawVal = trimOuterCommentsAndSpace(trimmed.slice(colon + 1));
+        const cleanedVal = trimCssSpace(stripCommentsToSpace(rawVal));
+        const isImportant = /\s*!\s*important$/i.test(cleanedVal);
+        const bareVal = isImportant ? trimCssSpace(cleanedVal.replace(/\s*!\s*important$/i, "")) : cleanedVal;
+        const isKeepRaw = bareVal === "" || /^(?:initial|unset|inherit|revert(?:-[a-z-]+)?)$/i.test(bareVal);
+        kept.push(isKeepRaw ? trimmed : `${prop}: ${sentinel}${isImportant ? " !important" : ""}`);
+      }
+    }
+    if (isBlockChanged) {
+      isChanged = true;
+      out += kept.length > 0 ? `${css.slice(index, open + 1)} ${kept.join("; ")}; }` : "";
+    } else {
+      out += css.slice(index, close + 1);
+    }
+    index = close + 1;
+  }
+  return isChanged ? out : css;
+}
+
+function normalizeFamilyName(raw: string): string {
+  const trimmed = trimCssSpace(raw);
+  const isQuoted = (trimmed.startsWith('"') && trimmed.endsWith('"')) || (trimmed.startsWith("'") && trimmed.endsWith("'"));
+  return (isQuoted ? trimmed.slice(1, -1).trim() : trimmed).replace(/\s+/g, " ").toLowerCase();
+}
+
+function parseFamilyList(value: string): string[] {
+  const families: string[] = [];
+  const stack: string[] = [];
+  let start = 0;
+  let index = 0;
+  while (index < value.length) {
+    const ch = value[index];
+    if (ch === '"' || ch === "'") {
+      index = skipString(value, index);
+      continue;
+    }
+    if (stack.length === 0 && ch === ",") {
+      const name = normalizeFamilyName(value.slice(start, index));
+      if (name !== "") families.push(name);
+      start = index + 1;
+    } else {
+      stepBlockStack(stack, ch);
+    }
+    index++;
+  }
+  const tail = normalizeFamilyName(value.slice(start));
+  if (tail !== "") families.push(tail);
+  return families;
+}
+
+export function stripTitleOnlyFontFaces(css: string, usageCss: string): string {
+  if (!/@font-face/i.test(css)) return css;
+  const titleFamilies = new Set<string>();
+  const outsideChunks: string[] = [];
+  let scan = 0;
+  while (scan < usageCss.length) {
+    const ch = usageCss[scan];
+    if (ch === undefined || isCssSpace(ch)) {
+      scan++;
+      continue;
+    }
+    if (ch === "/" && usageCss[scan + 1] === "*") {
+      scan = skipComment(usageCss, scan);
+      continue;
+    }
+    const delim = findNextRuleEnd(usageCss, scan, isAtKeywordStart(usageCss, scan));
+    if (!delim) {
+      outsideChunks.push(stripCommentsToSpace(usageCss.slice(scan)));
+      break;
+    }
+    if (delim.char === ";") {
+      outsideChunks.push(stripCommentsToSpace(usageCss.slice(scan, delim.index + 1)));
+      scan = delim.index + 1;
+      continue;
+    }
+    const open = delim.index;
+    const close = findMatchingBrace(usageCss, open);
+    if (close === -1) {
+      outsideChunks.push(stripCommentsToSpace(usageCss.slice(scan)));
+      break;
+    }
+    const prelude = trimOuterCommentsAndSpace(usageCss.slice(scan, open));
+    if (startsWithAtRule(prelude, "@font-face")) {
+      scan = close + 1;
+      continue;
+    }
+    if (prelude.toLowerCase() === ":root") {
+      const body = usageCss.slice(open + 1, close);
+      for (const rawDecl of splitTopLevelDeclarations(body)) {
+        const trimmed = trimOuterCommentsAndSpace(rawDecl);
+        if (trimmed === "") continue;
+        const colon = findTopLevelChar(trimmed, ":");
+        if (colon === -1) {
+          outsideChunks.push(stripCommentsToSpace(trimmed));
+          continue;
+        }
+        const rawProp = trimOuterCommentsAndSpace(trimmed.slice(0, colon));
+        if (rawProp === "--font-title") {
+          const val = trimCssSpace(stripCommentsToSpace(trimmed.slice(colon + 1))).replace(/\s*!\s*important$/i, "");
+          for (const family of parseFamilyList(val)) titleFamilies.add(family);
+        } else {
+          outsideChunks.push(stripCommentsToSpace(trimmed));
+        }
+      }
+      scan = close + 1;
+      continue;
+    }
+    outsideChunks.push(stripCommentsToSpace(usageCss.slice(scan, close + 1)));
+    scan = close + 1;
+  }
+  const outsideCss = outsideChunks.join("\n");
+  if (/--font-title(?![a-zA-Z0-9_-])/.test(outsideCss)) return css;
+  const normalizedOutside = outsideCss.replace(/\s+/g, " ").toLowerCase();
+  const removable = new Set([...titleFamilies].filter((family) => !normalizedOutside.includes(family)));
+  if (removable.size === 0) return css;
+
+  let out = "";
+  let index = 0;
+  let isChanged = false;
+  while (index < css.length) {
+    const ch = css[index];
+    if (ch === undefined) break;
+    if (isCssSpace(ch)) {
+      out += ch;
+      index++;
+      continue;
+    }
+    if (ch === "/" && css[index + 1] === "*") {
+      const next = skipComment(css, index);
+      out += css.slice(index, next);
+      index = next;
+      continue;
+    }
+    const delim = findNextRuleEnd(css, index, isAtKeywordStart(css, index));
+    if (!delim) {
+      out += css.slice(index);
+      break;
+    }
+    if (delim.char === ";") {
+      out += css.slice(index, delim.index + 1);
+      index = delim.index + 1;
+      continue;
+    }
+    const open = delim.index;
+    const close = findMatchingBrace(css, open);
+    if (close === -1) {
+      out += css.slice(index);
+      break;
+    }
+    const prelude = trimOuterCommentsAndSpace(css.slice(index, open));
+    if (startsWithAtRule(prelude, "@font-face")) {
+      const body = css.slice(open + 1, close);
+      let family = "";
+      for (const rawDecl of splitTopLevelDeclarations(body)) {
+        const trimmed = trimOuterCommentsAndSpace(rawDecl);
+        const colon = findTopLevelChar(trimmed, ":");
+        if (colon === -1) continue;
+        if (trimOuterCommentsAndSpace(trimmed.slice(0, colon)).toLowerCase() === "font-family") {
+          family = normalizeFamilyName(stripCommentsToSpace(trimmed.slice(colon + 1)));
+        }
+      }
+      if (family !== "" && removable.has(family)) {
+        isChanged = true;
+        index = close + 1;
+        continue;
+      }
+    }
+    out += css.slice(index, close + 1);
+    index = close + 1;
+  }
+  return isChanged ? out : css;
+}
+
+export function stripAtProperties(css: string, names: ReadonlySet<string>): string {
+  if (names.size === 0 || !/@property/i.test(css)) return css;
+  let out = "";
+  let index = 0;
+  let isChanged = false;
+  while (index < css.length) {
+    const ch = css[index];
+    if (ch === undefined) break;
+    if (isCssSpace(ch)) {
+      out += ch;
+      index++;
+      continue;
+    }
+    if (ch === "/" && css[index + 1] === "*") {
+      const next = skipComment(css, index);
+      out += css.slice(index, next);
+      index = next;
+      continue;
+    }
+    const delim = findNextRuleEnd(css, index, isAtKeywordStart(css, index));
+    if (!delim) {
+      out += css.slice(index);
+      break;
+    }
+    if (delim.char === ";") {
+      out += css.slice(index, delim.index + 1);
+      index = delim.index + 1;
+      continue;
+    }
+    const open = delim.index;
+    const close = findMatchingBrace(css, open);
+    if (close === -1) {
+      out += css.slice(index);
+      break;
+    }
+    const prelude = trimOuterCommentsAndSpace(css.slice(index, open));
+    if (startsWithAtRule(prelude, "@property")) {
+      const propName = trimOuterCommentsAndSpace(prelude.slice("@property".length));
+      if (names.has(propName)) {
+        isChanged = true;
+        index = close + 1;
+        continue;
+      }
+    }
+    out += css.slice(index, close + 1);
+    index = close + 1;
+  }
+  return isChanged ? out : css;
 }

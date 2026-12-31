@@ -3,9 +3,8 @@ declare const window: AppWindow;
 import { executeRemoteCommand } from "./remote-control";
 import { executePageScript, readPageValue, onAsyncMessage } from "./execute-page-script";
 import { isArray, isRecord } from "~shared/unknown";
-import { arrayOf, isBoolean, isString, objectOf, recordOf } from "~shared/validation";
+import { arrayOf, isBoolean, isNumber, isString, nullable, objectOf, optional, recordOf, type GuardMap } from "~shared/validation";
 import { invokeValue } from "../ipc-values";
-import { storeGuards } from "~shared/store/validate-settings";
 import { installMainWorldHooks } from "./main-world";
 import {
   createThemeStyleSheet,
@@ -39,7 +38,33 @@ import devProbeScript from "./scripts/devprobe.script?raw";
 
 declare const isYtmdDevTools: boolean;
 
-const store = new Store<StoreSchema>(storeGuards);
+type YtmViewStoreSlice = Pick<StoreSchema, "state" | "playback" | "appearance">;
+
+const ytmViewStoreGuards: GuardMap<YtmViewStoreSlice> = {
+  appearance: objectOf({
+    alwaysShowVolumeSlider: isBoolean,
+    zoom: isNumber,
+    trayIconStyle: (value): value is 0 | 1 | 2 => value === 0 || value === 1 || value === 2,
+  }),
+  playback: objectOf({
+    continueWhereYouLeftOff: isBoolean,
+    continueWhereYouLeftOffPaused: isBoolean,
+    enableSpeakerFill: isBoolean,
+    progressInTaskbar: isBoolean,
+    ratioVolume: isBoolean,
+    adBlockerEnabled: isBoolean,
+    preventIdlePause: isBoolean,
+  }),
+  state: objectOf({
+    lastUrl: isString,
+    lastPlaylistId: optional(nullable(isString)),
+    lastVideoId: isString,
+    windowBounds: nullable(objectOf({ x: isNumber, y: isNumber, width: isNumber, height: isNumber })),
+    windowMaximized: isBoolean,
+  }),
+};
+
+const store = new Store<YtmViewStoreSlice>(ytmViewStoreGuards);
 
 ipcRenderer.on("app:trimMemory", () => {
   webFrame.clearCache();
@@ -142,14 +167,22 @@ const startHooking = async () => {
   });
 
   let changedAppearance: StoreSchema["appearance"] | undefined;
+  let wasAdBlockerEnabled: boolean | undefined;
+  let wasAlwaysShowVolumeSlider: boolean | undefined;
   let isPlayerReady = false;
   store.onDidAnyChange((newState) => {
     changedAppearance = newState.appearance;
-    webFrame.executeJavaScript(`window.__ytmdAdPrune && (window.__ytmdAdPrune.enabled = ${newState.playback.adBlockerEnabled});`).catch((error: unknown) => {
-      console.warn("preload: operation failed", error);
-      return undefined;
-    });
-    if (isPlayerReady) applyVolumeSliderSetting(newState.appearance);
+    if (newState.playback.adBlockerEnabled !== wasAdBlockerEnabled) {
+      wasAdBlockerEnabled = newState.playback.adBlockerEnabled;
+      webFrame.executeJavaScript(`window.__ytmdAdPrune && (window.__ytmdAdPrune.enabled = ${newState.playback.adBlockerEnabled});`).catch((error: unknown) => {
+        console.warn("preload: operation failed", error);
+        return undefined;
+      });
+    }
+    if (isPlayerReady && newState.appearance.alwaysShowVolumeSlider !== wasAlwaysShowVolumeSlider) {
+      wasAlwaysShowVolumeSlider = newState.appearance.alwaysShowVolumeSlider;
+      applyVolumeSliderSetting(newState.appearance);
+    }
   });
 
   const prefetchedIpc = Promise.all([
@@ -197,6 +230,7 @@ const startHooking = async () => {
   }
 
   const [scriptSnapshot, initialState, initialPlaybackSettings, initialAppearance] = await prefetchedIpc;
+  wasAdBlockerEnabled ??= initialPlaybackSettings.adBlockerEnabled;
   for (const [namespace, scripts] of Object.entries(scriptSnapshot)) {
     for (const [name, script] of Object.entries(scripts)) mergeScript(integrationScripts, namespace, name, script);
   }
@@ -232,9 +266,11 @@ const startHooking = async () => {
   await optionalModule("theme", () => createThemeStyleSheet());
   await optionalModule("navigation-arrows", () => createNavigationMenuArrows());
   await optionalModule("keyboard-navigation", () => createKeyboardNavigation());
-  await optionalModule("player-bar-controls", () => createAdditionalPlayerBarControls());
-  await optionalModule("hide-chromecast-button", () => hideChromecastButton());
-  await hookPlayerApiEvents();
+  await Promise.all([
+    optionalModule("player-bar-controls", () => createAdditionalPlayerBarControls()),
+    optionalModule("hide-chromecast-button", () => hideChromecastButton()),
+    hookPlayerApiEvents(),
+  ]);
   await optionalModule("history-button-display", () => overrideHistoryButtonDisplay());
 
   await optionalModule("continue-where-you-left-off", async () => {
@@ -287,7 +323,9 @@ const startHooking = async () => {
     }
   });
 
-  applyVolumeSliderSetting(changedAppearance ?? initialAppearance);
+  const activeAppearance = changedAppearance ?? initialAppearance;
+  wasAlwaysShowVolumeSlider = activeAppearance.alwaysShowVolumeSlider;
+  applyVolumeSliderSetting(activeAppearance);
   isPlayerReady = true;
   playerReady.resolve(undefined);
 

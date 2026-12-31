@@ -3,8 +3,8 @@ import path from "path";
 import type { ActiveTheme, ThemeCss, ThemeDescriptor, ThemeManifest, ThemeTokens } from "~shared/themes/sdk";
 import { CONTRAST_PAIRS, contrast, resolveToken } from "~shared/themes/contrast";
 import { isSeasonChoice, seasonOn, untilMidnight, type SeasonChoice } from "~shared/themes/seasons";
-import { bundleThemeFile, inlineAsset } from "./css-bundle";
-import { analyzeRootCss, resolveStyleContainers } from "./resolve-style-containers";
+import { bundleThemeCss, bundleThemeFile, hasBundleDirectives, inlineAsset, type BundledCss } from "./css-bundle";
+import { scopeThemeCss, SLEEVE_PREVIEW_TOKENS } from "./scope-css";
 import { BASE_LAYER_FOLDER, scanThemeFolder, scanThemes, type ThemeScan } from "./loader";
 import { themeApiSupported, themeSatisfiesApp } from "./validate-manifest";
 import { createTheme, duplicateTheme } from "./scaffold";
@@ -22,13 +22,9 @@ const PREVIEW_TOKENS = new Set([
   "--accent",
   "--ytmd-highlight",
   "--ytmd-glint",
-  "--ytmd-sleeve",
-  "--ytmd-inset",
-  "--ytmd-mark",
-  "--ytmd-cut",
-  "--ytmd-foil",
-  "--ytmd-lift",
+  ...SLEEVE_PREVIEW_TOKENS,
 ]);
+type CachedBundle = { mtimeMs: number; size: number; raw: string; bundled: BundledCss };
 
 function sleeveTokens(scan: ThemeScan, tokens: ThemeTokens): ThemeTokens | undefined {
   if (scan.origin !== "bundled" || !tokens["--ytmd-sleeve"]) return undefined;
@@ -102,6 +98,7 @@ export class ThemeManager {
   private rebuildTimer: NodeJS.Timeout | null = null;
   private calendarTimer?: NodeJS.Timeout;
   private listeners = new Set<(theme: ActiveTheme) => void>();
+  private bundledFileCache = new Map<string, CachedBundle>();
 
   private services: ThemeManagerServices;
   constructor(services: ThemeManagerServices) {
@@ -147,6 +144,7 @@ export class ThemeManager {
   }
 
   public refresh(): void {
+    this.bundledFileCache.clear();
     const bundled = scanThemes(this.services.bundledThemesDir, "bundled");
     const user = scanThemes(this.services.userThemesDir, "user");
     const seen = new Set<string>();
@@ -181,15 +179,41 @@ export class ThemeManager {
     };
   }
 
+  private readCachedBundle(themeDir: string, relativePath: string, isInliningAssets: boolean, isCacheable: boolean): { raw: string; bundled: BundledCss } {
+    const absolute = path.resolve(themeDir, relativePath);
+    if (path.relative(themeDir, absolute).startsWith("..")) {
+      return { raw: "", bundled: { css: "", warnings: [`stylesheet must stay inside the theme folder: ${relativePath}`] } };
+    }
+    const key = `${isInliningAssets ? "1" : "0"}:${absolute}`;
+    try {
+      if (isCacheable) {
+        const stats = fs.statSync(absolute);
+        const cached = this.bundledFileCache.get(key);
+        if (cached?.mtimeMs === stats.mtimeMs && cached.size === stats.size) return { raw: cached.raw, bundled: cached.bundled };
+        const raw = fs.readFileSync(absolute, "utf8");
+        const bundled = bundleThemeCss(raw, themeDir, { inlineAssets: isInliningAssets });
+        this.bundledFileCache.set(key, { mtimeMs: stats.mtimeMs, size: stats.size, raw, bundled });
+        return { raw, bundled };
+      }
+      const raw = fs.readFileSync(absolute, "utf8");
+      const bundled = bundleThemeCss(raw, themeDir, { inlineAssets: isInliningAssets });
+      return { raw, bundled };
+    } catch {
+      this.bundledFileCache.delete(key);
+      return { raw: "", bundled: { css: "", warnings: [`stylesheet is missing: ${relativePath}`] } };
+    }
+  }
+
   private bundleThemeFields(scan: ThemeScan, fields: readonly StyleField[]): { tokens: ThemeTokens; warnings: string[] } {
     const tokens: ThemeTokens = {};
     const warnings: string[] = [];
     if (!scan.manifest) return { tokens, warnings };
+    const isCacheable = scan.origin === "bundled" && this.services.watchBundled !== true;
     for (const field of fields) {
       for (const relative of scan.manifest[field] ?? []) {
-        const bundled = bundleThemeFile(scan.dir, relative, { inlineAssets: false });
-        warnings.push(...bundled.warnings);
-        Object.assign(tokens, parseTokens(bundled.css));
+        const entry = this.readCachedBundle(scan.dir, relative, false, isCacheable);
+        warnings.push(...entry.bundled.warnings);
+        Object.assign(tokens, parseTokens(entry.bundled.css));
       }
     }
     return { tokens, warnings };
@@ -286,21 +310,32 @@ export class ThemeManager {
   }
 
   private baseFile(name: string): string {
-    return bundleThemeFile(path.join(this.services.bundledThemesDir, BASE_LAYER_FOLDER), name).css;
+    const baseDir = path.join(this.services.bundledThemesDir, BASE_LAYER_FOLDER);
+    const absolute = path.resolve(baseDir, name);
+    try {
+      const raw = fs.readFileSync(absolute, "utf8");
+      if (!hasBundleDirectives(raw)) return raw;
+    } catch {
+      return "";
+    }
+    return bundleThemeFile(baseDir, name).css;
   }
 
-  private collect(theme: LoadedTheme | null, fields: StyleField[]): { css: string; warnings: string[] } {
-    if (!theme?.scan.manifest) return { css: "", warnings: [] };
+  private collect(theme: LoadedTheme | null, fields: StyleField[]): { css: string; rawCss: string; rawParts: string[]; warnings: string[] } {
+    if (!theme?.scan.manifest) return { css: "", rawCss: "", rawParts: [], warnings: [] };
     const parts: string[] = [];
+    const rawParts: string[] = [];
     const warnings: string[] = [];
+    const isCacheable = theme.scan.origin === "bundled" && this.services.watchBundled !== true;
     for (const field of fields) {
       for (const relative of theme.scan.manifest[field] ?? []) {
-        const bundled = bundleThemeFile(theme.scan.dir, relative);
-        parts.push(bundled.css);
-        warnings.push(...bundled.warnings);
+        const entry = this.readCachedBundle(theme.scan.dir, relative, true, isCacheable);
+        parts.push(entry.bundled.css);
+        rawParts.push(entry.raw);
+        warnings.push(...entry.bundled.warnings);
       }
     }
-    return { css: parts.join("\n"), warnings };
+    return { css: parts.join("\n"), rawCss: rawParts.join("\n"), rawParts, warnings };
   }
 
   private scheduleCalendar(now: Date): void {
@@ -359,6 +394,9 @@ export class ThemeManager {
     const ytm = this.collect(active, ["ytmStyles"]);
 
     let ytmUserCss = "";
+    let sharedForYtm = shared.css;
+    let sharedForApp = shared.css;
+    let ytmForPage = ytm.css;
     if (active) {
       const appAndSharedTokens: ThemeTokens = {
         ...parseTokens(shared.css),
@@ -374,15 +412,26 @@ export class ThemeManager {
       active.isDescribed = true;
 
       const rawYtmUserCss = (base.ytmUserCss ??= this.baseFile("ytm.user.css"));
-      const ytmCascade = analyzeRootCss([base.appCss, base.ytmTokensCss, rawYtmUserCss, shared.css, ytm.css].filter(Boolean).join("\n"));
-      ytmUserCss = resolveStyleContainers(rawYtmUserCss, ytmCascade.tokens, ytmCascade.dynamicTokens);
+      ({ ytmUserCss, sharedForYtm, sharedForApp, ytmForPage } = scopeThemeCss({
+        baseAppCss: base.appCss,
+        baseYtmTokensCss: base.ytmTokensCss,
+        rawYtmUserCss,
+        sharedCss: shared.css,
+        sharedRawCss: shared.rawCss,
+        sharedRawParts: shared.rawParts,
+        appRawCss: app.rawCss,
+        appRawParts: app.rawParts,
+        ytmCss: ytm.css,
+        ytmRawCss: ytm.rawCss,
+        ytmRawParts: ytm.rawParts,
+      }));
     }
 
     const addonUiCss = (base.addonUiCss ??= this.baseFile("addon-ui.css"));
     this.css = {
-      app: [base.appCss, shared.css, app.css].filter(Boolean).join("\n"),
-      ytm: active ? [base.appCss, base.ytmTokensCss, ytmUserCss, shared.css, ytm.css].filter(Boolean).join("\n") : defaultPageTokens(base),
-      addonWindow: [base.appCss, addonUiCss, shared.css, app.css].filter(Boolean).join("\n"),
+      app: [base.appCss, sharedForApp, app.css].filter(Boolean).join("\n"),
+      ytm: active ? [base.appCss, base.ytmTokensCss, ytmUserCss, sharedForYtm, ytmForPage].filter(Boolean).join("\n") : defaultPageTokens(base),
+      addonWindow: [base.appCss, addonUiCss, sharedForApp, app.css].filter(Boolean).join("\n"),
     };
     this.tokens = parseTokens(this.css.app);
 
@@ -412,6 +461,7 @@ export class ThemeManager {
       if (this.rebuildTimer) clearTimeout(this.rebuildTimer);
       this.rebuildTimer = setTimeout(() => {
         this.rebuildTimer = null;
+        this.bundledFileCache.clear();
         this.rebuild();
       }, WATCH_DEBOUNCE_MS);
     };

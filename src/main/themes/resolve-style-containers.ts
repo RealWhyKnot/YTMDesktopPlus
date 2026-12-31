@@ -34,8 +34,9 @@ const MAX_VAR_DEPTH = 32;
 const RESET_FALSE_KEYWORD = /^(?:initial|unset)$/i;
 const CSS_WIDE_KEYWORD = /^(?:initial|unset|inherit|revert(?:-[a-z-]+)?)$/i;
 const DYNAMIC_KEYWORD = /^(?:inherit|revert(?:-[a-z-]+)?)$/i;
-const UNSUPPORTED_SUBSTITUTION_FN = /^(?:env|attr|if|first-valid|inherit|--[a-zA-Z0-9_\u0080-\uFFFF-]+)\(/i;
+const UNSUPPORTED_SUBSTITUTION_FN = new RegExp("(?:env|attr|if|first-valid|inherit|--[a-zA-Z0-9_\\u0080-\\uFFFF-]+)\\(", "yi");
 const VAR_FN = /(?:^|[^a-zA-Z0-9_-])var\(/i;
+const VAR_START_FN = new RegExp("var\\(", "yi");
 const NESTED_AT_PROPERTY = /@property(?:[ \t\n\r\f/][^{;]*)/gi;
 const IMPORTANT_WORD = /important$/i;
 
@@ -53,9 +54,10 @@ function hasUnsupportedOrComplexVar(value: string): boolean {
       continue;
     }
     if (!(index > 0 && isFunctionPrefixBlocked(value[index - 1]))) {
-      const rest = value.slice(index);
-      if (UNSUPPORTED_SUBSTITUTION_FN.test(rest)) return true;
-      if (/^var\(/i.test(rest)) {
+      UNSUPPORTED_SUBSTITUTION_FN.lastIndex = index;
+      if (UNSUPPORTED_SUBSTITUTION_FN.test(value)) return true;
+      VAR_START_FN.lastIndex = index;
+      if (VAR_START_FN.test(value)) {
         const open = value.indexOf("(", index);
         const close = findMatchingDelimiter(value, open, ")");
         if (close === -1) return true;
@@ -201,42 +203,45 @@ function resolveVarExpression(
       index = urlToken.next;
       continue;
     }
-    if (!(index > 0 && isFunctionPrefixBlocked(value[index - 1])) && /^var\(/i.test(value.slice(index))) {
-      budget.steps++;
-      if (budget.steps > MAX_VAR_STEPS || visiting.size >= MAX_VAR_DEPTH) return null;
-      const open = value.indexOf("(", index);
-      const close = findMatchingDelimiter(value, open, ")");
-      if (close === -1) return null;
-      const args = value.slice(open + 1, close);
-      if (findTopLevelChar(args, ",") !== -1) return null;
-      const refName = trimCssSpace(args);
-      if (!PLAIN_PROPERTY_NAME.test(refName)) return null;
-      if (visiting.has(refName) || dynamicTokens.has("*") || dynamicTokens.has(refName)) return null;
+    if (!(index > 0 && isFunctionPrefixBlocked(value[index - 1]))) {
+      VAR_START_FN.lastIndex = index;
+      if (VAR_START_FN.test(value)) {
+        budget.steps++;
+        if (budget.steps > MAX_VAR_STEPS || visiting.size >= MAX_VAR_DEPTH) return null;
+        const open = value.indexOf("(", index);
+        const close = findMatchingDelimiter(value, open, ")");
+        if (close === -1) return null;
+        const args = value.slice(open + 1, close);
+        if (findTopLevelChar(args, ",") !== -1) return null;
+        const refName = trimCssSpace(args);
+        if (!PLAIN_PROPERTY_NAME.test(refName)) return null;
+        if (visiting.has(refName) || dynamicTokens.has("*") || dynamicTokens.has(refName)) return null;
 
-      let resolvedRef: string | null;
-      if (cache.has(refName)) {
-        resolvedRef = cache.get(refName) ?? null;
-      } else {
-        const refRaw = tokens[refName];
-        if (refRaw === undefined || refRaw.length > MAX_RESOLVED_TOKEN_CHARS || CSS_WIDE_KEYWORD.test(refRaw)) {
-          cache.set(refName, null);
-          return null;
+        let resolvedRef: string | null;
+        if (cache.has(refName)) {
+          resolvedRef = cache.get(refName) ?? null;
+        } else {
+          const refRaw = tokens[refName];
+          if (refRaw === undefined || refRaw.length > MAX_RESOLVED_TOKEN_CHARS || CSS_WIDE_KEYWORD.test(refRaw)) {
+            cache.set(refName, null);
+            return null;
+          }
+          visiting.add(refName);
+          resolvedRef = resolveVarExpression(refRaw, tokens, dynamicTokens, visiting, isStandaloneRequired, cache, budget);
+          visiting.delete(refName);
+          if (resolvedRef === null || CSS_WIDE_KEYWORD.test(trimCssSpace(resolvedRef))) {
+            cache.set(refName, null);
+            return null;
+          }
+          cache.set(refName, resolvedRef);
         }
-        visiting.add(refName);
-        resolvedRef = resolveVarExpression(refRaw, tokens, dynamicTokens, visiting, isStandaloneRequired, cache, budget);
-        visiting.delete(refName);
-        if (resolvedRef === null || CSS_WIDE_KEYWORD.test(trimCssSpace(resolvedRef))) {
-          cache.set(refName, null);
-          return null;
-        }
-        cache.set(refName, resolvedRef);
+        if (resolvedRef === null) return null;
+        if (out.length + resolvedRef.length > MAX_RESOLVED_TOKEN_CHARS) return null;
+        out += resolvedRef;
+        varCount++;
+        index = close + 1;
+        continue;
       }
-      if (resolvedRef === null) return null;
-      if (out.length + resolvedRef.length > MAX_RESOLVED_TOKEN_CHARS) return null;
-      out += resolvedRef;
-      varCount++;
-      index = close + 1;
-      continue;
     }
     if (!isCssSpace(ch)) hasNonWhitespaceOutside = true;
     if (out.length + 1 > MAX_RESOLVED_TOKEN_CHARS) return null;
@@ -307,11 +312,12 @@ function evaluateStyleCondition(raw: string, tokens: Readonly<ThemeTokens>, dyna
   return resolved === expected;
 }
 
+export function evaluateStyleTokenPresence(name: string, tokens: ThemeTokens, dynamicTokens: ReadonlySet<string>): boolean | null {
+  return evaluateStyleCondition(`style(${name})`, tokens, dynamicTokens);
+}
+
 function recordPropertyNames(text: string, target: Set<string>): void {
-  const cleaned = stripCommentsToSpace(text);
-  for (const match of cleaned.matchAll(CUSTOM_PROPERTY_NAME)) {
-    target.add(match[0]);
-  }
+  for (const match of stripCommentsToSpace(text).matchAll(CUSTOM_PROPERTY_NAME)) target.add(match[0]);
 }
 
 function recordCustomProperties(body: string, target: Set<string>): void {
@@ -319,9 +325,7 @@ function recordCustomProperties(body: string, target: Set<string>): void {
   for (const match of cleaned.matchAll(CUSTOM_PROPERTY_DECL)) {
     if (match[1] !== undefined) target.add(match[1]);
   }
-  for (const match of cleaned.matchAll(NESTED_AT_PROPERTY)) {
-    recordPropertyNames(match[0], target);
-  }
+  for (const match of cleaned.matchAll(NESTED_AT_PROPERTY)) recordPropertyNames(match[0], target);
 }
 
 function scanRootBlock(body: string, out: Map<string, { value: string; isImportant: boolean }>, dynamic: Set<string>): void {

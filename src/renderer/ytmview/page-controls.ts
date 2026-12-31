@@ -58,9 +58,13 @@ export function createThemeStyleSheet() {
   ipcRenderer.on("themes:changed", (_event, next: unknown) => {
     if (!isPageThemeCss(next)) return;
     const hasVisibilityChanged = next.isVisible !== isVisible;
+    const hasCssChanged = next.ytm !== cssText;
+    if (!hasVisibilityChanged && !hasCssChanged) return;
     isVisible = next.isVisible;
-    cssText = next.ytm;
-    applyThemeStyle(cssText);
+    if (hasCssChanged) {
+      cssText = next.ytm;
+      applyThemeStyle(cssText);
+    }
     if (hasVisibilityChanged) notifyMainWorldVisibility(isVisible);
     syncMotion();
   });
