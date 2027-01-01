@@ -41,8 +41,8 @@ const STARTUP_SWITCHES: readonly SwitchEntry[] = [
   ["disable-renderer-backgrounding"],
   ["disable-backgrounding-occluded-windows"],
   ["no-pings"],
-  ["disk-cache-size", "104857600"],
-  ["media-cache-size", "52428800"],
+  ["disk-cache-size", "268435456"],
+  ["media-cache-size", "104857600"],
 ];
 
 const DEFAULT_PRECONNECT_SOCKETS = 4;
