@@ -12,7 +12,14 @@
 }
 
 ytmusic-browse-response ytmusic-shelf-renderer ytmusic-responsive-list-item-renderer,
-ytmusic-search-page ytmusic-shelf-renderer ytmusic-responsive-list-item-renderer {
+ytmusic-browse-response ytmusic-playlist-shelf-renderer ytmusic-responsive-list-item-renderer,
+ytmusic-search-page ytmusic-shelf-renderer ytmusic-responsive-list-item-renderer,
+ytmusic-player-queue ytmusic-player-queue-item {
   content-visibility: auto;
   contain-intrinsic-block-size: auto 56px;
+}
+
+ytmusic-browse-response ytmusic-grid-renderer ytmusic-two-row-item-renderer {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 220px;
 }

@@ -478,7 +478,7 @@ ytmusic-player-queue-item[selected] {
     scrollbar-color: auto;
   }
 
-  ytmusic-app ::selection {
+  ytmusic-app::selection {
     background-color: var(--accent);
     color: var(--on-accent);
   }
