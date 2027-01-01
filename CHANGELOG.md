@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [v2027.101.0](https://github.com/RealWhyKnot/YTMDesktopPlus/releases/tag/v2027.101.0) - 2027-01-01
+
 ## [v2027.101.0-beta](https://github.com/RealWhyKnot/YTMDesktopPlus/releases/tag/v2027.101.0-beta) - 2027-01-01
 
 - chore(deps): resolve dependabot alerts
