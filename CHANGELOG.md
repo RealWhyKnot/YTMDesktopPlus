@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [v2027.101.0-beta](https://github.com/RealWhyKnot/YTMDesktopPlus/releases/tag/v2027.101.0-beta) - 2027-01-01
+
 - chore(deps): resolve dependabot alerts
 - fix: restore icon button labels and addon targets
 - perf: cut integration and audio overhead
