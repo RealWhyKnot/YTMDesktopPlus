@@ -1,4 +1,3 @@
-import inspector from "node:inspector";
 import { app, ipcMain, screen, webContents, type BrowserWindow, type Session, type WebContents } from "electron";
 import log from "electron-log";
 import path from "path";
@@ -107,7 +106,7 @@ export function isAgentOrDebugControlled(context?: DebugContext): boolean {
     }
   }
 
-  const inspectorUrl = context && "inspectorUrl" in context ? context.inspectorUrl : inspector.url();
+  const inspectorUrl = context && "inspectorUrl" in context ? context.inspectorUrl : process.getBuiltinModule("node:inspector").url();
   if (typeof inspectorUrl === "string" && inspectorUrl.length > 0) return true;
 
   if (context && "hasAttachedDebugger" in context) return context.hasAttachedDebugger === true;

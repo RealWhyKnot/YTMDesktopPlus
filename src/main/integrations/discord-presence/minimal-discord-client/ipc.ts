@@ -1,5 +1,5 @@
 import EventEmitter from "events";
-import { Socket } from "net";
+import type { Socket } from "node:net";
 import log from "electron-log";
 
 export const OPCode = {
@@ -20,13 +20,12 @@ export const FRAME_HEADER_BYTES = 8;
 export const MAX_FRAME_BYTES = 1024 * 1024;
 
 export class IPCClient extends EventEmitter {
-  private socket: Socket;
+  private socketValue: Socket | null = null;
   private pending: Buffer = Buffer.alloc(0);
 
-  constructor() {
-    super();
-
-    this.socket = this.createSocket();
+  private get socket(): Socket {
+    this.socketValue ??= this.createSocket();
+    return this.socketValue;
   }
 
   private receive(chunk: Buffer) {
@@ -38,7 +37,7 @@ export class IPCClient extends EventEmitter {
       if (length < 0 || length > MAX_FRAME_BYTES) {
         log.warn(`dipc: dropping connection after a frame header claiming ${length} bytes`);
         this.pending = Buffer.alloc(0);
-        this.socket.destroy();
+        this.socketValue?.destroy();
         return;
       }
       if (this.pending.length < FRAME_HEADER_BYTES + length) return;
@@ -61,9 +60,10 @@ export class IPCClient extends EventEmitter {
     }
   }
 
-  private createSocket() {
+  private createSocket(): Socket {
     this.pending = Buffer.alloc(0);
-    const socket = new Socket();
+    const net = process.getBuiltinModule("node:net");
+    const socket = new net.Socket();
     socket.on("connect", () => {
       this.emit("connect");
     });
@@ -79,15 +79,14 @@ export class IPCClient extends EventEmitter {
   }
 
   public connect(ipcPath: string) {
-    if (this.socket.destroyed) {
-      this.socket = this.createSocket();
-    }
+    if (this.socketValue?.destroyed) this.socketValue = null;
     this.socket.connect(ipcPath);
   }
 
   public send(data: unknown, op: OPCode = OPCode.FRAME) {
-    if (!this.socket.writable) {
-      if (!this.socket.destroyed) this.socket.destroy();
+    if (this.socketValue === null) return;
+    if (!this.socketValue.writable) {
+      if (!this.socketValue.destroyed) this.socketValue.destroy();
       return;
     }
 
@@ -97,22 +96,24 @@ export class IPCClient extends EventEmitter {
     buffer.writeInt32LE(op, 0);
     buffer.writeInt32LE(length, 4);
     buffer.write(json, 8, length);
-    this.socket.write(buffer);
+    this.socketValue.write(buffer);
   }
 
   public close() {
-    if (!this.socket.closed) {
-      if (this.socket.writable) {
+    if (this.socketValue === null) return;
+    if (!this.socketValue.closed) {
+      if (this.socketValue.writable) {
         this.send({}, OPCode.CLOSE);
-        this.socket.end();
-      } else if (!this.socket.destroyed) {
-        this.socket.destroy();
+        this.socketValue.end();
+      } else if (!this.socketValue.destroyed) {
+        this.socketValue.destroy();
       }
     }
   }
 
   public destroy() {
     this.removeAllListeners();
-    this.socket.destroy();
+    this.socketValue?.destroy();
+    this.socketValue = null;
   }
 }

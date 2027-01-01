@@ -1,6 +1,6 @@
 import type { Session, UtilityProcess, WebContentsView } from "electron";
 import log from "electron-log";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import fs from "fs/promises";
 import path from "path";
 
@@ -17,6 +17,7 @@ import disableScript from "./script/disable.script?raw";
 export const ENGINE_RETRY_MS = 30 * 60 * 1000;
 const BUILDER_TIMEOUT_MS = LIST_FETCH_TIMEOUT_MS * 4;
 const BEFORE_REQUEST_URLS = ["http://*/*", "https://*/*", "ws://*/*", "wss://*/*"];
+const CAST_SENDER_PREFIX = "https://www.gstatic.com/cv/js/sender/";
 const REFERRER_CACHE_LIMIT = 32;
 
 type AdBlockerModule = typeof import("@ghostery/adblocker-electron");
@@ -102,6 +103,10 @@ export function createBeforeRequestHandler(
   referrerCache = new Map<string, CachedOrigin>()
 ): (details: BeforeRequestDetails, callback: (response: BeforeRequestResponse) => void) => void {
   return (details, callback) => {
+    if (details.url.startsWith(CAST_SENDER_PREFIX)) {
+      callback({ cancel: true });
+      return;
+    }
     const resourceType = normalizeRequestType(details.resourceType);
     if (resourceType === "mainFrame" || resourceType === "main_frame") {
       callback({});
@@ -170,9 +175,12 @@ export class AdBlocker implements Integration {
     this.cachePath = cachePath;
 
     const activeFile = path.basename(cachePath);
+    const cacheDir = path.dirname(cachePath);
     for (const stale of LEGACY_CACHE_FILES) {
       if (stale === activeFile) continue;
-      fs.rm(path.join(path.dirname(cachePath), stale), { force: true }).catch((error: unknown) => {
+      const stalePath = path.join(cacheDir, stale);
+      if (!existsSync(stalePath)) continue;
+      fs.rm(stalePath, { force: true }).catch((error: unknown) => {
         log.warn("index: operation failed", error);
         return undefined;
       });
@@ -351,7 +359,8 @@ export class AdBlocker implements Integration {
   }
 
   private async deserializeCache(cachePath: string): Promise<ElectronBlocker> {
-    const [{ ElectronBlocker }, cachedBytes] = await Promise.all([loadAdBlockerModule(), fs.readFile(cachePath)]);
+    const cachedBytes = readFileSync(cachePath);
+    const { ElectronBlocker } = await loadAdBlockerModule();
     return ElectronBlocker.deserialize(cachedBytes);
   }
 
@@ -411,7 +420,7 @@ export class AdBlocker implements Integration {
     let cache: "fresh" | "stale" | "none";
 
     try {
-      const stats = await fs.stat(cachePath);
+      const stats = statSync(cachePath);
       cache = isCacheStale(stats.mtimeMs, Date.now()) ? "stale" : "fresh";
     } catch {
       cache = "none";

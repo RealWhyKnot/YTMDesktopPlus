@@ -1368,13 +1368,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/electron-squirrel-startup@npm:^1.0.2":
-  version: 1.0.2
-  resolution: "@types/electron-squirrel-startup@npm:1.0.2"
-  checksum: 10c0/d6d6b7b26ef1a0814f7fec15649032d3d518c961155ac3b8e08408d1fff6b08d0e1597ef2926ede34e37dee091129b72e064ba711820a91b3d9f12574a3666a8
-  languageName: node
-  linkType: hard
-
 "@types/esrecurse@npm:^4.3.1":
   version: 4.3.1
   resolution: "@types/esrecurse@npm:4.3.1"
@@ -2372,15 +2365,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"debug@npm:^2.2.0":
-  version: 2.6.9
-  resolution: "debug@npm:2.6.9"
-  dependencies:
-    ms: "npm:2.0.0"
-  checksum: 10c0/121908fb839f7801180b69a7e218a40b5a0b718813b886b7d6bdb82001b931c938e2941d1e4450f33a1b1df1da653f5f7a0440c197f29fbf8a6e9d45ff6ef589
-  languageName: node
-  linkType: hard
-
 "debug@npm:^4.1.0, debug@npm:^4.1.1, debug@npm:^4.3.1, debug@npm:^4.3.2, debug@npm:^4.3.4, debug@npm:^4.4.0":
   version: 4.4.0
   resolution: "debug@npm:4.4.0"
@@ -2584,15 +2568,6 @@ __metadata:
   version: 5.4.4
   resolution: "electron-log@npm:5.4.4"
   checksum: 10c0/bdcf44eb9d35306352d8ee827159c4b95c171f3c0c77e2a75c05c7da626e8f83588a82d6c02e6e18ff6d70056cdbc9a845a820e905151aa8a0040b46c8143b13
-  languageName: node
-  linkType: hard
-
-"electron-squirrel-startup@npm:^1.0.1":
-  version: 1.0.1
-  resolution: "electron-squirrel-startup@npm:1.0.1"
-  dependencies:
-    debug: "npm:^2.2.0"
-  checksum: 10c0/eaff42844702321237b23f68ae2bff2eae17cb1251189e9a5397d94d1598a607e3cbedc60e130a0641798739019db44c37b2a8801e7a60f9261810bb8d07e9bf
   languageName: node
   linkType: hard
 
@@ -3814,13 +3789,6 @@ __metadata:
   bin:
     mkdirp: bin/cmd.js
   checksum: 10c0/e2e2be789218807b58abced04e7b49851d9e46e88a2f9539242cc8a92c9b5c3a0b9bab360bd3014e02a140fc4fbc58e31176c408b493f8a2a6f4986bd7527b01
-  languageName: node
-  linkType: hard
-
-"ms@npm:2.0.0":
-  version: 2.0.0
-  resolution: "ms@npm:2.0.0"
-  checksum: 10c0/f8fda810b39fd7255bbdc451c46286e549794fcc700dc9cd1d25658bbc4dc2563a5de6fe7c60f798a16a60c6ceb53f033cb353f493f0cf63e5199b702943159d
   languageName: node
   linkType: hard
 
@@ -5474,7 +5442,6 @@ __metadata:
     "@ghostery/adblocker-electron": "npm:^2.20.3"
     "@ghostery/adblocker-electron-preload": "npm:^2.20.3"
     "@reforged/maker-appimage": "patch:@reforged/maker-appimage@npm%3A6.0.0#~/.yarn/patches/@reforged-maker-appimage-npm-6.0.0-dc383b3629.patch"
-    "@types/electron-squirrel-startup": "npm:^1.0.2"
     "@types/node": "npm:26.6.12"
     "@types/ws": "npm:^8.18.2"
     "@vitejs/plugin-vue": "npm:6.1.2"
@@ -5483,7 +5450,6 @@ __metadata:
     dot-prop: "npm:^10.2.0"
     electron: "npm:45.8.2"
     electron-log: "npm:5.4.4"
-    electron-squirrel-startup: "npm:^1.0.1"
     eslint: "npm:10.17.0"
     eslint-config-prettier: "npm:10.2.0"
     eslint-plugin-vue: "npm:10.14.0"

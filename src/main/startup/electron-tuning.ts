@@ -41,6 +41,7 @@ const STARTUP_SWITCHES: readonly SwitchEntry[] = [
   ["disable-renderer-backgrounding"],
   ["disable-backgrounding-occluded-windows"],
   ["no-pings"],
+  ["num-raster-threads", "1"],
   ["disk-cache-size", "268435456"],
   ["media-cache-size", "104857600"],
 ];
@@ -124,6 +125,13 @@ export function tuneSession(targetSession: TunableSession, options?: TuneSession
       });
     }
   }
+}
+
+export function configureLibuvThreadpool(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): void {
+  if (platform !== "win32") return;
+  const current = env.UV_THREADPOOL_SIZE?.trim();
+  if (current !== undefined && current !== "") return;
+  env.UV_THREADPOOL_SIZE = "1";
 }
 
 export function configureElectronStartup(targetApp: AppStartupTarget, options: AppStartupOptions): void {

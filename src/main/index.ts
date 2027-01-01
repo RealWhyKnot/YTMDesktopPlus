@@ -1,7 +1,7 @@
 import { app, WebContentsView, BrowserWindow, crashReporter, ipcMain, Menu, type MenuItemConstructorOptions, protocol, shell } from "electron";
 import log from "electron-log";
 import path from "path";
-import electronSquirrelStartup from "electron-squirrel-startup";
+import { handleSquirrelStartup } from "./startup/squirrel";
 
 import { MemoryStore } from "./memory-store";
 import { AddonManager } from "./addons/manager";
@@ -43,7 +43,7 @@ import { installUpdateEvents } from "./startup/update-events";
 import { createUpdateScheduler } from "./startup/update-scheduler";
 import { initializeProtocol } from "./startup/protocol";
 import { installLifecycle } from "./startup/lifecycle";
-import { configureElectronStartup } from "./startup/electron-tuning";
+import { configureElectronStartup, configureLibuvThreadpool } from "./startup/electron-tuning";
 import { createIntegrationRegistrations } from "./startup/integrations";
 import { createResumePoint } from "./startup/resume-point";
 
@@ -347,8 +347,24 @@ function applyUpdateFeed(): void {
   updateScheduler.applyUpdateFeed();
 }
 
+let stopStallWatch: (() => void) | null = null;
+
+function syncStallWatch(isEnabled: boolean): void {
+  if (isEnabled) {
+    stopStallWatch ??= watchMainThreadStalls({
+      tasks: stallTasks,
+      report: (blockedMs, summary) => log.warn(`Main thread blocked for ${blockedMs}ms (${summary})`),
+    });
+    return;
+  }
+  stopStallWatch?.();
+  stopStallWatch = null;
+}
+
 function applyDebugLogging(): void {
-  setLogOutputEnabled(!app.isPackaged || store.get("developer").debugLogging);
+  const isEnabled = !app.isPackaged || store.get("developer").debugLogging;
+  setLogOutputEnabled(isEnabled);
+  syncStallWatch(isEnabled);
 }
 
 function requireMainWindow(): BrowserWindow {
@@ -445,7 +461,9 @@ function startApplication(): void {
   initializeTestSeams();
   const isMigratedLegacyProfile = migrateLegacyProfile();
 
-  crashReporter.start({ uploadToServer: false });
+  if (process.env.YTMD_CRASH_DUMPS === "1") {
+    crashReporter.start({ uploadToServer: false });
+  }
 
   setupLogging(app.isPackaged);
   if (isMigratedLegacyProfile) {
@@ -457,10 +475,7 @@ function startApplication(): void {
   Object.assign(console, log.functions);
 
   log.info("Application launched");
-  watchMainThreadStalls({
-    tasks: stallTasks,
-    report: (blockedMs, summary) => log.warn(`Main thread blocked for ${blockedMs}ms (${summary})`),
-  });
+  syncStallWatch(!app.isPackaged);
 
   app.enableSandbox();
 
@@ -548,9 +563,9 @@ function startApplication(): void {
   installLifecycle(mainContext);
 }
 
-if (electronSquirrelStartup) {
-  app.quit();
-} else {
+configureLibuvThreadpool();
+
+if (!handleSquirrelStartup()) {
   const testProfile = process.env.YTMD_TEST_PROFILE;
   if (testProfile) {
     app.setPath("userData", testProfile);
