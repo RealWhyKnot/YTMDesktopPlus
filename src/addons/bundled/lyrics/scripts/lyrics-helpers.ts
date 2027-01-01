@@ -16,6 +16,8 @@ export type LyricsState = {
   passed: number;
   word: number;
   frame: number;
+  resizeFrame: number;
+  lastTailPx: number;
   cueTimer: ReturnType<typeof setTimeout> | 0;
   timer: ReturnType<typeof setInterval> | 0;
   autoScroll: boolean;
@@ -54,6 +56,8 @@ export function createLyricsState(): LyricsState {
     passed: -1,
     word: -1,
     frame: 0,
+    resizeFrame: 0,
+    lastTailPx: -1,
     cueTimer: 0,
     timer: 0,
     autoScroll: true,
@@ -483,4 +487,27 @@ export function buildLyricLinesList(data: LyricsPayload): { list: HTMLDivElement
     mounted.push({ element, start: line.start, end: line.end, words: line.words, spans });
   }
   return { list, lines: mounted };
+}
+
+export function cancelLyricsResizeFrame(state: LyricsState): void {
+  if (!state.resizeFrame) return;
+  cancelAnimationFrame(state.resizeFrame);
+  state.resizeFrame = 0;
+}
+
+export function attachLyricsResizeObserver(state: LyricsState, tab: Element, onResize: () => void): void {
+  if (typeof ResizeObserver !== "function") return;
+  const observer = new ResizeObserver(() => {
+    state.layout = "";
+    state.cachedFontSize = "";
+    if (!state.resizeFrame) {
+      state.resizeFrame = requestAnimationFrame(() => {
+        state.resizeFrame = 0;
+        onResize();
+      });
+    }
+  });
+  observer.observe(tab);
+  if (state.root) observer.observe(state.root);
+  state.resizeObserver = observer;
 }

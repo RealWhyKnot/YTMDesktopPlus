@@ -2,7 +2,9 @@ import {
   LYRICS_ANCHOR,
   LYRICS_SCROLL_KEYS,
   LYRICS_TAB_SELECTOR,
+  attachLyricsResizeObserver,
   buildLyricLinesList,
+  cancelLyricsResizeFrame,
   createAutoScrollToggle,
   createLyricsState,
   createSyncButton,
@@ -236,10 +238,12 @@ export function runScript(payload: unknown) {
 
   const detachTab = () => {
     cancelFrame();
+    cancelLyricsResizeFrame(state);
     clearProgrammatic();
     clearScrollEndTimer();
     state.resizeObserver?.disconnect();
     state.resizeObserver = null;
+    state.lastTailPx = -1;
     if (!state.tab) return;
     state.tab.classList.remove("ytmd-lyrics-on");
     state.tab.removeEventListener("wheel", markUserScrolledAway);
@@ -435,6 +439,7 @@ export function runScript(payload: unknown) {
   const sync = () => {
     if (isPageHidden()) {
       cancelFrame();
+      cancelLyricsResizeFrame(state);
       stopTimer();
       return;
     }
@@ -455,16 +460,7 @@ export function runScript(payload: unknown) {
         tab.addEventListener("pointerdown", onTabPointerDown);
         tab.addEventListener("scroll", onTabScroll, { passive: true });
         tab.addEventListener("scrollend", onTabScrollEnd, { passive: true });
-        if (typeof ResizeObserver === "function") {
-          const ro = new ResizeObserver(() => {
-            state.layout = "";
-            state.cachedFontSize = "";
-            sync();
-          });
-          ro.observe(tab);
-          if (state.root) ro.observe(state.root);
-          state.resizeObserver = ro;
-        }
+        attachLyricsResizeObserver(state, tab, sync);
       }
     }
 
@@ -476,12 +472,14 @@ export function runScript(payload: unknown) {
     if (!data || !Array.isArray(data.lines)) {
       tab.classList.remove("ytmd-lyrics-on");
       cancelFrame();
+      cancelLyricsResizeFrame(state);
       stopTimer();
       return;
     }
     if (!isTabShown(tab)) {
       state.snapNext = true;
       cancelFrame();
+      cancelLyricsResizeFrame(state);
       stopTimer();
       return;
     }
@@ -489,6 +487,7 @@ export function runScript(payload: unknown) {
     if (!isShowing || !state.root) {
       tab.classList.remove("ytmd-lyrics-on");
       cancelFrame();
+      cancelLyricsResizeFrame(state);
       ensureTimer(true);
       return;
     }
@@ -508,7 +507,11 @@ export function runScript(payload: unknown) {
     if (layout !== state.layout) {
       state.layout = layout;
       state.snapNext = true;
-      state.root.style.setProperty("--ytmd-lyrics-tail", `${Math.round(height * (1 - LYRICS_ANCHOR))}px`);
+      const tailPx = Math.round(height * (1 - LYRICS_ANCHOR));
+      if (tailPx !== state.lastTailPx) {
+        state.lastTailPx = tailPx;
+        state.root.style.setProperty("--ytmd-lyrics-tail", `${tailPx}px`);
+      }
     }
     updateControlsUI();
     const video = findVideo();
@@ -569,6 +572,7 @@ export function runScript(payload: unknown) {
   const onVisibilityChange = () => {
     if (isPageHidden()) {
       cancelFrame();
+      cancelLyricsResizeFrame(state);
       stopTimer();
     } else {
       sync();
