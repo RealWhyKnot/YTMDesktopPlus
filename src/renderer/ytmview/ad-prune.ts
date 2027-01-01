@@ -16,9 +16,6 @@ export function installAdPrune(isEnabled: boolean, contract: AdPruneContract): v
     return;
   }
 
-  const state: PruneState = { enabled: isEnabled, count: 0, reported: false, unknown: [] };
-  pruneWindow.__ytmdAdPrune = state;
-
   const adKeys = contract.keys;
   const adKeySet = new Set<string>(adKeys);
   const markers = contract.markers;
@@ -52,9 +49,10 @@ export function installAdPrune(isEnabled: boolean, contract: AdPruneContract): v
     }
   };
 
-  JSON.parse = function (text: string, reviver?: (this: unknown, key: string, value: unknown) => unknown): unknown {
-    const result: unknown = nativeParse(text, reviver);
-    if (!state.enabled || !isRecord(result)) return result;
+  let activeNativeParse = nativeParse;
+  const wrappedParse = function (text: string, reviver?: (this: unknown, key: string, value: unknown) => unknown): unknown {
+    const result: unknown = activeNativeParse(text, reviver);
+    if (!isPruneEnabled || !isRecord(result)) return result;
 
     try {
       const nestedRaw = result.playerResponse;
@@ -78,4 +76,37 @@ export function installAdPrune(isEnabled: boolean, contract: AdPruneContract): v
 
     return result;
   };
+
+  let isPruneEnabled = false;
+  let isHookedInChain = false;
+  const syncHook = (isNext: boolean): void => {
+    isPruneEnabled = isNext;
+    if (isNext) {
+      if (!isHookedInChain) {
+        activeNativeParse = JSON.parse;
+        JSON.parse = wrappedParse;
+        isHookedInChain = true;
+      }
+    } else if (JSON.parse === wrappedParse) {
+      JSON.parse = activeNativeParse;
+      isHookedInChain = false;
+    }
+  };
+
+  const state: PruneState = {
+    enabled: false,
+    count: 0,
+    reported: false,
+    unknown: [],
+  };
+  Object.defineProperty(state, "enabled", {
+    enumerable: true,
+    configurable: true,
+    get: () => isPruneEnabled,
+    set: (isNext: boolean) => {
+      syncHook(isNext);
+    },
+  });
+  pruneWindow.__ytmdAdPrune = state;
+  syncHook(isEnabled);
 }
