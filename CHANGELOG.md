@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- perf: raise cache sizes and preconnect CDN origins
+- perf: skip hidden taskbar progress updates
+- perf: unhook ad-prune JSON.parse when disabled
+- perf: coalesce lyrics ResizeObserver onto rAF
+- perf: flush ai-label chips post-paint and coalesce bursts
+- perf: scope selection rule and extend content-visibility
+
 ## [v2027.101.0](https://github.com/RealWhyKnot/YTMDesktopPlus/releases/tag/v2027.101.0) - 2027-01-01
 
 - Stable build of v2027.101.0-beta.
