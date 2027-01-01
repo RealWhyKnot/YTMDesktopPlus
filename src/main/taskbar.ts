@@ -63,7 +63,10 @@ export function createTaskbarUpdater<TIcon = NativeImage>(deps: TaskbarUpdaterDe
       appliedButtons = null;
       appliedProgress = null;
       target.on("show", () => {
-        if (window === target && lastState) update(target, lastState);
+        if (window === target && lastState) {
+          appliedProgress = null;
+          update(target, lastState);
+        }
       });
     }
 
@@ -78,7 +81,7 @@ export function createTaskbarUpdater<TIcon = NativeImage>(deps: TaskbarUpdaterDe
       }
     }
 
-    if (deps.progressEnabled()) {
+    if (deps.progressEnabled() && target.isVisible()) {
       const frame = progressBarFrame(state);
       const key = `${frame.value}:${frame.mode}`;
       if (key !== appliedProgress) {
@@ -89,7 +92,9 @@ export function createTaskbarUpdater<TIcon = NativeImage>(deps: TaskbarUpdaterDe
   };
 
   const clearProgress = () => {
-    stallTasks.timeSync("taskbar setProgressBar", () => window?.setProgressBar(-1));
+    if (window?.isVisible()) {
+      stallTasks.timeSync("taskbar setProgressBar", () => window?.setProgressBar(-1));
+    }
     appliedProgress = null;
   };
 
