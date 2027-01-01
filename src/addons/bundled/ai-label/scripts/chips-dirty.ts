@@ -22,9 +22,30 @@ const HOST_SELECTOR = "div.title-column, span.substring-group, div.subtitle-cont
 const HOST_OR_CHIP_SELECTOR = `${HOST_SELECTOR}, .${CHIP_CLASS}`;
 const RELEVANT_DESCENDANT_SELECTOR = `${CONTAINER_OR_HEADER_SELECTOR}, ${ROW_OR_CARD_SELECTOR}, ${HOST_OR_CHIP_SELECTOR}`;
 const IGNORED_ROW_UI_SELECTOR =
-  "tp-yt-paper-ripple, yt-touch-feedback-shape, ytmusic-menu-renderer, ytmusic-like-button-renderer, ytmusic-play-button-renderer, ytmusic-item-thumbnail-overlay-renderer, ytmusic-thumbnail-renderer, tp-yt-paper-tooltip, yt-interaction, yt-icon, svg";
+  "tp-yt-paper-ripple, yt-touch-feedback-shape, ytmusic-menu-renderer, ytmusic-like-button-renderer, ytmusic-play-button-renderer, ytmusic-item-thumbnail-overlay-renderer, ytmusic-thumbnail-renderer, tp-yt-paper-tooltip, yt-interaction, yt-icon, svg, yt-button-shape, dom-if, dom-repeat, .left-items, .fixed-columns";
 const IGNORED_TRANSIENT_NODE_SELECTOR =
   "ytmusic-continuation-item-renderer, tp-yt-paper-spinner, tp-yt-paper-spinner-lite, tp-yt-paper-tooltip, yt-interaction, tp-yt-paper-ripple";
+const HEADER_OR_CARD_SHELF_SELECTOR = "ytmusic-immersive-header-renderer, ytmusic-responsive-header-renderer, ytmusic-card-shelf-renderer";
+const NON_CONTAINER_LEAF_TAGS = new Set([
+  "A",
+  "IMG",
+  "SVG",
+  "PATH",
+  "BUTTON",
+  "YT-ICON",
+  "YT-FORMATTED-STRING",
+  "YT-ATTRIBUTED-STRING",
+  "DOM-IF",
+  "DOM-REPEAT",
+  "TP-YT-PAPER-RIPPLE",
+  "TP-YT-PAPER-TOOLTIP",
+  "YT-TOUCH-FEEDBACK-SHAPE",
+  "YT-INTERACTION",
+]);
+
+function isLeafNonContainer(element: Element): boolean {
+  return NON_CONTAINER_LEAF_TAGS.has(element.tagName) || (element.tagName === "SPAN" && element.firstElementChild === null);
+}
 
 function isElementNode(node: unknown): node is Element {
   return (
@@ -204,7 +225,7 @@ function classifyHiddenAttribute(targets: DirtyTargets, target: Element): boolea
   }
   const row = target.closest("ytmusic-responsive-list-item-renderer");
   if (row) {
-    if (target === row || target.matches(HOST_OR_CHIP_SELECTOR) || target.querySelector(HOST_OR_CHIP_SELECTOR) !== null) {
+    if (target === row || target.matches(HOST_OR_CHIP_SELECTOR) || (!isLeafNonContainer(target) && target.querySelector(HOST_OR_CHIP_SELECTOR) !== null)) {
       targets.dirtyRows.add(row);
       return true;
     }
@@ -212,8 +233,15 @@ function classifyHiddenAttribute(targets: DirtyTargets, target: Element): boolea
   }
   const card = target.closest("ytmusic-two-row-item-renderer");
   if (card) {
-    if (target === card || target.matches(HOST_OR_CHIP_SELECTOR) || target.querySelector(HOST_OR_CHIP_SELECTOR) !== null) {
+    if (target === card || target.matches(HOST_OR_CHIP_SELECTOR) || (!isLeafNonContainer(target) && target.querySelector(HOST_OR_CHIP_SELECTOR) !== null)) {
       targets.dirtyCards.add(card);
+      return true;
+    }
+    return false;
+  }
+  if (isLeafNonContainer(target)) {
+    if (target.matches(HOST_OR_CHIP_SELECTOR)) {
+      targets.isFullDirty = true;
       return true;
     }
     return false;
@@ -250,51 +278,61 @@ function classifyQueueChildList(targets: DirtyTargets, record: MutationRecord): 
   return hasWork;
 }
 
-function classifyBrowseChildList(targets: DirtyTargets, record: MutationRecord): boolean {
-  let hasWork = false;
-  let hasOnlyIgnoredRemovals = true;
-  for (const node of record.removedNodes) {
-    if (!isIgnoredTransientNode(node)) {
-      hasOnlyIgnoredRemovals = false;
-      break;
-    }
-  }
-  let isOnlyItemAdditions = hasOnlyIgnoredRemovals && (record.addedNodes.length > 0 || record.removedNodes.length > 0);
-  if (isOnlyItemAdditions) {
-    for (const node of record.addedNodes) {
-      if (!isElementNode(node)) {
-        if (node.nodeType === 3 && (node.textContent ?? "").trim().length === 0) continue;
-        isOnlyItemAdditions = false;
-        break;
-      }
-      if (isIgnoredTransientNode(node)) continue;
-      if (node.matches(CONTAINER_OR_HEADER_SELECTOR) || node.querySelector(CONTAINER_OR_HEADER_SELECTOR) !== null) {
-        isOnlyItemAdditions = false;
-        break;
-      }
-      if (node.matches("ytmusic-responsive-list-item-renderer")) {
-        targets.dirtyRows.add(node);
-        hasWork = true;
-      } else if (node.matches("ytmusic-two-row-item-renderer")) {
-        targets.dirtyCards.add(node);
-        hasWork = true;
-      } else {
-        const nestedRows = node.querySelectorAll("ytmusic-responsive-list-item-renderer");
-        const nestedCards = node.querySelectorAll("ytmusic-two-row-item-renderer");
-        if (nestedRows.length === 0 && nestedCards.length === 0) {
-          isOnlyItemAdditions = false;
-          break;
-        }
-        for (const nestedRow of nestedRows) targets.dirtyRows.add(nestedRow);
-        for (const nestedCard of nestedCards) targets.dirtyCards.add(nestedCard);
-        hasWork = true;
-      }
-    }
-  }
-  if (!isOnlyItemAdditions) {
+function classifyBrowseChildList(targets: DirtyTargets, record: MutationRecord, target: Element): boolean {
+  if (target.closest(HEADER_OR_CARD_SHELF_SELECTOR) !== null) {
+    if (isIgnoredRowUiMutation(target, record)) return false;
     targets.isFullDirty = true;
     return true;
   }
+
+  let hasWork = false;
+  for (const node of record.removedNodes) {
+    if (!isElementNode(node) || isIgnoredTransientNode(node)) continue;
+    if (isLeafNonContainer(node)) {
+      if (node.matches(HOST_OR_CHIP_SELECTOR)) {
+        targets.isFullDirty = true;
+        return true;
+      }
+      continue;
+    }
+    if (node.matches(CONTAINER_OR_HEADER_SELECTOR) || node.querySelector(CONTAINER_OR_HEADER_SELECTOR) !== null) {
+      targets.isFullDirty = true;
+      return true;
+    }
+    if (node.matches(HOST_OR_CHIP_SELECTOR)) {
+      targets.isFullDirty = true;
+      return true;
+    }
+  }
+
+  for (const node of record.addedNodes) {
+    if (!isElementNode(node) || isIgnoredTransientNode(node)) continue;
+    if (isLeafNonContainer(node)) {
+      if (node.matches(HOST_OR_CHIP_SELECTOR)) {
+        targets.isFullDirty = true;
+        return true;
+      }
+      continue;
+    }
+    if (node.matches(CONTAINER_OR_HEADER_SELECTOR) || node.querySelector(CONTAINER_OR_HEADER_SELECTOR) !== null) {
+      targets.isFullDirty = true;
+      return true;
+    }
+    if (node.matches("ytmusic-responsive-list-item-renderer")) {
+      targets.dirtyRows.add(node);
+      hasWork = true;
+    } else if (node.matches("ytmusic-two-row-item-renderer")) {
+      targets.dirtyCards.add(node);
+      hasWork = true;
+    } else {
+      const nestedRows = node.querySelectorAll("ytmusic-responsive-list-item-renderer");
+      const nestedCards = node.querySelectorAll("ytmusic-two-row-item-renderer");
+      for (const nestedRow of nestedRows) targets.dirtyRows.add(nestedRow);
+      for (const nestedCard of nestedCards) targets.dirtyCards.add(nestedCard);
+      if (nestedRows.length > 0 || nestedCards.length > 0) hasWork = true;
+    }
+  }
+
   return hasWork;
 }
 
@@ -364,8 +402,152 @@ export function classifyChipMutations(targets: DirtyTargets, records: readonly M
       continue;
     }
 
-    if (classifyBrowseChildList(targets, record)) hasWork = true;
+    if (classifyBrowseChildList(targets, record, target)) hasWork = true;
     if (targets.isFullDirty) return true;
   }
   return hasWork;
+}
+
+const BURST_WINDOW_MS = 100;
+const BURST_DEBOUNCE_MS = 80;
+const BURST_MAX_WAIT_MS = 240;
+
+export type ChipScheduler = {
+  schedule(): void;
+  cancel(): void;
+  resetBurst(): void;
+  markPending(): void;
+  flushPendingIfVisible(): void;
+};
+
+function nowMs(): number {
+  return typeof performance !== "undefined" ? performance.now() : Date.now();
+}
+
+export function createChipScheduler(isDisposed: () => boolean, onFlush: () => void): ChipScheduler {
+  let rafId: number | null = null;
+  let postFrameTimer: ReturnType<typeof setTimeout> | null = null;
+  let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+  let isQueued = false;
+  let microtaskGeneration = 0;
+  let isPendingWhileHidden = false;
+  let lastFlushAt = 0;
+  let recentFlushes = 0;
+  let burstStartedAt = 0;
+
+  const clearDebounce = () => {
+    if (debounceTimer !== null) {
+      clearTimeout(debounceTimer);
+      debounceTimer = null;
+    }
+  };
+
+  const cancel = () => {
+    clearDebounce();
+    if (postFrameTimer !== null) {
+      clearTimeout(postFrameTimer);
+      postFrameTimer = null;
+    }
+    if (rafId !== null && typeof window.cancelAnimationFrame === "function") {
+      window.cancelAnimationFrame(rafId);
+    }
+    rafId = null;
+    isQueued = false;
+    microtaskGeneration++;
+    isPendingWhileHidden = false;
+  };
+
+  const resetBurst = () => {
+    clearDebounce();
+    recentFlushes = 0;
+    burstStartedAt = 0;
+  };
+
+  const flush = () => {
+    rafId = null;
+    postFrameTimer = null;
+    isQueued = false;
+    if (isDisposed()) return;
+    if (isViewHidden()) {
+      isPendingWhileHidden = true;
+      return;
+    }
+    isPendingWhileHidden = false;
+    const now = nowMs();
+    recentFlushes = now - lastFlushAt <= BURST_WINDOW_MS ? recentFlushes + 1 : 1;
+    lastFlushAt = now;
+    burstStartedAt = 0;
+    onFlush();
+  };
+
+  const scheduleFrame = () => {
+    clearDebounce();
+    if (typeof window.requestAnimationFrame === "function") {
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        if (isDisposed()) return;
+        postFrameTimer = setTimeout(() => {
+          postFrameTimer = null;
+          flush();
+        }, 0);
+      });
+    } else {
+      isQueued = true;
+      const generation = microtaskGeneration;
+      queueMicrotask(() => {
+        if (generation !== microtaskGeneration) return;
+        flush();
+      });
+    }
+  };
+
+  const schedule = () => {
+    if (isDisposed() || rafId !== null || postFrameTimer !== null || isQueued) return;
+    if (isViewHidden()) {
+      clearDebounce();
+      isPendingWhileHidden = true;
+      return;
+    }
+    const now = nowMs();
+    if (burstStartedAt === 0 && now - lastFlushAt > BURST_WINDOW_MS) {
+      resetBurst();
+    } else if (recentFlushes >= 2 || burstStartedAt !== 0) {
+      if (burstStartedAt === 0) burstStartedAt = now;
+      const remaining = BURST_MAX_WAIT_MS - (now - burstStartedAt);
+      if (remaining > 0) {
+        clearDebounce();
+        debounceTimer = setTimeout(
+          () => {
+            debounceTimer = null;
+            if (isDisposed()) return;
+            if (isViewHidden()) {
+              isPendingWhileHidden = true;
+              return;
+            }
+            if (rafId === null && postFrameTimer === null && !isQueued) scheduleFrame();
+          },
+          Math.min(BURST_DEBOUNCE_MS, remaining)
+        );
+        return;
+      }
+      clearDebounce();
+    }
+    scheduleFrame();
+  };
+
+  return {
+    schedule,
+    cancel,
+    resetBurst,
+    markPending: () => {
+      isPendingWhileHidden = true;
+    },
+    flushPendingIfVisible: () => {
+      if (!isViewHidden() && isPendingWhileHidden) {
+        isPendingWhileHidden = false;
+        resetBurst();
+        schedule();
+      }
+    },
+  };
 }
