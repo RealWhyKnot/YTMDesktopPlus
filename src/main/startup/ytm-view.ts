@@ -1,4 +1,5 @@
 import { createYtmContentsView, destroyYtmView, detachYtmView } from "../windows/ytm-view-lifecycle";
+import { isWindowShown } from "../windows/visibility-trim";
 import { app, dialog, Menu, type WebContentsView } from "electron";
 import log from "electron-log";
 import path from "path";
@@ -91,6 +92,8 @@ export function createYtmView(context: MainContext): void {
       },
     })
   );
+  const { mainWindow } = context;
+  view.setVisible(mainWindow !== null && !mainWindow.isDestroyed() && isWindowShown(mainWindow));
   context.ytmView = view;
   context.companionServer.provide(context.store, context.memoryStore, context.ytmView);
   context.ratioVolume.provide(context.ytmView);

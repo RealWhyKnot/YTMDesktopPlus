@@ -52,9 +52,14 @@ function focusAttachedView(window: BrowserWindow): void {
 }
 
 export function setYtmViewParked(window: BrowserWindow, view: WebContentsView, isParked: boolean): void {
-  if (!attachedViews.get(window)?.has(view) || parkedViews.has(view) === isParked) return;
+  const owner = owners.get(view);
+  if (!attachedViews.has(window) || (owner && owner !== window)) return;
   const contents = contentsOf(view);
-  if (contents && !contents.isDestroyed()) contents.send("ytmView:visibilityChanged", !isParked);
+  if (!contents || contents.isDestroyed()) return;
+  const wasParked = owner ? parkedViews.has(view) : !view.getVisible();
+  if (wasParked === isParked) return;
+  contents.send("ytmView:visibilityChanged", !isParked);
+  if (!owner) return;
   if (isParked) {
     parkedViews.add(view);
     window.contentView.removeChildView(view);

@@ -24,9 +24,13 @@ export function trimWebContentsMemory(contents: TrimmableContents | null | undef
   contents.send(MEMORY_TRIM_CHANNEL);
 }
 
+export function isWindowShown(window: Pick<VisibilityWindow, "isVisible" | "isMinimized">): boolean {
+  return window.isVisible() && !window.isMinimized();
+}
+
 export function syncYtmViewVisibility(mainWindow: VisibilityWindow | null, ytmView: VisibilityView | null, isPlaybackActive = true): void {
   if (mainWindow === null || ytmView === null || mainWindow.isDestroyed() || ytmView.webContents.isDestroyed()) return;
-  const isShown = mainWindow.isVisible() && !mainWindow.isMinimized();
+  const isShown = isWindowShown(mainWindow);
   ytmView.setVisible(isShown);
   ytmView.webContents.setBackgroundThrottling?.(!isShown && !isPlaybackActive);
   if (isShown) {

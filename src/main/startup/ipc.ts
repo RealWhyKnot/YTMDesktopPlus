@@ -1,5 +1,5 @@
 import { attachYtmView } from "../windows/ytm-view-lifecycle";
-import { trimWebContentsMemory } from "../windows/visibility-trim";
+import { isWindowShown, trimWebContentsMemory } from "../windows/visibility-trim";
 import { app, autoUpdater, dialog, ipcMain, safeStorage, session, shell } from "electron";
 import log from "electron-log";
 import path from "path";
@@ -73,7 +73,7 @@ export function installApplicationIpc(context: MainContext) {
       log.info("YTM view loaded");
       attachYtmView(context.mainWindow, context.ytmView);
       syncMainViewVisibility(context);
-      if (context.mainWindow.isVisible() && !context.mainWindow.isMinimized()) {
+      if (isWindowShown(context.mainWindow)) {
         trimWebContentsMemory(context.mainWindow.webContents);
       }
       if (process.env.NODE_ENV === "development" && !isTestRun()) {
