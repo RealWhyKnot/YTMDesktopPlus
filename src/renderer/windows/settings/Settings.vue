@@ -169,8 +169,8 @@ const themeError = ref<string | null>(null);
 let isThemesLoaded = false;
 let themesGeneration = 0;
 
-async function ensureThemesLoaded() {
-  if (isThemesLoaded || !window.ytmd.themes) return;
+async function ensureThemesLoaded(shouldReload = false) {
+  if ((isThemesLoaded && !shouldReload) || !window.ytmd.themes) return;
   isThemesLoaded = true;
   const generation = ++themesGeneration;
   const loaded = await window.ytmd.themes.getAll();
@@ -180,16 +180,10 @@ async function ensureThemesLoaded() {
 }
 
 async function runThemeAction(action: () => Promise<{ ok: boolean; reason?: string }>) {
+  const generation = themesGeneration;
   const result = await action();
   themeError.value = result.ok || result.reason === "cancelled" ? null : (result.reason ?? "that did not work");
-  if (window.ytmd.themes) {
-    isThemesLoaded = true;
-    const generation = ++themesGeneration;
-    const loaded = await window.ytmd.themes.getAll();
-    if (generation === themesGeneration) {
-      themes.value = loaded;
-    }
-  }
+  if (generation === themesGeneration) await ensureThemesLoaded(true);
 }
 
 async function setActiveTheme(id: string | null, season?: SeasonChoice) {

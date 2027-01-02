@@ -3,11 +3,19 @@ import { computed } from "vue";
 import logo from "~assets/icons/ytmd_48.png";
 import seasons from "~shared/themes/seasons.json";
 import { isSeasonChoice } from "~shared/themes/seasons";
+import type { ThemeDescriptor } from "~shared/themes/sdk";
 import UiIcon from "../../../components/UiIcon.vue";
 import { useSettingsShell } from "../context";
 
 const shell = useSettingsShell();
 const themes = shell.themes;
+const photographs = import.meta.glob<string>("../../../../assets/themes/*.webp", { eager: true, import: "default", query: "?url&no-inline" });
+
+function photograph(theme: ThemeDescriptor) {
+  if (theme.origin !== "bundled") return undefined;
+  const scene = theme.seasonal?.current ?? theme.manifest.id;
+  return photographs[`../../../../assets/themes/${scene}.webp`];
+}
 
 const active = computed(() => themes.value.find((theme) => theme.active) ?? null);
 const calendarTheme = computed(() => themes.value.find((theme) => theme.state === "ok" && theme.seasonal));
@@ -61,7 +69,8 @@ function asSentence(text: string | null | undefined): string {
         <template v-if="calendarTheme?.seasonal">
           <label class="theme-card" :title="calendarTheme.manifest.description">
             <input type="radio" name="appearance" :checked="calendarTheme.active" @change="shell.setActiveTheme(calendarTheme.manifest.id)" />
-            <span class="sleeve" :style="calendarTheme.previewTokens" aria-hidden="true"><span class="mark"></span></span>
+            <img v-if="photograph(calendarTheme)" class="season-photo" :src="photograph(calendarTheme)" width="28" height="20" alt="" />
+            <span v-else class="sleeve" :style="calendarTheme.previewTokens" aria-hidden="true"><span class="mark"></span></span>
             <span class="name">{{ calendarTheme.manifest.name }}</span>
           </label>
           <select
@@ -81,10 +90,10 @@ function asSentence(text: string | null | undefined): string {
       <details class="tools">
         <summary>Manage themes</summary>
         <div class="header-actions">
-          <button @click="shell.createTheme()"><UiIcon name="add" />New theme</button>
-          <button @click="shell.installThemeFromFile()"><UiIcon name="archive" />Install from file</button>
-          <button @click="shell.rescanThemes()"><UiIcon name="refresh" />Rescan</button>
-          <button @click="shell.openThemesFolder()"><UiIcon name="folder_open" />Open themes folder</button>
+          <button type="button" @click="shell.createTheme()"><UiIcon name="add" />New theme</button>
+          <button type="button" @click="shell.installThemeFromFile()"><UiIcon name="archive" />Install ZIP</button>
+          <button type="button" @click="shell.rescanThemes()"><UiIcon name="refresh" />Rescan</button>
+          <button type="button" @click="shell.openThemesFolder()"><UiIcon name="folder_open" />Open folder</button>
         </div>
         <div v-if="active" class="active-actions">
           <p class="active-name">
@@ -92,8 +101,8 @@ function asSentence(text: string | null | undefined): string {
             <UiIcon v-if="active.watching" class="watching" name="visibility" title="Live reloading while you edit" />
           </p>
           <div class="header-actions">
-            <button @click="shell.duplicateTheme(active.manifest.id)"><UiIcon name="content_copy" />Duplicate to edit</button>
-            <button @click="shell.exportTheme(active.manifest.id)"><UiIcon name="ios_share" />Export as zip</button>
+            <button type="button" @click="shell.duplicateTheme(active.manifest.id)"><UiIcon name="content_copy" />Duplicate</button>
+            <button type="button" @click="shell.exportTheme(active.manifest.id)"><UiIcon name="ios_share" />Export ZIP</button>
           </div>
         </div>
       </details>
@@ -107,7 +116,10 @@ function asSentence(text: string | null | undefined): string {
     <div class="grid">
       <label v-for="theme in usable" :key="theme.manifest.id" class="theme-card" :title="theme.manifest.description">
         <input type="radio" name="appearance" :checked="theme.active" @change="shell.setActiveTheme(theme.manifest.id)" />
-        <img v-if="theme.previewDataUrl" class="preview" :src="theme.previewDataUrl" alt="" />
+        <span v-if="photograph(theme)" class="photograph" aria-hidden="true">
+          <img :src="photograph(theme)" width="288" height="162" alt="" />
+        </span>
+        <img v-else-if="theme.previewDataUrl" class="preview" :src="theme.previewDataUrl" alt="" />
         <span v-else-if="theme.previewTokens" class="sleeve" :style="theme.previewTokens" aria-hidden="true"><span class="mark"></span></span>
         <span
           v-else
@@ -139,24 +151,25 @@ function asSentence(text: string | null | undefined): string {
 <style scoped>
 .themes-tab {
   min-width: 0;
-  max-width: clamp(640px, 100vh, 960px);
+  max-width: clamp(640px, 108vh, 1200px);
   border: 0;
   padding: 0;
   margin: 0 auto;
 }
 
 .header-actions button {
+  margin: 0;
+  background: transparent;
+  border: 1px solid var(--border);
   color: var(--text);
   font-family: inherit;
   min-height: 36px;
-}
-
-.header-actions button:hover {
-  background-color: var(--bg-control-hover);
+  justify-content: center;
 }
 
 .themes-header {
-  display: flow-root;
+  display: grid;
+  gap: var(--space-sm);
   margin-block: var(--space-sm);
 }
 
@@ -170,12 +183,16 @@ function asSentence(text: string | null | undefined): string {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
-  border-left: 3px solid var(--danger);
   background-color: var(--bg-raised);
   border-radius: var(--radius);
   padding: var(--space-sm) var(--space-md);
   margin: 0 0 var(--space-md) 0;
-  color: var(--text-muted);
+  color: var(--text);
+}
+
+.theme-error .material-symbols-outlined {
+  color: var(--danger);
+  flex-shrink: 0;
 }
 
 .theme-error-text {
@@ -191,13 +208,7 @@ function asSentence(text: string | null | undefined): string {
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(130px, 100%), 1fr));
-  gap: var(--space-sm);
-}
-
-@media (width >= 800px) {
-  .grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+  gap: calc(var(--space-sm) + var(--space-xs)) var(--space-sm);
 }
 
 .tools summary {
@@ -209,7 +220,7 @@ function asSentence(text: string | null | undefined): string {
   font-size: calc(14rem / var(--font-size-reference));
   width: fit-content;
   line-height: calc(20 / 14);
-  margin-left: auto;
+  box-sizing: border-box;
 }
 
 .tools:not([open]) :is(.header-actions, .active-actions) {
@@ -217,9 +228,7 @@ function asSentence(text: string | null | undefined): string {
 }
 
 .tools[open] > .header-actions {
-  clear: both;
   margin-top: var(--space-sm);
-  justify-content: flex-end;
 }
 
 .theme-card input {
@@ -253,10 +262,9 @@ function asSentence(text: string | null | undefined): string {
 }
 
 .quick-choices {
-  float: inline-start;
   display: flex;
   align-items: center;
-  gap: calc(var(--space-sm) + var(--space-xs));
+  gap: var(--space-sm);
   flex-wrap: wrap;
 }
 
@@ -276,8 +284,8 @@ function asSentence(text: string | null | undefined): string {
 .quick-choices .theme-card {
   box-sizing: border-box;
   flex-direction: row;
+  justify-content: center;
   min-height: 36px;
-  padding-inline: var(--space-sm);
   gap: var(--space-sm);
   background: var(--bg-control);
 }
@@ -287,6 +295,29 @@ function asSentence(text: string | null | undefined): string {
 .themes-tab .theme-card:has(:focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+.season-photo {
+  border-radius: var(--space-xs);
+  object-fit: cover;
+}
+
+.photograph {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  max-height: max(80px, 25vh - 67px);
+  overflow: clip;
+  border-radius: var(--radius);
+  pointer-events: none;
+  background: var(--bg-control);
+}
+
+.photograph img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .preview,
@@ -336,6 +367,14 @@ function asSentence(text: string | null | undefined): string {
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .photograph img {
+    transition: transform var(--motion-slow) var(--ease);
+  }
+
+  .theme-card:hover .photograph img {
+    transform: scale(1.045);
+  }
+
   .theme-card:hover .mark {
     transform: var(--ytmd-lift);
   }
@@ -385,6 +424,55 @@ function asSentence(text: string | null | undefined): string {
   border-top: 1px solid var(--border);
 }
 
+@media (width >= 800px) {
+  .grid,
+  .themes-header,
+  .header-actions,
+  .active-actions {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .quick-choices {
+    grid-area: 1 / 1 / 2 / 4;
+    display: grid;
+    grid-template-columns: subgrid;
+    align-self: start;
+    z-index: 1;
+  }
+
+  .quick-choices select {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .tools {
+    grid-area: 1 / 1 / 2 / -1;
+  }
+
+  .tools summary {
+    width: calc((100% - 3 * var(--space-sm)) / 4);
+    text-align: center;
+    margin-left: auto;
+    padding-inline: var(--space-xs);
+  }
+
+  .active-name {
+    grid-column: span 2;
+  }
+
+  .active-actions .header-actions {
+    grid-column: span 2;
+    grid-template-columns: subgrid;
+  }
+
+  .header-actions button {
+    width: 100%;
+    max-width: 12rem;
+    justify-self: center;
+  }
+}
+
 .broken {
   margin-top: var(--space-lg);
 }
@@ -403,16 +491,12 @@ function asSentence(text: string | null | undefined): string {
   font-size: calc(13rem / var(--font-size-reference));
 }
 
-.theme-error .material-symbols-outlined {
-  color: var(--danger);
-  flex-shrink: 0;
-}
-
 @media (hover: hover) {
   .themes-tab .theme-card:hover {
     border-color: var(--border-strong);
   }
 
+  .header-actions button:hover,
   .tools summary:hover {
     background-color: var(--bg-control-hover);
   }
