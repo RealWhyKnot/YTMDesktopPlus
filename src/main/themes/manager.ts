@@ -305,28 +305,24 @@ export class ThemeManager {
     return bundleThemeFile(baseDir, name).css;
   }
 
-  private collect(
-    theme: LoadedTheme | null,
-    fields: StyleField[]
-  ): { css: string; rawCss: string; rawParts: string[]; warnings: string[]; trackedFiles: string[] } {
-    if (!theme?.scan.manifest) return { css: "", rawCss: "", rawParts: [], warnings: [], trackedFiles: [] };
-    const parts: string[] = [];
+  private collect(theme: LoadedTheme | null, field: StyleField) {
+    const bundles: BundledCss[] = [];
     const rawParts: string[] = [];
     const warnings: string[] = [];
     const trackedFiles: string[] = [];
-    const isCacheable = theme.scan.origin === "bundled" && this.services.watchBundled !== true;
-    for (const field of fields) {
+    if (theme?.scan.manifest) {
+      const isCacheable = theme.scan.origin === "bundled" && this.services.watchBundled !== true;
       for (const relative of theme.scan.manifest[field] ?? []) {
         const absolute = path.resolve(theme.scan.dir, relative);
         if (!path.relative(theme.scan.dir, absolute).startsWith("..")) trackedFiles.push(absolute);
-        const entry = this.readCachedBundle(theme.scan.dir, relative, true, isCacheable);
-        parts.push(entry.bundled.css);
-        rawParts.push(entry.raw);
-        warnings.push(...entry.bundled.warnings);
-        if (entry.bundled.dependencies) trackedFiles.push(...entry.bundled.dependencies);
+        const { raw, bundled } = this.readCachedBundle(theme.scan.dir, relative, true, isCacheable);
+        bundles.push(bundled);
+        rawParts.push(raw);
+        warnings.push(...bundled.warnings);
+        if (bundled.dependencies) trackedFiles.push(...bundled.dependencies);
       }
     }
-    return { css: parts.join("\n"), rawCss: rawParts.join("\n"), rawParts, warnings, trackedFiles };
+    return { css: bundles.map((bundle) => bundle.css).join("\n"), rawParts, bundles, warnings, trackedFiles };
   }
 
   private scheduleCalendar(now: Date): void {
@@ -380,9 +376,9 @@ export class ThemeManager {
 
     const base = baseLayer ?? this.baseLayerCache ?? this.loadBaseLayer();
     this.baseLayerCache = base;
-    const shared = this.collect(active, ["styles"]);
-    const app = this.collect(active, ["appStyles"]);
-    const ytm = this.collect(active, ["ytmStyles"]);
+    const shared = this.collect(active, "styles");
+    const app = this.collect(active, "appStyles");
+    const ytm = this.collect(active, "ytmStyles");
 
     let ytmUserCss = "";
     let sharedForYtm = shared.css;
@@ -395,7 +391,7 @@ export class ThemeManager {
       };
       const ownTokens: ThemeTokens = {
         ...appAndSharedTokens,
-        ...parseTokens(ytm.css),
+        ...parseTokens(active.scan.origin === "bundled" && !ytm.warnings.length ? ytm.rawParts.join("\n") : ytm.css),
       };
       active.descriptor.warnings = contrastWarningsFromTokens(
         active.scan,
@@ -408,20 +404,9 @@ export class ThemeManager {
       active.descriptor.watching = active.descriptor.origin === "user" || this.services.watchBundled === true;
       active.isDescribed = true;
 
-      const rawYtmUserCss = (base.ytmUserCss ??= this.baseFile("ytm.user.css"));
-      ({ ytmUserCss, sharedForYtm, sharedForApp, ytmForPage } = scopeThemeCss({
-        baseAppCss: base.appCss,
-        baseYtmTokensCss: base.ytmTokensCss,
-        rawYtmUserCss,
-        sharedCss: shared.css,
-        sharedRawCss: shared.rawCss,
-        sharedRawParts: shared.rawParts,
-        appRawCss: app.rawCss,
-        appRawParts: app.rawParts,
-        ytmCss: ytm.css,
-        ytmRawCss: ytm.rawCss,
-        ytmRawParts: ytm.rawParts,
-      }));
+      const rawYtmUserCss = (base.ytmUserCss ??= [this.baseFile("ytm-palette.user.css"), this.baseFile("ytm.user.css")].join("\n"));
+      const shouldCache = this.isCatalogScanned && !active.descriptor.watching;
+      ({ ytmUserCss, sharedForYtm, sharedForApp, ytmForPage } = scopeThemeCss(base, rawYtmUserCss, shared, app, ytm, shouldCache));
     }
 
     const addonUiCss = (base.addonUiCss ??= this.baseFile("addon-ui.css"));
@@ -449,8 +434,10 @@ export class ThemeManager {
     }
 
     if (this.services.watchBundled !== true && !this.isCatalogScanned) this.bundledFileCache.clear();
-    base.ytmUserCss = null;
-    base.addonUiCss = null;
+    if (!this.isCatalogScanned || this.services.watchBundled) {
+      base.ytmUserCss = null;
+      base.addonUiCss = null;
+    }
 
     this.watchActive(active);
     this.emitChanged();

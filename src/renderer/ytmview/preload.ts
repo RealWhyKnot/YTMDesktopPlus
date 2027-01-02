@@ -185,6 +185,9 @@ const startHooking = async () => {
     }
   });
 
+  await optionalModule("style-sheet", () => createStyleSheet());
+  await optionalModule("theme", () => createThemeStyleSheet());
+
   const prefetchedIpc = Promise.all([
     invokeValue("ytmView:getIntegrationScripts", recordOf(recordOf(isString))),
     store.get("state"),
@@ -262,8 +265,6 @@ const startHooking = async () => {
     }
   });
 
-  await optionalModule("style-sheet", () => createStyleSheet());
-  await optionalModule("theme", () => createThemeStyleSheet());
   await optionalModule("navigation-arrows", () => createNavigationMenuArrows());
   await optionalModule("keyboard-navigation", () => createKeyboardNavigation());
   await Promise.all([

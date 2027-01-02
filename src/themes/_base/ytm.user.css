@@ -1,58 +1,3 @@
-:root {
-  --ytmusic-background: var(--ytmd-bg);
-  --ytmusic-general-background-a: var(--ytmd-surface);
-  --ytmusic-general-background-c: var(--ytmd-bg);
-  --ytmusic-nav-bar: var(--ytmd-bg);
-  --ytmusic-detail-header: var(--ytmd-bg);
-  --ytmusic-player-page-background: var(--ytmd-bg);
-  --ytmusic-player-bar-background: var(--ytmd-surface);
-  --ytmusic-search-background: var(--ytmd-elevated);
-  --ytmusic-text-primary: var(--ytmd-text);
-  --ytmusic-text-secondary: var(--ytmd-text-muted);
-  --ytmusic-text-disabled: var(--ytmd-text-faint);
-  --ytmusic-text-primary-inverse: var(--ytmd-bg);
-  --ytmusic-overlay-text-primary: var(--ytmd-text);
-  --ytmusic-overlay-text-secondary: var(--ytmd-text-muted);
-  --ytmusic-overlay-text-disabled: var(--ytmd-text-faint);
-  --ytmusic-search-box-text-secondary: var(--ytmd-text-muted);
-  --ytmusic-search-suggestion-text-secondary: var(--ytmd-text-muted);
-  --ytmusic-guide-signin-promo-text-secondary: var(--ytmd-text-muted);
-  --ytmusic-inactive-tab: var(--ytmd-text-muted);
-  --ytmusic-icon-inactive: var(--ytmd-icon);
-  --ytmusic-icon-disabled: var(--ytmd-icon-muted);
-  --disabled-text-color: var(--ytmd-icon-muted);
-  --ytmusic-search-suggestion-icon-color: var(--ytmd-icon);
-  --ytmusic-setting-item-toggle-inactive-button: var(--ytmd-icon);
-  --ytmusic-call-to-action: var(--ytmd-accent);
-  --ytmusic-focus-active: var(--ytmd-accent);
-  --ytmusic-search-suggestion-focus-active: var(--ytmd-accent);
-  --ytmusic-setting-item-toggle-active: var(--ytmd-accent);
-  --ytmusic-divider: var(--ytmd-border);
-  --ytmusic-guide-divider: var(--ytmd-border);
-  --ytmusic-search-border: var(--ytmd-border);
-  --ytmusic-search-bar-border-bauhaus: var(--ytmd-border);
-  --ytmusic-player-bar-container-color: var(--ytmd-border);
-  --ytmusic-progress-container: var(--ytmd-border);
-  --ytmusic-ten-percent-layer: var(--ytmd-hover);
-  --ytmusic-guide-hover: var(--ytmd-hover);
-  --ytmusic-menu-item-hover-background-color: var(--ytmd-hover);
-  --ytmusic-menu-item-focus-background-color: var(--ytmd-hover);
-  --ytmusic-badge-chip-background: var(--ytmd-hover);
-  --ytmusic-badge-chip-inactive-hover: var(--ytmd-hover);
-  --ytmusic-explore-chip-background: var(--ytmd-hover);
-  --ytmusic-search-suggestion-focus-active-background: var(--ytmd-hover);
-  --ytmusic-search-bar-background-bauhaus: var(--ytmd-hover);
-  --ytmd-nav-icon: var(--ytmd-icon);
-  --ytmd-nav-icon-hover: var(--ytmd-text);
-  --ytmd-control-active: var(--ytmd-accent);
-  --ytmusic-player-bar-ink-color: var(--ytmd-text-muted);
-  --ytmusic-player-bar-disabled-secondary-color: var(--ytmd-text-faint);
-  --ytmusic-player-bar-repeat-disabled: var(--ytmd-text-faint);
-  --ytmusic-play-pause-button-background: var(--ytmd-text);
-  --ytmusic-guide-entry-focus-border: var(--ytmd-text);
-  --ytmusic-setting-item-toggle-inactive-bar: var(--ytmd-text);
-}
-
 html {
   color-scheme: var(--ytmd-scheme, dark);
 }
@@ -368,10 +313,14 @@ ytmusic-player-queue-item[selected] {
   ytmusic-app-layout > #content::after,
   ytmusic-player-page:not([is-fullscreen])::before,
   ytmusic-player-page:not([is-fullscreen])::after {
+    --ytmd-left: var(--ytmusic-guide-width, 0px);
+    --ytmd-top: var(--ytmusic-nav-bar-height, 0px);
+    --ytmd-bottom: var(--ytmusic-player-bar-height, 0px);
+
     content: "";
     position: fixed;
-    inset-block: var(--ytmusic-nav-bar-height, 0) var(--ytmusic-player-bar-height, 0);
-    inset-inline: var(--ytmusic-guide-width, 0) 0;
+    inset-block: var(--ytmd-top) var(--ytmd-bottom);
+    inset-inline: var(--ytmd-left) 0;
     z-index: -1;
     pointer-events: none;
     contain: strict;
@@ -379,13 +328,16 @@ ytmusic-player-queue-item[selected] {
 
   ytmusic-player-page:not([is-fullscreen])::before,
   ytmusic-player-page:not([is-fullscreen])::after {
+    --ytmd-left: 0px;
+    --ytmd-top: 0px;
+    --ytmd-bottom: 0px;
+
     position: absolute;
-    inset: 0;
   }
 
   ytmusic-app-layout::before,
   ytmusic-player-page:not([is-fullscreen]) {
-    background: linear-gradient(color-mix(in srgb, var(--bg) 18%, transparent) 0 100%), var(--ytmd-scene) !important;
+    background: var(--ytmd-backlight, linear-gradient(color-mix(in srgb, var(--bg) 18%, transparent) 0 100%), var(--ytmd-scene)) !important;
   }
 
   ytmusic-app-layout > #content::before,
@@ -407,12 +359,34 @@ ytmusic-player-queue-item[selected] {
     }
   }
 
+  @container style(--ytmd-backlight) {
+    ytmusic-app-layout > #content::after,
+    ytmusic-player-page:not([is-fullscreen])::after {
+      content: "";
+      background: linear-gradient(color-mix(in srgb, var(--bg) 18%, transparent) 0 100%), var(--ytmd-scene);
+    }
+  }
+
+  @container style(--ytmd-path) {
+    ytmusic-app-layout > #content::before,
+    ytmusic-player-page:not([is-fullscreen])::before {
+      width: calc((100% - var(--ytmd-left, 0px)) * var(--ytmd-width, 1));
+      height: calc((100% - var(--ytmd-top, 0px) - var(--ytmd-bottom, 0px)) * var(--ytmd-height, 1));
+      margin: var(--ytmd-align, auto);
+      transform-origin: var(--ytmd-origin, center);
+    }
+  }
+
   @container style(--ytmd-cycle) {
     @media (prefers-reduced-motion: no-preference) {
       ytmusic-app-layout > #content::before,
       ytmusic-player-page:not([is-fullscreen])::before {
         will-change: transform;
       }
+    }
+
+    ytmusic-app-layout[player-page-open] ytmusic-player-page:not([is-fullscreen]) {
+      overflow: clip;
     }
 
     ytmusic-app-layout[player-page-open]::before,
@@ -462,6 +436,27 @@ ytmusic-player-queue-item[selected] {
         }
       }
     }
+  }
+}
+
+@container style(--ytmd-path: reels) {
+  ytmusic-app-layout > #content::before,
+  ytmusic-app-layout > #content::after,
+  ytmusic-player-page:not([is-fullscreen])::before,
+  ytmusic-player-page:not([is-fullscreen])::after {
+    content: "";
+    width: calc((100% - var(--ytmd-left, 0px)) * var(--ytmd-width));
+    height: auto;
+    aspect-ratio: 1;
+    margin: auto;
+    background: var(--ytmd-light);
+    opacity: 1;
+    translate: var(--ytmd-pan);
+  }
+
+  ytmusic-app-layout > #content::before,
+  ytmusic-player-page:not([is-fullscreen])::before {
+    translate: calc(-1 * var(--ytmd-pan));
   }
 }
 

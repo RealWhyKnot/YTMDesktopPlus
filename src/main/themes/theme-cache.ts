@@ -8,7 +8,7 @@ import { SLEEVE_PREVIEW_TOKENS } from "./scope-css";
 import type { ThemeScan } from "./loader";
 
 const THEME_CACHE_VERSION = 2;
-const BASE_LAYER_FILES = ["app.css", "ytm-tokens.css", "ytm.user.css", "addon-ui.css"] as const;
+const BASE_LAYER_FILES = ["app.css", "ytm-tokens.css", "ytm-palette.user.css", "ytm.user.css", "addon-ui.css"] as const;
 const PREVIEW_TOKENS = new Set([
   "--bg",
   "--bg-raised",
@@ -238,14 +238,7 @@ export function writeThemeCache(cacheFile: string, entry: Omit<ThemeCacheEntry, 
 
 export function buildThemeTrackedPaths(bundledThemesDir: string, baseLayerFolder: string, themeDir: string, stylePaths: readonly string[]): string[] {
   const baseDir = path.join(bundledThemesDir, baseLayerFolder);
-  return [
-    path.join(baseDir, "app.css"),
-    path.join(baseDir, "ytm-tokens.css"),
-    path.join(baseDir, "ytm.user.css"),
-    path.join(baseDir, "addon-ui.css"),
-    path.join(themeDir, "theme.json"),
-    ...stylePaths,
-  ];
+  return [...BASE_LAYER_FILES.map((name) => path.join(baseDir, name)), path.join(themeDir, "theme.json"), ...stylePaths];
 }
 
 export function defaultPageTokensFromBase(appTokens: ThemeTokens, ytmTokens: ThemeTokens): string {

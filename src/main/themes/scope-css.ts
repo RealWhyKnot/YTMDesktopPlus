@@ -1,4 +1,4 @@
-import { stripAtProperties, stripRootDeclarations, stripTitleOnlyFontFaces } from "./css-bundle";
+import { stripAtProperties, stripRootDeclarations, stripTitleOnlyFontFaces, type BundledCss } from "./css-bundle";
 import {
   findMatchingBrace,
   findNextRuleEnd,
@@ -28,6 +28,12 @@ const APP_EXCLUDED_SCENE_TOKENS = new Set([
   "--ytmd-sway",
   "--ytmd-rise",
   "--ytmd-flow",
+  "--ytmd-path",
+  "--ytmd-backlight",
+  "--ytmd-width",
+  "--ytmd-height",
+  "--ytmd-align",
+  "--ytmd-origin",
   ...SLEEVE_PREVIEW_TOKENS,
 ]);
 
@@ -161,30 +167,34 @@ export type ScopedThemeCss = {
   ytmForPage: string;
 };
 
-export function scopeThemeCss(input: {
-  baseAppCss: string;
-  baseYtmTokensCss: string;
-  rawYtmUserCss: string;
-  sharedCss: string;
-  sharedRawCss: string;
-  sharedRawParts?: readonly string[];
-  appRawCss: string;
-  appRawParts?: readonly string[];
-  ytmCss: string;
-  ytmRawCss: string;
-  ytmRawParts?: readonly string[];
-}): ScopedThemeCss {
-  const sharedParts = input.sharedRawParts ?? (input.sharedRawCss ? [input.sharedRawCss] : []);
-  const appParts = input.appRawParts ?? (input.appRawCss ? [input.appRawCss] : []);
-  const ytmParts = input.ytmRawParts ?? (input.ytmRawCss ? [input.ytmRawCss] : []);
-  const ytmAllParts = [input.baseAppCss, input.baseYtmTokensCss, input.rawYtmUserCss, ...sharedParts, ...ytmParts].filter(Boolean);
+type Sheets = { css: string; rawParts: readonly string[]; bundles: readonly BundledCss[] };
+
+const scopes = new WeakMap<BundledCss, { sources: readonly BundledCss[]; css: ScopedThemeCss }>();
+
+export function scopeThemeCss(
+  base: { appCss: string; ytmTokensCss: string },
+  rawYtmUserCss: string,
+  shared: Sheets,
+  app: Sheets,
+  ytm: Sheets,
+  shouldCache: boolean
+): ScopedThemeCss {
+  const sources = [...shared.bundles, ...app.bundles, ...ytm.bundles];
+  const key = shouldCache ? sources[0] : undefined;
+  const previous = key && scopes.get(key);
+  if (previous?.sources.length === sources.length && sources.every((source, index) => source === previous.sources[index])) return previous.css;
+
+  const sharedParts = shared.rawParts;
+  const appParts = app.rawParts;
+  const ytmParts = ytm.rawParts;
+  const ytmAllParts = [base.appCss, base.ytmTokensCss, rawYtmUserCss, ...sharedParts, ...ytmParts].filter(Boolean);
   const ytmCascade = hasUnsafeSource(ytmAllParts) ? { tokens: {}, dynamicTokens: new Set<string>(["*"]) } : analyzeRootCss(ytmAllParts.join("\n"));
-  let ytmUserCss = resolveStyleContainers(input.rawYtmUserCss, ytmCascade.tokens, ytmCascade.dynamicTokens);
+  let ytmUserCss = resolveStyleContainers(rawYtmUserCss, ytmCascade.tokens, ytmCascade.dynamicTokens);
   if (evaluateStyleTokenPresence("--ytmd-cycle", ytmCascade.tokens, ytmCascade.dynamicTokens) === true) {
     ytmUserCss = stripAtProperties(ytmUserCss, PLAYHEAD_DYNAMIC_PROPERTIES);
   }
-  let sharedForYtm = input.sharedCss;
-  let ytmForPage = input.ytmCss;
+  let sharedForYtm = shared.css;
+  let ytmForPage = ytm.css;
   if (!ytmCascade.dynamicTokens.has("*")) {
     const ytmReferenced = collectReferencedTokens([ytmUserCss, ...sharedParts, ...ytmParts]);
     const removableSleeveTokens = new Set(
@@ -193,12 +203,13 @@ export function scopeThemeCss(input: {
       )
     );
     if (removableSleeveTokens.size > 0) {
-      sharedForYtm = stripRootDeclarations(input.sharedCss, removableSleeveTokens);
-      ytmForPage = stripRootDeclarations(input.ytmCss, removableSleeveTokens);
+      sharedForYtm = stripRootDeclarations(shared.css, removableSleeveTokens);
+      if ([...removableSleeveTokens].some((name) => ytmParts.some((part) => part.includes(name))))
+        ytmForPage = stripRootDeclarations(ytm.css, removableSleeveTokens);
     }
   }
-  let sharedForApp = input.sharedCss;
-  const appAllParts = [input.baseAppCss, ...sharedParts, ...appParts].filter(Boolean);
+  let sharedForApp = shared.css;
+  const appAllParts = [base.appCss, ...sharedParts, ...appParts].filter(Boolean);
   const appUsageCss = appAllParts.join("\n");
   const appCascade = hasUnsafeSource(appAllParts) ? { tokens: {}, dynamicTokens: new Set<string>(["*"]) } : analyzeRootCss(appUsageCss);
   if (!appCascade.dynamicTokens.has("*")) {
@@ -210,10 +221,12 @@ export function scopeThemeCss(input: {
         return evaluateStyleTokenPresence(token, appCascade.tokens, appCascade.dynamicTokens) !== null;
       })
     );
-    if (removableAppTokens.size > 0) sharedForApp = stripRootDeclarations(input.sharedCss, removableAppTokens, APP_SCENE_SENTINELS);
+    if (removableAppTokens.size > 0) sharedForApp = stripRootDeclarations(shared.css, removableAppTokens, APP_SCENE_SENTINELS);
     const hasAppScene = evaluateStyleTokenPresence("--ytmd-scene", appCascade.tokens, appCascade.dynamicTokens) === true;
     const hasAppSleeve = evaluateStyleTokenPresence("--ytmd-sleeve", appCascade.tokens, appCascade.dynamicTokens) === true;
     if (hasAppScene || hasAppSleeve) sharedForApp = stripTitleOnlyFontFaces(sharedForApp, appUsageCss);
   }
-  return { ytmUserCss, sharedForYtm, sharedForApp, ytmForPage };
+  const css = { ytmUserCss, sharedForYtm, sharedForApp, ytmForPage };
+  if (key) scopes.set(key, { sources, css });
+  return css;
 }
