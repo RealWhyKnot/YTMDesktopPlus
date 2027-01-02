@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- docs: update the theme guide
+- feat: preview photos in Themes
+- feat: animate photos with playback
+- perf: reuse compiled theme styles
+- fix: run Deck downloads directly
+- build: load Vite configs as modules
+
 ## [v2027.102.0-beta](https://github.com/RealWhyKnot/YTMDesktopPlus/releases/tag/v2027.102.0-beta) - 2027-01-02
 
 - perf: emit ascii bundles and lazy log builtins
