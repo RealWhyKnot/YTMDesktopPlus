@@ -1,18 +1,24 @@
 # Themes
 
-A theme restyles YTMDesktop+: the app's own windows and the YouTube Music page
-inside it. Colours, spacing, corners, fonts. It's CSS and nothing else. A theme
-can't run code, add buttons or reach the network, and that's what makes one safe
-to pass around. Installing a theme doesn't ask you to trust anybody, which an
-addon does.
+In [Cassette](https://ytmdesktopplus.com/?theme=cassette#themes), the two reels
+turn at slightly different speeds. Pause the song and they stop. Drag the
+playhead back and you can watch the tape rewind.
+
+There’s only one picture of a reel in the folder. Cassette uses it twice,
+once on each side of the tape. The app reads the time from the player and
+works out how far to turn each one.
+
+A theme can change the colours, spacing and fonts in the app and on the
+YouTube Music page. It can’t run a script or fetch anything over the network.
 
 If you want to add behaviour or new UI instead of restyling what's there, you
 want an [addon](addons.md). The loader tells you that if you put `main` or
 `ytmScripts` in a theme manifest.
 
-The app has 17 themes. Each has its own background, thumbnail and playback controls.
-
 ## Picking a theme
+
+You can keep any of the 16 year-round themes or pick Seasonal and let the
+app change the photo for you.
 
 Open Settings and choose Themes. Pick a theme to try it immediately. A checkmark
 shows which one is active. Choose Default to use YouTube Music’s own styling.
@@ -35,12 +41,10 @@ point to compare them at the same line in the song. The preview is silent.
 
 ## Making one
 
-The quickest start is to copy a working theme.
-
 1. Open Settings, go to Themes and pick the one closest to what you want.
 2. Under **Manage themes**, click **Duplicate**. The app switches to
    the copy and opens its folder.
-3. Edit the stylesheet listed under `styles` in `theme.json` and save. The app repaints as you type, without a restart.
+3. Open the stylesheet listed under `styles` in `theme.json`. You’ll see your changes as soon as you save.
 
 An eye next to the theme name under **Manage themes** means live reloading is on.
 
@@ -230,6 +234,7 @@ A palette theme is one `:root` block setting the ones it cares about:
   --bg-raised: #1a212a;
   --text: #e3e9ef;
   --accent: #7fb3d5;
+  --on-accent: #12171d;
 }
 ```
 
@@ -242,7 +247,9 @@ want to go past colours.
 
 Winter’s snow is a strip of transparent WebP, 304 pixels high. At 11.9 seconds a flake is about to leave the bottom of the strip. At 12 seconds the next copy takes its place. If the snow jumps there, check that `--ytmd-tile` matches the height of the image.
 
-Neon Drive does the reverse. The photo sits in front of the moving light. The photographer caught the headlights as streaks on the highway, and those parts of the photo are translucent. The buildings block the light.
+In Neon Drive the light moves behind the photograph. It shines through
+the trails left by the headlights on the road. Drag the playhead back
+and forth across the first four seconds to see where the light goes.
 
 Put the artwork in `ytmStyles` to keep the full photo out of the settings window. Here’s Winter’s stylesheet.
 
@@ -257,20 +264,32 @@ Put the artwork in `ytmStyles` to keep the full photo out of the settings window
 }
 ```
 
-If you leave out `--ytmd-cycle`, the app sets `--ytmd-position` and
-`--ytmd-elapsed` on `::before`. The base stylesheet uses `--ytmd-wave` for
-sway and `--ytmd-drop` for repeating patterns. Inspect `--ytmd-x` and
-`--ytmd-y` to see where the light falls.
+For a single sweep over a whole song, start with just a scene and a light.
+Add `--ytmd-pan: 60%` and leave out `--ytmd-cycle`. The light starts 30% of
+its own width to the left of centre. It passes the middle halfway through
+the song and finishes the same distance to the right.
 
-Themes can animate. Write ordinary `transition` and `animation` rules in any of
-your stylesheets and take durations and easing from the tokens:
+If you’ve got a three-minute track handy, pause it at 1:30. On the player
+page, select `::before` in DevTools. You should see these two numbers.
+
+```text
+--ytmd-elapsed: 90
+--ytmd-position: 0.5
+```
+
+If the light’s off centre, look at `--ytmd-x` and `--ytmd-y` next. You can
+trace any sway back to `--ytmd-wave`. If you’ve set `--ytmd-flow`, you’ll
+find the vertical offset in `--ytmd-drop`.
+
+For a hover or a shelf fading in, you can use ordinary CSS. Here’s how to
+match the speed of the rest of the app.
 
 ```css
-.sidebar li {
+.sidebar .tab {
   transition: background-color var(--motion-fast) var(--ease);
 }
 
-ytmusic-shelf {
+ytmusic-shelf-renderer {
   animation: rise var(--motion-slow) var(--ease) both;
 }
 
@@ -282,10 +301,10 @@ ytmusic-shelf {
 }
 ```
 
-When reduced motion is turned on in the OS, the base layer sets the three
-duration tokens to zero, and anything timed through them stops. An ambient loop
-with a literal duration (a 60s background drift, a spinning record) isn't
-covered by that. Give it your own block:
+Turn on reduced motion in your system settings. Winter’s snow will stop and
+the shelf above will appear straight away. The app sets `--motion-fast`,
+`--motion-base` and `--motion-slow` to zero. If you gave an animation a
+duration of your own, you’ll need to stop it yourself.
 
 ```css
 @media (prefers-reduced-motion: reduce) {
@@ -295,16 +314,18 @@ covered by that. Give it your own block:
 }
 ```
 
-Keep motion away from the progress bar (`#primaryProgress`). The base layer
-paints it and the volume boost addon repaints it, and animating it fights both.
-Leave the slider knob box (`#sliderKnob`) alone too: YouTube positions it, it's
-also the volume knob, and touching it moves the dot off the timeline. Decorate
-`.slider-knob-inner` under `#progress-bar` instead. A full-page overlay should
-only animate `transform` and `opacity`, because animating anything else there
-repaints the whole window every frame.
+Cathode has a square dot on the seek bar. Look for `.slider-knob-inner`
+under `#progress-bar` in its stylesheet if you want to change the shape
+of yours. Moving the outer `#sliderKnob` throws the dot off the line and
+can also move the volume knob.
 
-Animated images: `.gif` isn't on the install allowlist and a zip of your theme
-would drop it. Use animated WebP, SVG or plain CSS.
+Leave `#primaryProgress` to the base stylesheet and the volume boost addon.
+If you want something to move with the song, try moving a small patch of
+light over the photograph. Animating its `transform` and `opacity` saves
+you repainting the whole background on each frame.
+
+`Export ZIP` leaves out `.gif` files. If you plan to share your theme, use
+animated WebP, SVG or CSS.
 
 ## Fonts
 
