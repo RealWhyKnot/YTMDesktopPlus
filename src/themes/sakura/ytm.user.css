@@ -1,8 +1,8 @@
 :root {
-  --ytmd-scene: 73% top / cover no-repeat url("sakura.webp");
+  --ytmd-scene: 70% 24% / cover no-repeat url("sakura.webp");
   --ytmd-light: url("petals.webp") repeat;
-  --ytmd-cycle: 27s;
-  --ytmd-tile: 520px;
+  --ytmd-cycle: 16s;
+  --ytmd-tile: 308px;
   --ytmd-pan: 4%;
   --ytmd-sway: 2.25%;
 }

@@ -1,3 +1,14 @@
+:root {
+  --ytmd-scene: center 40% / cover no-repeat url("blueprint.webp");
+  --ytmd-backlight: #c5dcff;
+  --ytmd-path: scan;
+  --ytmd-width: 0.32;
+  --ytmd-light: linear-gradient(100deg, transparent 16%, #529befaa 40%, #529bef 46%, #2092fc80 47%, transparent 61%, #609bebb8 63%, transparent 65%);
+  --ytmd-cycle: 15s;
+  --ytmd-pan: -34%;
+  --ytmd-sway: 186%;
+}
+
 ytmusic-player-bar .time-info,
 ytmusic-player-queue-item .duration,
 ytmusic-chip-cloud-chip-renderer a {

@@ -25,14 +25,6 @@
   --ytmd-highlight: #ffd377;
   --ytmd-key: 50%;
   --ytmd-glint: #e24a31;
-  --ytmd-scene:
-    radial-gradient(ellipse 30% 64% at 6% 106%, #6d301c, transparent), radial-gradient(ellipse 64% 51% at 74% 113%, #af3b228f, transparent),
-    radial-gradient(ellipse 41% 78% at 45% 100%, #561c30, transparent), linear-gradient(145deg, #1b0e18 6%, var(--bg) 39%, #431b29);
-  --ytmd-foreground:
-    radial-gradient(ellipse 88% 26% at 29% 124%, #a4523694 0 88%, #fa835943 91%, transparent 100%),
-    radial-gradient(ellipse 43% 85% at -16% 132%, #280f1c 69%, #d4503348 69.6%, #ec552519 70.1%, transparent 76%),
-    radial-gradient(ellipse 71% 62% at 103% 131%, #391621 78%, #cb512d59 79%, transparent 84%),
-    radial-gradient(ellipse 54% 73% at 119% 72%, #d4562a29, transparent 76%);
   --ytmd-sleeve:
     radial-gradient(
       circle,

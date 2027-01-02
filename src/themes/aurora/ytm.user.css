@@ -1,11 +1,15 @@
 :root {
-  --ytmd-scene: center 62% / cover no-repeat url("aurora.webp");
+  --ytmd-scene: center 64% / cover no-repeat url("aurora.webp");
+  --ytmd-backlight: #14494a;
+  --ytmd-path: mist;
+  --ytmd-width: 0.6;
+  --ytmd-height: 0.95;
   --ytmd-light:
-    radial-gradient(ellipse 22% 25% at 68% 70%, #85f6bb38, transparent), radial-gradient(ellipse 30% 38% at 38% 50%, #5ce8b331, transparent),
-    radial-gradient(ellipse 17% 33% at 54% 42%, #9b8bf436, transparent);
-  --ytmd-cycle: 21s;
-  --ytmd-pan: -15%;
-  --ytmd-sway: -8.5%;
+    radial-gradient(ellipse 15% 43% at 23% 50%, #44dfdc, transparent), radial-gradient(ellipse 29% 45% at 68% 52%, #73e9ab, transparent),
+    radial-gradient(ellipse 32% 40% at 45% 48%, #858bfe, transparent);
+  --ytmd-cycle: 19s;
+  --ytmd-pan: 18%;
+  --ytmd-sway: 42%;
 }
 
 ytmusic-guide-entry-renderer[active] #item,

@@ -1,3 +1,19 @@
+:root {
+  --ytmd-scene: center 60% / cover no-repeat url("placard.webp");
+  --ytmd-backlight: #f6ce96;
+  --ytmd-path: rays;
+  --ytmd-width: 0.54;
+  --ytmd-height: 0.8;
+  --ytmd-align: 0 auto auto;
+  --ytmd-origin: 50% 64%;
+  --ytmd-light:
+    radial-gradient(ellipse 8% 53% at 22% 36%, #fff0bf, transparent), radial-gradient(ellipse 12% 50% at 38% 24%, #ff7231, transparent),
+    radial-gradient(ellipse 20% 58% at 51% 30%, #fffbe4, transparent), radial-gradient(ellipse 6% 47% at 76% 31%, #ff7136cf, transparent);
+  --ytmd-cycle: 11s;
+  --ytmd-pan: 12%;
+  --ytmd-sway: 14deg;
+}
+
 ytmusic-carousel-shelf-basic-header-renderer .title {
   letter-spacing: -0.045em;
   font-weight: 400 !important;

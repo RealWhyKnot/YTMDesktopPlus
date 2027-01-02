@@ -1,3 +1,14 @@
+:root {
+  --ytmd-scene: center 47% / cover no-repeat url("graphite.webp");
+  --ytmd-backlight: #23272c;
+  --ytmd-path: scan;
+  --ytmd-width: 0.42;
+  --ytmd-light: linear-gradient(111deg, transparent 30%, #d2edff8c 40%, #ecf4f6 44%, #bddfff55 46%, transparent 57%, #f6ebce99 58%, transparent 60%);
+  --ytmd-cycle: 17s;
+  --ytmd-pan: 27%;
+  --ytmd-sway: 126%;
+}
+
 ytmusic-player-bar .time-info {
   font-family: var(--font-mono) !important;
 }

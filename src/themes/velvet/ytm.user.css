@@ -1,3 +1,16 @@
+:root {
+  --ytmd-scene: 68% 58% / cover no-repeat url("velvet.webp");
+  --ytmd-backlight: #450c25;
+  --ytmd-path: mist;
+  --ytmd-width: 0.45;
+  --ytmd-height: 0.93;
+  --ytmd-light:
+    radial-gradient(ellipse 38% 44% at 45% 52%, #ffc184, #ff6b73ad 49%, transparent), radial-gradient(ellipse 19% 40% at 71% 44%, #ffdc84, transparent);
+  --ytmd-cycle: 22s;
+  --ytmd-pan: -23%;
+  --ytmd-sway: 48%;
+}
+
 ytmusic-carousel-shelf-basic-header-renderer .title {
   font-size: 3.2rem !important;
   font-weight: 600 !important;

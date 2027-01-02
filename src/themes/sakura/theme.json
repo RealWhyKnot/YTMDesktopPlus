@@ -2,7 +2,7 @@
   "apiVersion": 1,
   "appStyles": ["app.css"],
   "author": "WhyKnot",
-  "description": "Petals drifting across pale pink paper.",
+  "description": "Petals falling through cherry blossoms.",
   "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
   "id": "sakura",
   "name": "Sakura",
@@ -11,6 +11,6 @@
     "color": "#fff3f6",
     "symbolColor": "#652d4b"
   },
-  "version": "4.1.0",
+  "version": "4.2.0",
   "ytmStyles": ["ytm.user.css"]
 }

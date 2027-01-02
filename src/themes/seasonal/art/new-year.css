@@ -1,8 +1,14 @@
 :root {
-  --ytmd-scene: center 46% / cover no-repeat url("art/new-year.webp");
-  --ytmd-light: url("art/sparks.webp") repeat;
-  --ytmd-cycle: 16s;
-  --ytmd-tile: -448px;
-  --ytmd-pan: -4%;
-  --ytmd-sway: -1.5%;
+  --ytmd-scene: center 40% / cover no-repeat url("art/new-year.webp");
+  --ytmd-backlight: #412645;
+  --ytmd-path: flash;
+  --ytmd-width: 0.59;
+  --ytmd-height: 0.8;
+  --ytmd-align: 0 auto auto;
+  --ytmd-light:
+    radial-gradient(ellipse 36% 64% at 36% 46%, #f8ba88, transparent), radial-gradient(ellipse 35% 66% at 61% 45%, #f69fe6, transparent),
+    radial-gradient(ellipse 40% 54% at 48% 56%, #ff5b72, transparent);
+  --ytmd-cycle: 9s;
+  --ytmd-pan: -16%;
+  --ytmd-sway: 22%;
 }

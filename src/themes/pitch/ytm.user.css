@@ -1,3 +1,16 @@
+:root {
+  --ytmd-scene: center 47% / cover no-repeat url("pitch.webp");
+  --ytmd-backlight: #0d344b;
+  --ytmd-path: mist;
+  --ytmd-width: 0.38;
+  --ytmd-height: 0.77;
+  --ytmd-align: 0 auto auto;
+  --ytmd-light: radial-gradient(ellipse 26% 48% at 50% 43%, #addded 2%, #38aafa 30%, #172ea9ae 54%, transparent);
+  --ytmd-cycle: 28s;
+  --ytmd-pan: 34%;
+  --ytmd-sway: 78%;
+}
+
 ytmusic-carousel-shelf-basic-header-renderer .title {
   font-weight: 400 !important;
   letter-spacing: -0.025em;

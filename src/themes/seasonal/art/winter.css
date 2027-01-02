@@ -1,8 +1,8 @@
 :root {
   --ytmd-scene: center 40% / cover no-repeat url("art/winter.webp");
   --ytmd-light: url("art/snow.webp") repeat;
-  --ytmd-cycle: 19s;
-  --ytmd-tile: 480px;
+  --ytmd-cycle: 12s;
+  --ytmd-tile: 304px;
   --ytmd-pan: -5%;
   --ytmd-sway: -1.35%;
 }

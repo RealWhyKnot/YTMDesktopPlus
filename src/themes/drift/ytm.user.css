@@ -1,11 +1,12 @@
 :root {
-  --ytmd-scene: center 60% / cover no-repeat url("drift.webp");
-  --ytmd-light:
-    radial-gradient(ellipse 31% 6% at 54% 57%, #bad8f229, transparent), radial-gradient(ellipse 24% 5% at 41% 63%, #bad8f221, transparent),
-    radial-gradient(ellipse 17% 2% at 69% 25%, #ffc39f1e, transparent), radial-gradient(ellipse 22% 4% at 28% 36%, #eec5c022, transparent);
+  --ytmd-scene: center 56% / cover no-repeat url("drift.webp");
+  --ytmd-path: mist;
+  --ytmd-width: 0.79;
+  --ytmd-height: 0.46;
+  --ytmd-light: center / 100% 100% no-repeat url("mist.webp");
   --ytmd-cycle: 32s;
-  --ytmd-pan: -24%;
-  --ytmd-sway: -8.5%;
+  --ytmd-pan: -22%;
+  --ytmd-sway: -13%;
 }
 
 ytmusic-carousel-shelf-basic-header-renderer .title {

@@ -1,7 +1,8 @@
 :root {
+  --ytmd-scene: center 63% / cover no-repeat url("ember.webp");
   --ytmd-light: url("embers.webp") repeat;
-  --ytmd-cycle: 15s;
-  --ytmd-tile: -448px;
+  --ytmd-cycle: 9s;
+  --ytmd-tile: -269px;
   --ytmd-pan: -3%;
   --ytmd-sway: 1.75%;
 }

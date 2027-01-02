@@ -1,9 +1,13 @@
 :root {
   --ytmd-scene: center 38% / cover no-repeat url("art/halloween.webp");
+  --ytmd-path: mist;
+  --ytmd-width: 0.85;
+  --ytmd-height: 0.48;
+  --ytmd-align: auto auto 0;
   --ytmd-light:
-    radial-gradient(ellipse 21% 49% at 61% 16%, #ff955328, transparent), radial-gradient(ellipse 27% 12% at 38% 70%, #ceb5e528, transparent),
-    radial-gradient(ellipse 17% 7% at 67% 60%, #c297e331, transparent);
-  --ytmd-cycle: 28s;
-  --ytmd-pan: -23%;
-  --ytmd-sway: -8%;
+    radial-gradient(ellipse 34% 20% at 36% 52%, #baa1d13b, transparent), radial-gradient(ellipse 30% 13% at 68% 45%, #ffc68832, transparent),
+    radial-gradient(ellipse 20% 10% at 31% 41%, #c1b2e13b, transparent), radial-gradient(ellipse 17% 12% at 70% 30%, #b197cd32, transparent);
+  --ytmd-cycle: 25s;
+  --ytmd-pan: -24%;
+  --ytmd-sway: 12%;
 }

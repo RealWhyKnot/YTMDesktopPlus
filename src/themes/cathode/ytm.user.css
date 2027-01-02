@@ -1,3 +1,14 @@
+:root {
+  --ytmd-scene: center 54% / cover no-repeat url("cathode.webp");
+  --ytmd-backlight: #002312;
+  --ytmd-path: scan;
+  --ytmd-width: 0.22;
+  --ytmd-light: linear-gradient(90deg, transparent, #10eb644f 45%, #66ffa7ea 62%, #7af4ad 63%, #00ee7824 64%, transparent 78%);
+  --ytmd-cycle: 7s;
+  --ytmd-pan: -36%;
+  --ytmd-sway: 264%;
+}
+
 ytmusic-player-bar .time-info.ytmusic-player-bar {
   font: 600 1.4rem/1.2 var(--font-mono) !important;
   color: var(--accent) !important;

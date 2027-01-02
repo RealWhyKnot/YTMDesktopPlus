@@ -1,3 +1,19 @@
+:root {
+  --ytmd-scene: 40% 55% / cover no-repeat url("daylight.webp");
+  --ytmd-backlight: #fff5c8;
+  --ytmd-path: rays;
+  --ytmd-origin: 48% 0;
+  --ytmd-width: 0.65;
+  --ytmd-height: 0.87;
+  --ytmd-align: 0 auto auto;
+  --ytmd-light:
+    radial-gradient(ellipse 12% 66% at 25% 26%, #547c4380, transparent), radial-gradient(ellipse 5% 74% at 46% 15%, #60953da8, transparent),
+    radial-gradient(ellipse 15% 60% at 76% 27%, #41783e82, transparent);
+  --ytmd-cycle: 18s;
+  --ytmd-pan: -30%;
+  --ytmd-sway: 10deg;
+}
+
 ytmusic-two-row-item-renderer[aspect-ratio$="_SQUARE"] .image-wrapper {
   box-shadow:
     0 0 0 4px var(--bg-raised),

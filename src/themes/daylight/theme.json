@@ -1,7 +1,7 @@
 {
   "apiVersion": 1,
   "author": "WhyKnot",
-  "description": "Sunlit leaves, window shadows and pine-green controls.",
+  "description": "Sunlight through bamboo leaves.",
   "homepage": "https://github.com/RealWhyKnot/YTMDesktopPlus/blob/main/docs/themes.md",
   "id": "daylight",
   "name": "Daylight",
@@ -10,6 +10,6 @@
     "color": "#f9f9ed",
     "symbolColor": "#304c38"
   },
-  "version": "4.1.0",
+  "version": "4.2.0",
   "ytmStyles": ["ytm.user.css"]
 }

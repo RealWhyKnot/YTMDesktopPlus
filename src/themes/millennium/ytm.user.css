@@ -1,3 +1,18 @@
+:root {
+  --ytmd-scene: 33% 60% / cover no-repeat url("millennium.webp");
+  --ytmd-backlight: #d3d5ee;
+  --ytmd-path: mist;
+  --ytmd-width: 0.48;
+  --ytmd-height: 0.77;
+  --ytmd-align: 0 auto auto;
+  --ytmd-light:
+    radial-gradient(ellipse 13% 38% at 31% 50%, #00d3ff, transparent), radial-gradient(ellipse 12% 44% at 45% 50%, #a894ff, transparent),
+    radial-gradient(ellipse 15% 39% at 62% 47%, #ff7aba, transparent), radial-gradient(ellipse 8% 38% at 78% 49%, #ffe4a6, transparent);
+  --ytmd-cycle: 14s;
+  --ytmd-pan: -16%;
+  --ytmd-sway: 32%;
+}
+
 ytmusic-player-bar :is(.previous-button, .next-button),
 ytmusic-chip-cloud-chip-renderer a[aria-selected="false"] {
   background-color: var(--bg-control);

@@ -1,3 +1,18 @@
+:root {
+  --ytmd-scene: center 56% / cover no-repeat url("neon-drive.webp");
+  --ytmd-backlight: #331641;
+  --ytmd-path: traffic;
+  --ytmd-width: 0.95;
+  --ytmd-height: 0.18;
+  --ytmd-align: auto auto 0;
+  --ytmd-light:
+    radial-gradient(ellipse 23% 30% at 28% 65%, #b2dbff, transparent), radial-gradient(ellipse 38% 39% at 66% 44%, #ff84c6, transparent),
+    linear-gradient(transparent, #ff397298 18%, #f280ffcd 29%, #699eff9e 55%, transparent);
+  --ytmd-cycle: 4s;
+  --ytmd-pan: 5%;
+  --ytmd-sway: 228%;
+}
+
 ytmusic-player-bar .time-info.ytmusic-player-bar {
   color: var(--ytmd-highlight) !important;
   font-weight: 600;

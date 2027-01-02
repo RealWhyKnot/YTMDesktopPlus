@@ -1,3 +1,17 @@
+:root {
+  --ytmd-scene: center 56% / cover no-repeat url("vitrine.webp");
+  --ytmd-backlight: #121c3f;
+  --ytmd-path: scan;
+  --ytmd-width: 0.52;
+  --ytmd-height: 0.74;
+  --ytmd-light:
+    radial-gradient(ellipse 14% 33% at 20% 48%, #fc6c99, transparent), radial-gradient(ellipse 21% 43% at 55% 40%, #16c9f7, transparent),
+    radial-gradient(ellipse 16% 19% at 79% 52%, #ffcca9, transparent);
+  --ytmd-cycle: 12s;
+  --ytmd-pan: -20%;
+  --ytmd-sway: 134%;
+}
+
 ytmusic-chip-cloud-chip-renderer a,
 ytmusic-guide-entry-renderer[active] #item,
 ytmusic-player-queue-item[selected] {
