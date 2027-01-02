@@ -30,7 +30,14 @@ export function preloadConfig(windowDir: string, extra: UserConfig = {}): UserCo
   return {
     plugins: [pageScripts()],
     resolve: { alias: sharedAlias },
-    build: { outDir: `.vite/renderer/windows/${windowDir}` },
+    build: {
+      outDir: `.vite/renderer/windows/${windowDir}`,
+      rolldownOptions: {
+        output: {
+          charset: "ascii",
+        },
+      },
+    },
     ...extra,
   };
 }

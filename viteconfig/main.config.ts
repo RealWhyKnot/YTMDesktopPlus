@@ -23,8 +23,32 @@ function stubXmlHttpRequest(): Plugin {
   };
 }
 
+function lazyElectronLogBuiltins(): Plugin {
+  return {
+    name: "lazy-electron-log-builtins",
+    transform(code, id) {
+      const normalized = id.replace(/\\/g, "/");
+      if (normalized.endsWith("/electron-log/src/node/transports/remote.js")) {
+        return code
+          .replace("const http = require('http');\n", "")
+          .replace("const https = require('https');\n", "")
+          .replace(
+            "const httpTransport = serverUrl.startsWith('https:') ? https : http;",
+            "const httpTransport = process.getBuiltinModule(serverUrl.startsWith('https:') ? 'node:https' : 'node:http');"
+          );
+      }
+      if (normalized.endsWith("/electron-log/src/node/NodeExternalApi.js")) {
+        return code
+          .replace("const childProcess = require('child_process');\n", "")
+          .replace("childProcess.exec(", "process.getBuiltinModule('node:child_process').exec(");
+      }
+      return null;
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [stubXmlHttpRequest(), pageScripts()],
+  plugins: [stubXmlHttpRequest(), lazyElectronLogBuiltins(), pageScripts()],
   resolve: {
     alias: {
       ...sharedAlias,
@@ -36,6 +60,9 @@ export default defineConfig({
     outDir: ".vite/main",
     rolldownOptions: {
       external: ["bufferutil", "utf-8-validate"],
+      output: {
+        charset: "ascii",
+      },
     },
   },
   define: {

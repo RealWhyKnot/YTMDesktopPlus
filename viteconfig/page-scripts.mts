@@ -13,6 +13,11 @@ export async function compilePageScript(source: string, file: string): Promise<s
         target: "esnext",
         minify: "oxc",
         lib: { entry: resolve(file), name: "pageScript", formats: ["iife"] },
+        rolldownOptions: {
+          output: {
+            charset: "ascii",
+          },
+        },
       },
     });
     const outputs = Array.isArray(result) ? result : [result];

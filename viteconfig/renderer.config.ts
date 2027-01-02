@@ -18,6 +18,7 @@ export default defineConfig({
         media_host_window: "src/renderer/windows/media-host/index.html",
       },
       output: {
+        charset: "ascii",
         codeSplitting: {
           groups: [
             {
