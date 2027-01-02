@@ -1,6 +1,6 @@
 import path from "node:path";
 import { defineConfig, type Plugin } from "vite";
-import { gitInfo, sharedAlias } from "./lib";
+import { gitInfo, sharedAlias } from "./lib.ts";
 import { pageScripts } from "./page-scripts.mts";
 
 const { branch: gitBranch } = gitInfo();
@@ -52,8 +52,8 @@ export default defineConfig({
   resolve: {
     alias: {
       ...sharedAlias,
-      "socket.io-client": path.resolve(__dirname, "../node_modules/socket.io-client/build/esm/index.js"),
-      "engine.io-client": path.resolve(__dirname, "../node_modules/engine.io-client/build/esm/index.js"),
+      "socket.io-client": path.resolve(import.meta.dirname, "../node_modules/socket.io-client/build/esm/index.js"),
+      "engine.io-client": path.resolve(import.meta.dirname, "../node_modules/engine.io-client/build/esm/index.js"),
     },
   },
   build: {

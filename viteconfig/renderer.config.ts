@@ -1,7 +1,7 @@
 import path from "node:path";
 import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
-import { gitInfo, sharedAlias } from "./lib";
+import { gitInfo, sharedAlias } from "./lib.ts";
 
 const { branch: gitBranch, commitHash: gitCommitHash } = gitInfo();
 
@@ -40,7 +40,7 @@ export default defineConfig({
   resolve: {
     alias: {
       ...sharedAlias,
-      "~assets": path.resolve(__dirname, "../src/assets"),
+      "~assets": path.resolve(import.meta.dirname, "../src/assets"),
     },
   },
   define: {

@@ -4,7 +4,7 @@ import type { UserConfig } from "vite";
 import { pageScripts } from "./page-scripts.mts";
 
 export const sharedAlias = {
-  "~shared": path.resolve(__dirname, "../src/shared"),
+  "~shared": path.resolve(import.meta.dirname, "../src/shared"),
 };
 
 export function gitInfo(): { branch: string; commitHash: string } {
