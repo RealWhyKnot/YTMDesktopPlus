@@ -38,6 +38,8 @@ export type ChipDirectory = {
   cachedArtists: string[];
   communityNames: string[];
   communityChannelIds: string[];
+  communityNamesText?: string;
+  communityChannelIdsText?: string;
 };
 
 function emptyDirectory(): ChipDirectory {
@@ -244,12 +246,11 @@ const aiLabelAddon = {
         patch.cachedSongs = aiSnapshot.videoIds;
         patch.cachedArtists = isArtistRuleOn ? aiSnapshot.artistKeys : [];
       }
-      let isPreNormalizedCommunity = false;
+      const isPreNormalizedCommunity = hasCommunityChange && isCommunityOn;
       if (hasCommunityChange) {
-        const communitySnapshot = isCommunityOn ? community.snapshot() : { names: [], channelIds: [] };
-        patch.communityNames = communitySnapshot.names;
-        patch.communityChannelIds = communitySnapshot.channelIds;
-        isPreNormalizedCommunity = isCommunityOn;
+        const snapshot = isCommunityOn ? community.snapshotText() : { namesText: "", channelIdsText: "" };
+        patch.communityNamesText = snapshot.namesText;
+        patch.communityChannelIdsText = snapshot.channelIdsText;
       }
 
       const finalCachedKey = hasCachedChange ? cachedKeyFor(cache.aiVersion) : cachedKey;

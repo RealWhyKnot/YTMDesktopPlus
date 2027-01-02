@@ -1,4 +1,5 @@
-import { readFile, rename, writeFile } from "node:fs/promises";
+import { existsSync, readFileSync } from "node:fs";
+import { rename, writeFile } from "node:fs/promises";
 import type { LabelCache } from "./cache";
 
 export const SAVE_DELAY_MS = 5000;
@@ -27,14 +28,14 @@ export function createLabelStore(file: string | null, cache: LabelCache, log: St
   };
 
   return {
-    async load() {
-      if (!file) return;
+    load() {
+      if (!file || !existsSync(file)) return Promise.resolve();
       let text: string;
       try {
-        text = await readFile(file, "utf8");
+        text = readFileSync(file, "utf8");
       } catch (error) {
         if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) log.warn("Reading saved AI labels failed", error);
-        return;
+        return Promise.resolve();
       }
       try {
         const data: unknown = JSON.parse(text);
@@ -44,6 +45,7 @@ export function createLabelStore(file: string | null, cache: LabelCache, log: St
       } catch (error) {
         log.warn("Saved AI labels are unreadable; starting fresh", error);
       }
+      return Promise.resolve();
     },
     schedule() {
       if (!file || timer) return;

@@ -151,9 +151,15 @@ export function readDirectory(value: unknown, isPreNormalized = false): Partial<
   if (markedArtists !== null) patch.markedArtists = makeArtistSet(markedArtists);
   const cachedArtists = readStrings("cachedArtists");
   if (cachedArtists !== null) patch.cachedArtists = makeArtistSet(cachedArtists);
-  const communityNames = readStrings("communityNames");
+  const readDelimited = (key: string): string[] | null => {
+    if (!Object.hasOwn(value, key)) return null;
+    const raw = value[key];
+    if (typeof raw !== "string") return [];
+    return raw === "" ? [] : raw.split("\n");
+  };
+  const communityNames = readDelimited("communityNamesText") ?? readStrings("communityNames");
   if (communityNames !== null) patch.communityNames = makeArtistSet(communityNames, MIN_COMMUNITY_ARTIST_KEY_LENGTH);
-  const communityChannelIds = readStrings("communityChannelIds");
+  const communityChannelIds = readDelimited("communityChannelIdsText") ?? readStrings("communityChannelIds");
   if (communityChannelIds !== null) {
     const target = new Set<string>();
     for (const id of communityChannelIds) {

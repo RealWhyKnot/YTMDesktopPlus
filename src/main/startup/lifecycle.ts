@@ -8,6 +8,7 @@ import { switchLogFileToSync } from "../logging";
 import { markSystemEvents, stallTasks } from "../stall-watch";
 
 import { cancelCue } from "../playback";
+import { installPlaybackThrottleSync } from "./view-visibility";
 
 import { setupTaskbarFeatures } from "../taskbar";
 import { enableIntegrationsAtBoot } from "../integrations/lifecycle";
@@ -56,6 +57,8 @@ export function installLifecycle(context: MainContext): void {
     setPendingSafeStorageCheck(safeStorageCheck);
 
     const { isSettingsSender, addonsDirPath } = installApplicationIpc(context);
+    const stopPlaybackThrottleSync = installPlaybackThrottleSync(context);
+    app.once("will-quit", stopPlaybackThrottleSync);
 
     await migrateV1Settings(context);
 

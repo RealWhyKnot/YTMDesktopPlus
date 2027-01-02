@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { readFile, rename, unlink, writeFile } from "node:fs/promises";
+import { existsSync, readFileSync } from "node:fs";
+import { rename, unlink, writeFile } from "node:fs/promises";
 import { mainFetch } from "../../../main/net-fetch";
 import { isRecord } from "~shared/unknown";
 import { canUseCommunityWorker, runCommunityWorker, type CommunitySourceOutcome, type CommunityWorkerEtags } from "./community-worker";
@@ -227,19 +228,20 @@ function sourceOutcome<Value>(result: PromiseSettledResult<FeedOutcome<Value>>):
   return result.value.kind === "updated" ? "updated" : "304";
 }
 
-export async function readCommunityCache(file: string, log: CommunityLog): Promise<CommunityCacheSnapshot | null> {
+export function readCommunityCache(file: string, log: CommunityLog): Promise<CommunityCacheSnapshot | null> {
+  if (!existsSync(file)) return Promise.resolve(null);
   let text: string;
   try {
-    text = await readFile(file, "utf8");
+    text = readFileSync(file, "utf8");
   } catch (error: unknown) {
     if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) log.warn("Reading community AI artist list failed", error);
-    return null;
+    return Promise.resolve(null);
   }
   try {
     const parsed: unknown = JSON.parse(text);
     if (!isRecord(parsed) || parsed.version !== CACHE_VERSION) {
       log.warn("Saved community AI artist list has an unexpected format; starting fresh");
-      return null;
+      return Promise.resolve(null);
     }
     const updatedAt = typeof parsed.updatedAt === "number" && Number.isFinite(parsed.updatedAt) && parsed.updatedAt >= 0 ? parsed.updatedAt : 0;
     const savedEtags = isRecord(parsed.etags) ? parsed.etags : {};
@@ -262,10 +264,10 @@ export async function readCommunityCache(file: string, log: CommunityLog): Promi
           : normalizeChannels(savedSources.soulOverAiChannels)
         : [],
     };
-    return { updatedAt, etags, sources };
+    return Promise.resolve({ updatedAt, etags, sources });
   } catch (error: unknown) {
     log.warn("Saved community AI artist list is unreadable; starting fresh", error);
-    return null;
+    return Promise.resolve(null);
   }
 }
 
@@ -371,7 +373,7 @@ export function createCommunityList(options: CommunityListOptions) {
   let channelIds = new Set<string>();
   let updatedAt = 0;
   let etags: CommunityEtags = {};
-  let sources: CommunitySources = { zoundhub: [], lovedMusic: [], soulOverAiChannels: [] };
+  let sources: CommunitySources | null = file === null ? { zoundhub: [], lovedMusic: [], soulOverAiChannels: [] } : null;
   let isRefreshing = false;
   let lastError: string | null = null;
   let retryAt = 0;
@@ -382,24 +384,26 @@ export function createCommunityList(options: CommunityListOptions) {
   let inFlight: Promise<void> | null = null;
   let writing: Promise<void> = Promise.resolve();
 
-  const rebuildSets = () => {
+  const rebuildSets = (nextSources: CommunitySources) => {
     const nextNames = new Set<string>();
-    for (const name of sources.zoundhub) nextNames.add(name);
-    for (const name of sources.lovedMusic) nextNames.add(name);
+    for (const name of nextSources.zoundhub) nextNames.add(name);
+    for (const name of nextSources.lovedMusic) nextNames.add(name);
     names = nextNames;
-    channelIds = new Set(sources.soulOverAiChannels);
+    channelIds = new Set(nextSources.soulOverAiChannels);
   };
 
-  const persist = () => {
-    if (!file || isDisposed) return Promise.resolve();
-    const snapshot: CommunityCacheSnapshot = { updatedAt, etags, sources };
+  const persist = (nextSources: CommunitySources): Promise<boolean> => {
+    if (!file || isDisposed) return Promise.resolve(false);
+    const snapshot: CommunityCacheSnapshot = { updatedAt, etags, sources: nextSources };
+    let isSaved = false;
     writing = writing
       .then(async () => {
         if (isDisposed) return;
         await writeCommunityCache(file, snapshot, log);
+        isSaved = true;
       })
       .catch((error: unknown) => log.warn("Saving community AI artist list failed", error));
-    return writing;
+    return writing.then(() => isSaved);
   };
 
   const loadFromDisk = async (): Promise<boolean> => {
@@ -408,10 +412,10 @@ export function createCommunityList(options: CommunityListOptions) {
     if (loaded === null) return false;
     updatedAt = loaded.updatedAt;
     etags = loaded.etags;
-    sources = loaded.sources;
     const previousNames = names;
     const previousChannelIds = channelIds;
-    rebuildSets();
+    rebuildSets(loaded.sources);
+    sources = null;
     const hasChanged = !sameSet(previousNames, names) || !sameSet(previousChannelIds, channelIds);
     if (hasChanged) version++;
     return hasChanged;
@@ -468,19 +472,42 @@ export function createCommunityList(options: CommunityListOptions) {
         }
       }
 
-      const batch = await fetchCommunityFeeds({ fetcher, etags, sources, signal, log });
+      let baseSources: CommunitySources;
+      let requestEtags: CommunityEtags = etags;
+      let hasBaseFromStore = false;
+      if (sources !== null) {
+        baseSources = sources;
+        hasBaseFromStore = true;
+      } else if (file !== null) {
+        const cached = await readCommunityCache(file, log);
+        if (cached !== null) {
+          baseSources = cached.sources;
+          hasBaseFromStore = true;
+        } else {
+          baseSources = { zoundhub: [], lovedMusic: [], soulOverAiChannels: [] };
+          requestEtags = {};
+        }
+      } else {
+        baseSources = { zoundhub: [], lovedMusic: [], soulOverAiChannels: [] };
+        requestEtags = {};
+      }
+
+      const batch = await fetchCommunityFeeds({ fetcher, etags: requestEtags, sources: baseSources, signal, log });
       if (isCancelled()) return;
 
-      sources = batch.sources;
-      etags = batch.etags;
+      const updatedSources = batch.sources;
       let shouldPersist = batch.shouldPersist;
+      const isPartialMissingRecovery = !hasBaseFromStore && batch.errors.length > 0 && (names.size > 0 || channelIds.size > 0);
 
-      if (batch.hasSourceChanges) {
-        const previousNames = names;
-        const previousChannelIds = channelIds;
-        rebuildSets();
-        didDataChange = !sameSet(previousNames, names) || !sameSet(previousChannelIds, channelIds);
-        if (didDataChange) version++;
+      if (!isPartialMissingRecovery && (hasBaseFromStore || batch.hasSourceChanges)) {
+        etags = batch.etags;
+        if (batch.hasSourceChanges) {
+          const previousNames = names;
+          const previousChannelIds = channelIds;
+          rebuildSets(updatedSources);
+          didDataChange = !sameSet(previousNames, names) || !sameSet(previousChannelIds, channelIds);
+          if (didDataChange) version++;
+        }
       }
 
       if (batch.errors.length === 0) {
@@ -494,7 +521,10 @@ export function createCommunityList(options: CommunityListOptions) {
         log.warn("Community AI artist list refresh failed", lastError);
       }
 
-      if (shouldPersist) await persist();
+      if (!isPartialMissingRecovery && (hasBaseFromStore || batch.hasSourceChanges)) {
+        const isPersisted = shouldPersist ? await persist(updatedSources) : file !== null && existsSync(file);
+        sources = isPersisted ? null : updatedSources;
+      }
       log.info(
         `Community AI artist list refreshed: ${names.size} artists, ${channelIds.size} channels ` +
           `(zoundhub=${batch.outcomes.zoundhub}, loved.music=${batch.outcomes.lovedMusic}, soul-over-ai=${batch.outcomes.soulOverAi})`
@@ -539,6 +569,9 @@ export function createCommunityList(options: CommunityListOptions) {
     },
     snapshot(): { names: string[]; channelIds: string[] } {
       return { names: [...names], channelIds: [...channelIds] };
+    },
+    snapshotText(): { namesText: string; channelIdsText: string } {
+      return { namesText: [...names].join("\n"), channelIdsText: [...channelIds].join("\n") };
     },
     status(): CommunityStatus {
       return {
