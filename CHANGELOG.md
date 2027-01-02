@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [v2027.102.0-beta](https://github.com/RealWhyKnot/YTMDesktopPlus/releases/tag/v2027.102.0-beta) - 2027-01-02
+
 - perf: emit ascii bundles and lazy log builtins
 - perf: compact ai-label and throttle hidden view
 - perf: cache compiled themes on disk
