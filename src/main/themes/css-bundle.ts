@@ -21,6 +21,7 @@ import {
 export type BundledCss = {
   css: string;
   warnings: string[];
+  dependencies?: string[];
 };
 
 export type BundleThemeCssOptions = {
@@ -77,6 +78,7 @@ const quoteCss = (value: string) => `"${value.replace(/[\\"]/g, (char) => `\\${c
 export function bundleThemeCss(css: string, themeDir: string, options?: BundleThemeCssOptions): BundledCss {
   const isInliningAssets = options?.inlineAssets !== false;
   const warnings: string[] = [];
+  const dependencies = new Set<string>();
   const seen = new Set<string>();
   const warn = (message: string) => {
     if (seen.has(message)) return;
@@ -107,19 +109,13 @@ export function bundleThemeCss(css: string, themeDir: string, options?: BundleTh
     }
 
     try {
-      if (!isInliningAssets) {
-        if (!canInlineAsset(absolute)) {
-          warn(`file could not be embedded: ${reference.slice(0, 80)}`);
-          return { kind: "remove" };
-        }
-        return { kind: "keep" };
-      }
-      const dataUrl = inlineAsset(absolute);
-      if (!dataUrl) {
+      const dataUrl = isInliningAssets ? inlineAsset(absolute) : canInlineAsset(absolute) ? "" : null;
+      if (dataUrl === null) {
         warn(`file could not be embedded: ${reference.slice(0, 80)}`);
         return { kind: "remove" };
       }
-      return { kind: "replace", url: dataUrl };
+      dependencies.add(absolute);
+      return isInliningAssets ? { kind: "replace", url: dataUrl } : { kind: "keep" };
     } catch {
       warn(`file is missing: ${reference.slice(0, 80)}`);
       return { kind: "remove" };
@@ -259,7 +255,7 @@ export function bundleThemeCss(css: string, themeDir: string, options?: BundleTh
   const result = emit(0, tokens.length, false);
   let output = result.text + [...result.open].reverse().join("");
   if (output !== "" && !/\s$/.test(output)) output += "\n";
-  return { css: output, warnings };
+  return dependencies.size > 0 ? { css: output, warnings, dependencies: [...dependencies] } : { css: output, warnings };
 }
 
 export function bundleThemeFile(themeDir: string, relativePath: string, options?: BundleThemeCssOptions): BundledCss {

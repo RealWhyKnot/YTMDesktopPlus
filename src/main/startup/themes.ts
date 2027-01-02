@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain, Notification, powerMonitor, shell 
 import log from "electron-log";
 import path from "path";
 
+import { existsSync } from "node:fs";
 import fs from "fs/promises";
 
 import { migrateCustomCssSetting } from "../addons/migrate-custom-css";
@@ -67,7 +68,9 @@ export function initializeThemes(context: MainContext, addonsDirPath: string, is
 
   const bundledThemesDirPath = process.env.NODE_ENV === "development" ? path.join(app.getAppPath(), "src/themes") : path.join(process.resourcesPath, "themes");
   const userThemesDirPath = path.join(app.getPath("userData"), "themes");
-  void fs.mkdir(userThemesDirPath, { recursive: true }).catch((error: unknown) => log.warn("Could not prepare user themes directory", error));
+  if (!existsSync(userThemesDirPath)) {
+    void fs.mkdir(userThemesDirPath, { recursive: true }).catch((error: unknown) => log.warn("Could not prepare user themes directory", error));
+  }
 
   const stylesFor = (css: ThemeCss, sender: Electron.WebContents): WindowThemeCss | PageThemeCss => {
     const view = context.ytmView;
@@ -105,6 +108,7 @@ export function initializeThemes(context: MainContext, addonsDirPath: string, is
     onCatalogChanged: updateCatalog,
     log,
     watchBundled: !app.isPackaged,
+    cacheFile: path.join(app.getPath("userData"), "theme-cache.json"),
   });
 
   setTitleBarOverlayProvider(() => context.requireThemeManager().titleBarOverlay());
@@ -149,12 +153,14 @@ export function initializeThemes(context: MainContext, addonsDirPath: string, is
   });
 
   const retiredAddonDataPath = path.join(app.getPath("userData"), "addon-data", "dj");
-  void fs
-    .rm(retiredAddonDataPath, { recursive: true })
-    .then(() => log.info("Removed data left by the retired dj addon"))
-    .catch((error: unknown) => {
-      if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
-        log.warn("Removing retired dj addon data failed", error);
-      }
-    });
+  if (existsSync(retiredAddonDataPath)) {
+    void fs
+      .rm(retiredAddonDataPath, { recursive: true })
+      .then(() => log.info("Removed data left by the retired dj addon"))
+      .catch((error: unknown) => {
+        if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
+          log.warn("Removing retired dj addon data failed", error);
+        }
+      });
+  }
 }

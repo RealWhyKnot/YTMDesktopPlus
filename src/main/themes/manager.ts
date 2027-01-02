@@ -1,35 +1,28 @@
 import fs from "fs";
 import path from "path";
 import type { ActiveTheme, ThemeCss, ThemeDescriptor, ThemeManifest, ThemeTokens } from "~shared/themes/sdk";
-import { CONTRAST_PAIRS, contrast, resolveToken } from "~shared/themes/contrast";
 import { isSeasonChoice, seasonOn, untilMidnight, type SeasonChoice } from "~shared/themes/seasons";
 import { bundleThemeCss, bundleThemeFile, hasBundleDirectives, inlineAsset, type BundledCss } from "./css-bundle";
-import { scopeThemeCss, SLEEVE_PREVIEW_TOKENS } from "./scope-css";
+import { scopeThemeCss } from "./scope-css";
 import { BASE_LAYER_FOLDER, scanThemeFolder, scanThemes, type ThemeScan } from "./loader";
 import { themeApiSupported, themeSatisfiesApp } from "./validate-manifest";
 import { createTheme, duplicateTheme } from "./scaffold";
+import {
+  contrastWarningsFromTokens,
+  defaultPageTokensFromBase,
+  isSafeThemeFolderId,
+  persistActiveThemeCache,
+  previewDataUrlFor,
+  sleeveTokensFor,
+  swatchFromTokens,
+  tryLoadActiveThemeCache,
+} from "./theme-cache";
 import { DEFAULT_TITLE_BAR_OVERLAY, type TitleBarOverlay } from "../windows/title-bar-overlay";
 
 const ROOT_BLOCK = /:root\s*\{([^}]*)\}/g;
 const TOKEN_DECLARATION = /--([a-zA-Z0-9-]+)\s*:\s*((?:[^;"']|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')+)/g;
 const WATCH_DEBOUNCE_MS = 120;
-const PREVIEW_TOKENS = new Set([
-  "--bg",
-  "--bg-raised",
-  "--bg-control",
-  "--bg-control-hover",
-  "--text",
-  "--accent",
-  "--ytmd-highlight",
-  "--ytmd-glint",
-  ...SLEEVE_PREVIEW_TOKENS,
-]);
 type CachedBundle = { mtimeMs: number; size: number; raw: string; bundled: BundledCss };
-
-function sleeveTokens(scan: ThemeScan, tokens: ThemeTokens): ThemeTokens | undefined {
-  if (scan.origin !== "bundled" || !tokens["--ytmd-sleeve"]) return undefined;
-  return Object.fromEntries(Object.entries(tokens).filter(([name]) => PREVIEW_TOKENS.has(name)));
-}
 
 type StyleField = "styles" | "appStyles" | "ytmStyles";
 
@@ -44,6 +37,7 @@ export type ThemeManagerServices = {
   onCatalogChanged?(): void;
   log: { info(...args: unknown[]): void; warn(...args: unknown[]): void };
   watchBundled?: boolean;
+  cacheFile?: string;
 };
 
 type LoadedTheme = {
@@ -77,17 +71,6 @@ export function parseTokens(css: string): ThemeTokens {
   return tokens;
 }
 
-function defaultPageTokens(base: BaseLayerCache): string {
-  const tokens = { ...base.appTokens, ...base.ytmTokens };
-  const declarations: string[] = [];
-  for (const name of Object.keys(base.ytmTokens)) {
-    if (!name.startsWith("--ytmd-")) continue;
-    const value = resolveToken(tokens, name);
-    if (value !== null) declarations.push(`${name}: ${value};`);
-  }
-  return `:root { ${declarations.join(" ")} }`;
-}
-
 export class ThemeManager {
   private themes: LoadedTheme[] = [];
   private isCatalogScanned = false;
@@ -106,24 +89,58 @@ export class ThemeManager {
   }
 
   public initStartup(): void {
-    const baseLayer = this.loadBaseLayer();
-    this.baseLayerCache = baseLayer;
     this.themes = [];
     this.isCatalogScanned = false;
 
     const activeId = this.services.getActiveId();
-    if (activeId !== null && this.isSafeFolderId(activeId)) {
+    if (activeId !== null && isSafeThemeFolderId(activeId)) {
       const scan = this.scanSingleTheme(activeId);
       if (scan !== null) {
         this.themes.push({ scan, descriptor: this.baseDescriptor(scan), isDescribed: false, isPreviewLoaded: false });
       }
     }
 
+    if (this.tryHydrateStartupCache()) return;
+
+    const baseLayer = this.loadBaseLayer();
+    this.baseLayerCache = baseLayer;
     this.rebuild(baseLayer);
   }
 
-  private isSafeFolderId(id: string): boolean {
-    return id.length > 0 && !id.startsWith("_") && !id.startsWith(".") && !id.includes("/") && !id.includes("\\") && !id.includes("..");
+  private tryHydrateStartupCache(): boolean {
+    this.resolveSeasonalTheme();
+    const activeId = this.services.getActiveId();
+    const active = this.themes.find((theme) => theme.descriptor.manifest.id === activeId && theme.descriptor.state === "ok") ?? null;
+    if (!active) return false;
+    const cached = tryLoadActiveThemeCache({
+      cacheFile: this.services.cacheFile,
+      bundledThemesDir: this.services.bundledThemesDir,
+      baseLayerFolder: BASE_LAYER_FOLDER,
+      themeDir: active.scan.dir,
+      appVersion: this.services.appVersion,
+      activeId,
+      descriptor: active.descriptor,
+      isWatching: active.descriptor.origin === "user" || this.services.watchBundled === true,
+    });
+    if (!cached) return false;
+    active.isDescribed = true;
+    this.css = cached.css;
+    this.tokens = cached.tokens;
+    this.watchActive(active);
+    this.emitChanged();
+    return true;
+  }
+
+  private emitChanged(): void {
+    const resolved = this.activeTheme();
+    this.services.onChanged(this.css, resolved);
+    for (const listener of this.listeners) {
+      try {
+        listener(resolved);
+      } catch (error) {
+        this.services.log.warn("A theme listener threw", error);
+      }
+    }
   }
 
   private scanSingleTheme(id: string): ThemeScan | null {
@@ -257,55 +274,22 @@ export class ThemeManager {
     const appAndShared = this.bundleThemeFields(scan, ["styles", "appStyles"]);
     if (descriptor.state === "ok") {
       const ytm = this.bundleThemeFields(scan, ["ytmStyles"]);
-      descriptor.warnings = this.warningsFromTokens(scan, baseLayer, [...appAndShared.warnings, ...ytm.warnings], { ...appAndShared.tokens, ...ytm.tokens });
+      descriptor.warnings = contrastWarningsFromTokens(scan, baseLayer.appTokens, baseLayer.ytmTokens, [...appAndShared.warnings, ...ytm.warnings], {
+        ...appAndShared.tokens,
+        ...ytm.tokens,
+      });
     }
     this.applyPalette(theme, baseLayer, appAndShared.tokens);
   }
 
   private applyPalette(theme: LoadedTheme, base: BaseLayerCache, tokens: ThemeTokens): void {
     const { descriptor, scan } = theme;
-    descriptor.swatch = this.swatchFromTokens(base.appTokens, tokens);
-    descriptor.previewTokens = sleeveTokens(scan, tokens);
+    descriptor.swatch = swatchFromTokens(base.appTokens, tokens);
+    descriptor.previewTokens = sleeveTokensFor(scan, tokens);
     const color = tokens["--bg"];
     const symbolColor = tokens["--titlebar-symbol"];
     if (descriptor.seasonal && color && symbolColor) {
       descriptor.manifest = { ...descriptor.manifest, titleBarOverlay: { color, symbolColor } };
-    }
-  }
-
-  private warningsFromTokens(scan: ThemeScan, baseLayer: BaseLayerCache, bundleWarnings: string[], ownTokens: ThemeTokens): string[] {
-    const warnings = [...(scan.warnings ?? []), ...bundleWarnings];
-    if (!scan.manifest) return warnings;
-
-    const tokens: ThemeTokens = {
-      ...baseLayer.appTokens,
-      ...baseLayer.ytmTokens,
-      ...ownTokens,
-    };
-
-    for (const [foreground, background, minimum] of CONTRAST_PAIRS) {
-      const front = resolveToken(tokens, foreground);
-      const back = resolveToken(tokens, background);
-      if (front === null || back === null) continue;
-      const ratio = contrast(front, back);
-      if (ratio === null || ratio >= minimum) continue;
-      warnings.push(`low contrast: ${foreground} on ${background} = ${ratio.toFixed(2)}:1 (needs ${minimum}:1)`);
-    }
-
-    return [...new Set(warnings)];
-  }
-
-  private swatchFromTokens(base: ThemeTokens, own: ThemeTokens): string[] {
-    const pick = (token: string) => own[token] ?? base[token] ?? "transparent";
-    return [pick("--bg"), pick("--bg-control"), pick("--accent")];
-  }
-
-  private previewFor(scan: ThemeScan): string | undefined {
-    if (!scan.manifest?.preview) return undefined;
-    try {
-      return inlineAsset(path.resolve(scan.dir, scan.manifest.preview)) ?? undefined;
-    } catch {
-      return undefined;
     }
   }
 
@@ -321,21 +305,28 @@ export class ThemeManager {
     return bundleThemeFile(baseDir, name).css;
   }
 
-  private collect(theme: LoadedTheme | null, fields: StyleField[]): { css: string; rawCss: string; rawParts: string[]; warnings: string[] } {
-    if (!theme?.scan.manifest) return { css: "", rawCss: "", rawParts: [], warnings: [] };
+  private collect(
+    theme: LoadedTheme | null,
+    fields: StyleField[]
+  ): { css: string; rawCss: string; rawParts: string[]; warnings: string[]; trackedFiles: string[] } {
+    if (!theme?.scan.manifest) return { css: "", rawCss: "", rawParts: [], warnings: [], trackedFiles: [] };
     const parts: string[] = [];
     const rawParts: string[] = [];
     const warnings: string[] = [];
+    const trackedFiles: string[] = [];
     const isCacheable = theme.scan.origin === "bundled" && this.services.watchBundled !== true;
     for (const field of fields) {
       for (const relative of theme.scan.manifest[field] ?? []) {
+        const absolute = path.resolve(theme.scan.dir, relative);
+        if (!path.relative(theme.scan.dir, absolute).startsWith("..")) trackedFiles.push(absolute);
         const entry = this.readCachedBundle(theme.scan.dir, relative, true, isCacheable);
         parts.push(entry.bundled.css);
         rawParts.push(entry.raw);
         warnings.push(...entry.bundled.warnings);
+        if (entry.bundled.dependencies) trackedFiles.push(...entry.bundled.dependencies);
       }
     }
-    return { css: parts.join("\n"), rawCss: rawParts.join("\n"), rawParts, warnings };
+    return { css: parts.join("\n"), rawCss: rawParts.join("\n"), rawParts, warnings, trackedFiles };
   }
 
   private scheduleCalendar(now: Date): void {
@@ -406,7 +397,13 @@ export class ThemeManager {
         ...appAndSharedTokens,
         ...parseTokens(ytm.css),
       };
-      active.descriptor.warnings = this.warningsFromTokens(active.scan, base, [...shared.warnings, ...app.warnings, ...ytm.warnings], ownTokens);
+      active.descriptor.warnings = contrastWarningsFromTokens(
+        active.scan,
+        base.appTokens,
+        base.ytmTokens,
+        [...shared.warnings, ...app.warnings, ...ytm.warnings],
+        ownTokens
+      );
       this.applyPalette(active, base, appAndSharedTokens);
       active.descriptor.watching = active.descriptor.origin === "user" || this.services.watchBundled === true;
       active.isDescribed = true;
@@ -430,21 +427,33 @@ export class ThemeManager {
     const addonUiCss = (base.addonUiCss ??= this.baseFile("addon-ui.css"));
     this.css = {
       app: [base.appCss, sharedForApp, app.css].filter(Boolean).join("\n"),
-      ytm: active ? [base.appCss, base.ytmTokensCss, ytmUserCss, sharedForYtm, ytmForPage].filter(Boolean).join("\n") : defaultPageTokens(base),
+      ytm: active
+        ? [base.appCss, base.ytmTokensCss, ytmUserCss, sharedForYtm, ytmForPage].filter(Boolean).join("\n")
+        : defaultPageTokensFromBase(base.appTokens, base.ytmTokens),
       addonWindow: [base.appCss, addonUiCss, sharedForApp, app.css].filter(Boolean).join("\n"),
     };
     this.tokens = parseTokens(this.css.app);
 
-    this.watchActive(active);
-    const resolved = this.activeTheme();
-    this.services.onChanged(this.css, resolved);
-    for (const listener of this.listeners) {
-      try {
-        listener(resolved);
-      } catch (error) {
-        this.services.log.warn("A theme listener threw", error);
-      }
+    if (active && this.services.cacheFile) {
+      persistActiveThemeCache({
+        cacheFile: this.services.cacheFile,
+        bundledThemesDir: this.services.bundledThemesDir,
+        baseLayerFolder: BASE_LAYER_FOLDER,
+        appVersion: this.services.appVersion,
+        themeDir: active.scan.dir,
+        descriptor: active.descriptor,
+        stylePaths: [...shared.trackedFiles, ...app.trackedFiles, ...ytm.trackedFiles],
+        css: this.css,
+        tokens: this.tokens,
+      });
     }
+
+    if (this.services.watchBundled !== true && !this.isCatalogScanned) this.bundledFileCache.clear();
+    base.ytmUserCss = null;
+    base.addonUiCss = null;
+
+    this.watchActive(active);
+    this.emitChanged();
   }
 
   public onChange(listener: (theme: ActiveTheme) => void): () => void {
@@ -506,7 +515,7 @@ export class ThemeManager {
       this.ensureDescribed(theme, baseLayer);
       if (!theme.isPreviewLoaded) {
         theme.isPreviewLoaded = true;
-        theme.descriptor.previewDataUrl = this.previewFor(theme.scan);
+        theme.descriptor.previewDataUrl = previewDataUrlFor(theme.scan, inlineAsset);
       }
       return theme.descriptor;
     });
