@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- perf: emit ascii bundles and lazy log builtins
+- perf: compact ai-label and throttle hidden view
+- perf: cache compiled themes on disk
+- perf: remove Vue from main window shell
+- perf: cut boot memory and idle wakeups
 - perf: raise cache sizes and preconnect CDN origins
 - perf: skip hidden taskbar progress updates
 - perf: unhook ad-prune JSON.parse when disabled
