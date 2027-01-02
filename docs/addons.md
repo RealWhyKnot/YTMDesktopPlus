@@ -383,8 +383,7 @@ callback that throws shows up on the card as a recent error, and the addon
 keeps running.
 
 Addon logic can be unit-tested like any Node code. Keep it in plain modules
-your entry wires to `ctx`, then give your tests a stub context. The app's own
-addon tests in [`tests/`](../tests) work that way.
+your entry wires to `ctx`, then give your tests a stub context.
 
 ## Versioning and compatibility
 

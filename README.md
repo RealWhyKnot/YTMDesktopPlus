@@ -49,6 +49,8 @@ Open the **Lyrics** tab for large, clean lyrics that follow along line by line a
 
 ### Live themes and addons
 
+![Theme picker with Neon Drive selected](.github/assets/theme-preview.png)
+
 Switch between 17 bundled [themes](docs/themes.md) live without restarting, tweak colors or create your own, and import or export them as `.zip` files. The [addon system](docs/addons.md) supports live-reloading custom CSS, page scripts, and full addons. AI song labels, Synced lyrics, Blend, Volume boost, Phone playback, and Listen Along all ship as bundled addons you can toggle individually.
 
 ### Built for your desktop

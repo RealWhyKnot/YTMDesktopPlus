@@ -30,7 +30,7 @@ To keep a favourite year-round, pick it from the Season menu. The app remembers
 your choice after a restart. Choose Automatic to follow the calendar again.
 
 Try [Velvet](https://ytmdesktopplus.com/?theme=velvet#themes) on the website.
-Drag the playhead to move the light across the curtains. Switch themes at any
+Drag the playhead to move the light across the rose petals. Switch themes at any
 point to compare them at the same line in the song. The preview is silent.
 
 ## Making one
@@ -38,7 +38,7 @@ point to compare them at the same line in the song. The preview is silent.
 The quickest start is to copy a working theme.
 
 1. Open Settings, go to Themes and pick the one closest to what you want.
-2. Under **Manage themes**, click **Duplicate to edit**. The app switches to
+2. Under **Manage themes**, click **Duplicate**. The app switches to
    the copy and opens its folder.
 3. Edit the stylesheet listed under `styles` in `theme.json` and save. The app repaints as you type, without a restart.
 
@@ -48,8 +48,8 @@ An eye next to the theme name under **Manage themes** means live reloading is on
 If a pair of your colours would be hard to read, the card warns you and shows
 the measured contrast ratio. The bundled themes have to pass the same check.
 
-When you're happy with it, "Export as zip" gives you one file to hand to someone
-else. They install it with "Install from file". A theme folder you copy in by
+When you're happy with it, "Export ZIP" gives you one file to hand to someone
+else. They install it with "Install ZIP". A theme folder you copy in by
 hand shows up after "Rescan", and that doesn't need a restart either.
 
 ## Anatomy
@@ -169,20 +169,29 @@ properties for artwork and playback controls.
 | `--ytmd-scene`      | Background behind the library and player                                                                                                   |
 | `--ytmd-light`      | A second background that moves with the song. Leave parts of it transparent so the scene shows through.                                    |
 | `--ytmd-foreground` | Optional fixed layer in front of the light, behind the music and controls                                                                  |
-| `--ytmd-contour`    | Optional clip path for the foreground, such as the skyline in Neon Drive                                                                   |
+| `--ytmd-contour`    | Optional clip path for the foreground                                                                                                      |
+| `--ytmd-backlight`  | Colour behind the light when the scene itself has transparent areas                                                                        |
+| `--ytmd-path`       | Use `scan`, `traffic`, `mist`, `rays` or `flash`. Cassette uses `reels` for two rotating copies of the light.                              |
+| `--ytmd-width`      | Width of the moving light as a fraction of the picture width                                                                               |
+| `--ytmd-height`     | Height of the moving light as a fraction of the picture height                                                                             |
+| `--ytmd-align`      | Margins around the light, in CSS shorthand order. `auto auto 0` puts it at the bottom.                                                     |
+| `--ytmd-origin`     | Pivot for rotating rays, in CSS `transform-origin` units                                                                                   |
+| `--ytmd-left`       | Space reserved for the library sidebar                                                                                                     |
+| `--ytmd-top`        | Space reserved for the navigation bar                                                                                                      |
+| `--ytmd-bottom`     | Space reserved for the player bar                                                                                                          |
 | `--ytmd-position`   | Fraction of the track played, from 0 to 1. Available to themes without a cycle.                                                            |
 | `--ytmd-elapsed`    | Seconds into the song, including fractions. Available to themes without a cycle.                                                           |
-| `--ytmd-pan`        | Horizontal travel over one track, in percent. Negative values move the light left.                                                         |
+| `--ytmd-pan`        | Horizontal travel over one track in percent, or the distance from the centre to each reel as a percentage of its width                     |
 | `--ytmd-rise`       | Vertical travel over one track, in percent. Leave this out for a repeating tile.                                                           |
-| `--ytmd-sway`       | Side-to-side travel, in percent.                                                                                                           |
+| `--ytmd-sway`       | Travel per cycle in percent, or degrees for `rays`                                                                                         |
 | `--ytmd-cycle`      | Length of one loop in seconds, from `1s` to `600s`. The app moves the light in time with the song.                                         |
 | `--ytmd-tile`       | Height of a repeating image in pixels. Use a negative height for rising sparks.                                                            |
 | `--ytmd-flow`       | Vertical travel per second as a percentage. Applies to themes without a cycle.                                                             |
-| `--ytmd-sleeve`     | Background for a bundled theme’s thumbnail in the picker                                                                                   |
+| `--ytmd-sleeve`     | Fallback artwork when a bundled theme has no photo preview                                                                                 |
 | `--ytmd-mark`       | Graphic on the thumbnail                                                                                                                   |
 | `--ytmd-cut`        | Clip path for the graphic                                                                                                                  |
 | `--ytmd-inset`      | Space around the graphic in CSS shorthand order (top, right, bottom, left)                                                                 |
-| `--ytmd-foil`       | Layer over the graphic, such as the tonearm on Velvet’s record player                                                                      |
+| `--ytmd-foil`       | Layer over the fallback thumbnail                                                                                                          |
 | `--ytmd-lift`       | Transform on hover or keyboard focus in the theme picker                                                                                   |
 | `--ytmd-selection`  | Background of the current queue item, lyric line and active navigation items                                                               |
 | `--ytmd-frame`      | Box shadow around the player                                                                                                               |
@@ -231,27 +240,22 @@ want to go past colours.
 
 ## Motion
 
-In Neon Drive, the light passes behind the buildings. In Winter, a strip
-of snow repeats over a photo. Both follow the song. Seek to move the light,
-pause to hold it in place or turn on reduced motion to keep the picture still.
+Winter’s snow is a strip of transparent WebP, 304 pixels high. At 11.9 seconds a flake is about to leave the bottom of the strip. At 12 seconds the next copy takes its place. If the snow jumps there, check that `--ytmd-tile` matches the height of the image.
 
-Put the artwork in a stylesheet listed under `ytmStyles` so the settings
-window doesn’t have to load it. Here’s how Winter uses a 480 px tile.
+Neon Drive does the reverse. The photo sits in front of the moving light. The photographer caught the headlights as streaks on the highway, and those parts of the photo are translucent. The buildings block the light.
+
+Put the artwork in `ytmStyles` to keep the full photo out of the settings window. Here’s Winter’s stylesheet.
 
 ```css
 :root {
   --ytmd-scene: center 40% / cover no-repeat url("art/winter.webp");
   --ytmd-light: url("art/snow.webp") repeat;
-  --ytmd-cycle: 19s;
-  --ytmd-tile: 480px;
+  --ytmd-cycle: 12s;
+  --ytmd-tile: 304px;
   --ytmd-pan: -5%;
   --ytmd-sway: -1.35%;
 }
 ```
-
-The snow moves down exactly one tile every 19 seconds. Keep the sideways
-travel small enough that the edges stay off screen. Inspect the animation
-on `::before` in DevTools to check the join.
 
 If you leave out `--ytmd-cycle`, the app sets `--ytmd-position` and
 `--ytmd-elapsed` on `::before`. The base stylesheet uses `--ytmd-wave` for
