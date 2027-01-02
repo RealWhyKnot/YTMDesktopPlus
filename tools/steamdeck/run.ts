@@ -62,11 +62,13 @@ function originRepo() {
 
 function downloadRelease(tag: string) {
   const dir = mkdtempSync(path.join(tmpdir(), "ytmdplus-deck-"));
-  const result = spawnSync("gh", ["release", "download", tag, "--repo", originRepo(), "--pattern", "*.flatpak", "--dir", dir], {
+  const result = spawnSync("gh", ["release", "download", "--repo", originRepo(), "--pattern", "*.flatpak", "--dir", dir, "--", tag], {
     cwd: REPO_ROOT,
     stdio: "inherit",
-    shell: true,
+    timeout: 300_000,
+    windowsHide: true,
   });
+  if (result.error) throw result.error;
   if (result.status !== 0) throw new Error(`gh release download ${tag} failed`);
 
   const bundle = readdirSync(dir).find((name) => name.endsWith(".flatpak"));
