@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- perf: stop hidden themes at startup
+- docs: explain playhead timing
 - docs: update the theme guide
 - feat: preview photos in Themes
 - feat: animate photos with playback
